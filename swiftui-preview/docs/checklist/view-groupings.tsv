@@ -1,0 +1,25 @@
+symbol	kind	status	where
+Group	struct	equivalent	Item або Repeater без власного вигляду
+GroupElementsOfContent	struct	not-ui	розбір вмісту Swift; у QML children
+GroupSectionsOfContent	struct	not-ui	розбір вмісту Swift
+Section	struct	component	SSection у формі; у SList це об'єкт із header, footer, collapsible
+SectionCollection	struct	not-ui	тип колекції Swift
+SectionConfiguration	struct	not-ui	тип Swift з описом розділу
+ForEach	struct	equivalent	Repeater { model }
+ForEachSectionCollection	struct	not-ui	тип Swift
+ForEachSubviewCollection	struct	not-ui	тип Swift
+DynamicViewContent	protocol	not-ui	протокол Swift; onDelete, onMove, dropDestination є в SList
+Subview	struct	equivalent	елемент із children
+SubviewsCollection	struct	equivalent	children
+SubviewsCollectionSlice	struct	equivalent	children і slice()
+containerValue	method	equivalent	властивість дочірнього елемента, її читає контейнер
+ContainerValues	struct	not-ui	сховище значень Swift
+ContainerValueKey	protocol	not-ui	протокол Swift
+GroupBox	struct	component	SGroupBox label, icon, labelView
+groupBoxStyle	method	partial	SGroupBox groupBoxStyle: automatic, inside; довільного стилю немає
+Form	struct	component	SForm
+formStyle	method	component	SForm formStyle: automatic, columns, grouped
+LabeledContent	struct	component	SLabeledContent title, value
+labeledContentStyle	method	partial	SLabeledContent: вигляд залежить від стилю форми, власного стилю немає
+ControlGroup	struct	component	SControlGroup items
+controlGroupStyle	method	component	SControlGroup controlGroupStyle: automatic, navigation, palette, menu, compactMenu

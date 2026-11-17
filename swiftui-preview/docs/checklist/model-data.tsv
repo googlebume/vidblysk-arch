@@ -1,0 +1,14 @@
+symbol	kind	status	where
+State	macro	equivalent	property і зв'язування QML
+State	struct	equivalent	property і зв'язування QML
+Bindable	struct	equivalent	property і зв'язування QML
+Binding	struct	equivalent	property і зв'язування QML
+Observable	macro	not-ui	оголошення моделі Swift, у QML це QtObject
+StateObject	struct	not-ui	стан живе у властивостях QtObject
+ObservedObject	struct	not-ui	стан живе у властивостях QtObject
+ObservableObject	protocol	not-ui	стан живе у властивостях QtObject
+onChange	method	equivalent	on<Property>Changed, Connections
+onReceive	method	equivalent	on<Property>Changed, Connections
+environmentObject	method	not-ui	стан живе у властивостях QtObject
+EnvironmentObject	struct	not-ui	стан живе у властивостях QtObject
+DynamicProperty	protocol	not-ui	оголошення моделі Swift, у QML це QtObject

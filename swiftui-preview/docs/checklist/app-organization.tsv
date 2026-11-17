@@ -1,0 +1,7 @@
+symbol	kind	status	where
+App	protocol	not-ui	Протокол; точка входу в QML це Main.qml
+UIApplicationDelegateAdaptor	struct	apple-only	UIKit
+NSApplicationDelegateAdaptor	struct	apple-only	AppKit
+WKApplicationDelegateAdaptor	struct	apple-only	watchOS
+WKExtensionDelegateAdaptor	struct	apple-only	watchOS
+WorldRecenterPhase	enum	apple-only	visionOS

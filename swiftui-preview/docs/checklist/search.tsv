@@ -1,0 +1,17 @@
+symbol	kind	status	where
+searchable	method	component	SSearchField: text, tokens, prompt, present()
+SearchFieldPlacement	struct	partial	SSearchField ставиться в розкладці вручну, сам місця в панелі чи бічній смузі не шукає
+searchSuggestions	method	component	SSearchField suggestions: розділи, іконки, нещодавні
+searchCompletion	method	component	SSearchField suggestions: поле completion або token
+SearchSuggestionsPlacement	struct	partial	SSearchField показує підказки лише в меню, не в самому вмісті
+searchScopes	method	component	SSearchField scopes, scope
+SearchScopeActivation	struct	component	SSearchField scopeActivation: automatic, onTextEntry, onSearchPresentation
+isSearching	property	component	SSearchField isSearching
+dismissSearch	property	component	SSearchField dismiss()
+DismissSearchAction	struct	component	SSearchField dismiss(), сигнал dismissed
+searchPresentationToolbarBehavior	method	missing	SSearchField не керує панеллю під час пошуку
+SearchPresentationToolbarBehavior	struct	not-ui	Тип для searchPresentationToolbarBehavior
+findNavigator	method	component	STextEditor findPresented, find()
+findDisabled	method	component	STextEditor findDisabled
+replaceDisabled	method	component	STextEditor replaceDisabled
+FindContext	struct	partial	STextEditor findPresented і replaceDisabled; окремого значення середовища немає

@@ -1,0 +1,52 @@
+symbol	kind	status	where
+DialogSeverity	struct	component	SAlert severity: "automatic", "standard", "critical"
+sheet	method	component	SSheet present(), dismiss(); з-під заголовка або з source
+fullScreenCover	method	component	SFullScreenCover: знизу або виростає з source
+popover	method	component	SPopover: стрілка, чотири боки, їде за source, відривається
+PopoverAttachmentAnchor	enum	component	SPopover attachmentAnchor: "bounds" або Qt.point(0…1)
+presentationCompactAdaptation	method	missing	Вікно не має класів розміру; поповер лише зсувається й міняє бік
+PresentationAdaptation	struct	missing	Немає без класів розміру вікна
+presentationSizing	method	component	SSheet sizing: "fitted", "form", "page"
+PresentationSizing	protocol	partial	SSheet customSize задає свій розмір; fitted і sticky для окремої осі немає
+PresentationSizingRoot	struct	not-ui	Тип для обчислення розміру
+PresentationSizingContext	struct	not-ui	Тип для обчислення розміру
+presentationDetents	method	component	SSheet detents, selectedDetent; на macOS їх немає, взято вигляд iPadOS
+presentationContentInteraction	method	partial	SSheet contentInteraction: "scrolls", "resizes"; колесо миші лише прокручує вміст, висоту не міняє
+presentationDragIndicator	method	component	SSheet dragIndicator: "automatic", "visible", "hidden"
+PresentationDetent	struct	component	SSheet detents: "medium", "large", 320, { fraction: 0.3 }
+CustomPresentationDetent	protocol	component	SSheet detents: функція room => height
+PresentationContentInteraction	struct	partial	SSheet contentInteraction, те саме обмеження щодо колеса
+presentationPlacement	method	component	SSheet placement: "center", "leading", "trailing"
+PresentationPlacement	struct	component	SSheet placement
+presentationCornerRadius	method	component	SSheet cornerRadius
+presentationBackground	method	component	SSheet background: "automatic", "glass" або назва матеріалу; backgroundColor
+presentationBackgroundInteraction	method	component	SSheet backgroundInteraction: номер висоти, до якої вікно живе
+PresentationBackgroundInteraction	struct	component	SSheet backgroundInteraction, -1 вимикає
+AlertScene	struct	partial	SAlert з’являється лише всередині вікна, не посеред екрана
+alert	method	component	SAlert title, message, actions, fieldPrompt, details
+confirmationDialog	method	component	SConfirmationDialog choices, titleVisibility
+dismissalConfirmationDialog	method	partial	SSheet dismissAttempted відкриває SConfirmationDialog; для закриття самого вікна не під’єднано
+dialogIcon	method	component	SAlert dialogIcon, dialogIconColor
+dialogSeverity	method	component	SAlert severity
+dialogSuppressionToggle	method	component	SAlert suppressionTitle, isSuppressed
+dialogPreventsAppTermination	method	missing	Галерея не перехоплює вихід із програми
+fileExporter	method	component	SFileDialog mode: "exporter"; дерево файлів вигадане
+fileExporterFilenameLabel	method	component	SFileDialog filenameLabel
+fileImporter	method	component	SFileDialog mode: "importer"; дерево файлів вигадане
+fileMover	method	component	SFileDialog mode: "mover"; дерево файлів вигадане
+fileDialogBrowserOptions	method	component	SFileDialog includesHiddenFiles, displaysFileExtensions, enumeratesPackages
+fileDialogConfirmationLabel	method	component	SFileDialog confirmationLabel
+fileDialogCustomizationID	method	missing	Діалог не запам’ятовує розмір і теку між запусками
+fileDialogDefaultDirectory	method	component	SFileDialog defaultDirectory
+fileDialogImportsUnresolvedAliases	method	missing	У вигаданому дереві немає посилань на файли
+fileDialogMessage	method	component	SFileDialog message
+fileDialogURLEnabled	method	component	SFileDialog isURLEnabled: entry => bool
+FileDialogBrowserOptions	struct	component	SFileDialog, три окремі властивості замість набору
+inspector	method	component	SInspector, сторінка навігації
+inspectorColumnWidth	method	component	SInspector columnWidth: min, ideal, max
+isPresented	property	equivalent	Властивість isPresented кожного вікна, читається прив’язкою
+dismiss	property	equivalent	Функція dismiss() кожного вікна
+DismissAction	struct	not-ui	Тип дії
+interactiveDismissDisabled	method	component	SSheet interactiveDismissDisabled, сигнал dismissAttempted
+Alert	struct	component	SAlert, застарілий тип, те саме що alert
+ActionSheet	struct	component	SConfirmationDialog, застарілий тип

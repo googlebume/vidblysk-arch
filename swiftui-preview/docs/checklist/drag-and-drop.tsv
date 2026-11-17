@@ -1,0 +1,28 @@
+symbol	kind	status	where
+dragConfiguration	method	partial	SDraggable: Drag.supportedActions сталі, окремо заборонити перенесення не можна
+DragConfiguration	struct	partial	SDraggable: перенесення і копія; видалення немає
+dropConfiguration	method	component	SDropDestination propose(session)
+DropConfiguration	struct	component	SDropDestination propose: copy, move, forbidden
+dragContainer	method	partial	SDraggable companions: разом тягнуться вибрані; дані готують одразу, а не на вимогу
+dragContainerSelection	method	partial	SDraggable companions: вибір веде сторінка
+DragSession	struct	partial	SDragSession items, operation, source; без id і фаз
+DropSession	struct	partial	SDragSession items, type, external, operation; без розміру й suggestedOperations
+draggable	method	partial	SDraggable items, type, external; власного вигляду preview немає, показує знімок самої картки
+itemProvider	method	missing	NSItemProvider немає; дані йдуть через items або Drag.mimeData
+onDrag	method	partial	SDraggable: як draggable, без NSItemProvider
+onDrop	method	partial	SDropDestination types, dropped(session, at); файли ззовні перевірено лише викликом функції, без справжнього перетягування
+DropDelegate	protocol	component	SDropDestination validate, propose, entered, updated, exited, dropped
+DropProposal	struct	component	SDropDestination propose(session) повертає операцію
+DropOperation	enum	partial	SDropDestination: copy, move, forbidden; без cancel, delete і alias
+DropInfo	struct	partial	SDragSession items, type і точка в сигналі; без NSItemProvider
+reorderable	method	component	SReorderContainer: кожен елемент можна пересунути, також Alt і стрілками
+ReorderableSingleCollectionIdentifier	struct	not-ui	тип-ідентифікатор
+reorderContainer	method	partial	SReorderContainer model, columns, moved; один контейнер, без прокрутки біля краю
+reorderDestination	method	missing	пересування між двома контейнерами SReorderContainer не зроблено
+ReorderDifference	struct	component	SReorderContainer moved(from, to), values
+dragPreviewsFormation	method	component	SDraggable formation: default, stack, pile, list
+dropPreviewsFormation	method	missing	після кидка картки не перешиковуються під ціль
+DragDropPreviewsFormation	struct	component	SDraggable formation
+springLoadingBehavior	method	partial	SDropDestination springLoading, springDelay, springLoaded; SButton сам не відкривається
+springLoadingBehavior	property	partial	SDropDestination springLoading; з середовища не успадковується
+SpringLoadingBehavior	struct	partial	SDropDestination springLoading: true або false; без automatic

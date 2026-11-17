@@ -1,0 +1,83 @@
+symbol	kind	status	where
+Canvas	struct	partial	SCanvas renderer; немає symbols і rendersAsynchronously
+GraphicsContext	struct	partial	SCanvas context: fill, stroke, draw, clip, перетворення, opacity, 7 blendMode, layer; без фільтрів і градієнтів, але є raw
+tint	method	equivalent	property color tint у SControl, задається на компоненті
+Color	struct	equivalent	тип color і Theme.system(…)
+border	method	equivalent	Rectangle { border }
+foregroundStyle	method	partial	SShape fill, gradient, image, level; SText level і color; один стиль на все піддерево не успадковується
+backgroundStyle	method	equivalent	Theme.groupedBg та інші поверхні
+backgroundStyle	property	equivalent	Theme.groupedBg та інші поверхні
+ShapeStyle	protocol	not-ui	протокол
+AnyShapeStyle	struct	not-ui	стирання типу
+Gradient	struct	partial	SShapeGradient stops, до восьми кольорів; без colorSpace
+MeshGradient	struct	partial	SMeshGradient від 2 до 4 точок на сторону; без власних точок Безьє і colorSpace
+AnyGradient	struct	missing	Color.gradient, легкий градієнт із одного кольору, не зроблено
+ShadowStyle	struct	partial	SShape shadowRadius і innerShadowRadius, по одній тіні кожного виду
+Glass	struct	component	SGlass variant, tint
+brightness	method	component	SVisualEffect brightness
+contrast	method	component	SVisualEffect contrast
+colorInvert	method	component	SVisualEffect invert
+colorMultiply	method	component	SVisualEffect multiply
+saturation	method	component	SVisualEffect saturation
+grayscale	method	component	SVisualEffect grayscale
+hueRotation	method	component	SVisualEffect hueRotation
+luminanceToAlpha	method	component	SVisualEffect luminanceToAlpha
+materialActiveAppearance	method	missing	матеріал однаковий в активному й неактивному вікні
+materialActiveAppearance	property	missing	матеріал однаковий в активному й неактивному вікні
+MaterialActiveAppearance	struct	missing	див. materialActiveAppearance
+scaledToFill	method	component	SImage contentMode: "fill"
+scaledToFit	method	component	SImage contentMode: "fit"
+scaleEffect	method	equivalent	Item { scale; transformOrigin }
+aspectRatio	method	partial	SImage aspectRatio; для довільного елемента немає
+rotationEffect	method	equivalent	Item { rotation; transformOrigin }
+rotation3DEffect	method	partial	SRotation3DEffect angle, axis, anchor, perspective; без anchorZ
+perspectiveRotationEffect	method	partial	SRotation3DEffect perspective; варіант visionOS з 3D не портовано
+transformEffect	method	equivalent	transform: Matrix4x4
+transform3DEffect	method	apple-only	об'ємні сцени visionOS
+projectionEffect	method	component	SRotation3DEffect projection: дев'ять чисел
+ProjectionTransform	struct	component	SRotation3DEffect projection
+ContentMode	enum	component	SImage contentMode
+mask	method	partial	SMask mask, inverted; без вирівнювання маски
+clipped	method	equivalent	Item { clip: true }
+clipShape	method	component	SMask з фігурою в mask
+blur	method	partial	SVisualEffect blur; без opaque
+shadow	method	partial	SShape shadowRadius для фігур, для довільного елемента MultiEffect
+ColorMatrix	struct	component	SVisualEffect colorMatrix: двадцять чисел
+visualEffect	method	equivalent	прив'язки до width, height і mapToItem
+visualEffect3D	method	apple-only	visionOS
+VisualEffect	protocol	not-ui	протокол
+EmptyVisualEffect	struct	not-ui	порожній тип
+blendMode	method	partial	SBlendMode змішує два названі елементи, а не з усім, що нижче
+compositingGroup	method	equivalent	layer.enabled: true
+drawingGroup	method	equivalent	layer.enabled: true
+BlendMode	enum	component	SBlendMode mode, усі режими
+ColorRenderingMode	enum	missing	лінійне змішування і широкий діапазон не зроблено
+CompositorContent	protocol	apple-only	Compositor Services, visionOS
+CompositorContentBuilder	struct	apple-only	Compositor Services, visionOS
+AnyCompositorContent	struct	apple-only	Compositor Services, visionOS
+GeometryReader	struct	equivalent	width, height батька і mapToItem
+GeometryReader3D	struct	apple-only	visionOS
+GeometryProxy	struct	equivalent	width, height, mapToItem
+reservedRegions	method	missing	зайняті ділянки контейнера не описано
+ReservedRegion	struct	missing	див. reservedRegions
+GeometryProxy3D	struct	apple-only	visionOS
+coordinateSpace	method	equivalent	id елемента і mapToItem / mapFromItem
+CoordinateSpace	enum	equivalent	mapToItem(item або null)
+CoordinateSpaceProtocol	protocol	not-ui	протокол
+PhysicalMetric	struct	apple-only	фізичні розміри visionOS
+PhysicalMetricsConverter	struct	apple-only	фізичні розміри visionOS
+onGeometryChange	method	equivalent	onWidthChanged, onHeightChanged, onXChanged
+colorEffect	method	partial	SLayerEffect effect: "stripes" або власний shader з тим самим блоком uniform
+distortionEffect	method	partial	SLayerEffect effect: "wave", "loupe"; малюнок не виходить за межі елемента
+layerEffect	method	partial	SLayerEffect effect: "ripple", "pixellate", "channels"; без maxSampleOffset
+Shader	struct	equivalent	ShaderEffect і файл .qsb
+ShaderFunction	struct	equivalent	ShaderEffect.fragmentShader
+ShaderLibrary	struct	equivalent	тека shaders, зібрана програмою qsb
+Axis	enum	equivalent	Qt.Horizontal, Qt.Vertical
+Angle	struct	equivalent	real у градусах
+UnitPoint	struct	equivalent	Qt.point(0..1, 0..1)
+UnitPoint3D	struct	apple-only	visionOS
+Anchor	struct	equivalent	mapToItem
+DepthAlignmentID	protocol	apple-only	visionOS
+Alignment3D	struct	apple-only	visionOS
+GeometryProxyCoordinateSpace3D	struct	apple-only	visionOS

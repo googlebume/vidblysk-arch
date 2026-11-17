@@ -1,0 +1,64 @@
+symbol	kind	status	where
+WindowGroup	struct	partial	SWindowFrame: вигляд і поведінка намальованого вікна, справжніх вікон і їх копій не відкриває
+Window	struct	partial	SWindowFrame: те саме, одне вікно
+UtilityWindow	struct	partial	SWindowFrame windowStyle: "utility": вигляд є, плавання над іншими вікнами немає
+WindowStyle	protocol	not-ui	Протокол
+windowStyle	method	partial	SWindowFrame windowStyle: automatic, hiddenTitleBar, plain, utility. volumetric немає
+windowToolbarStyle	method	partial	SToolbar: лише unified
+windowToolbarLabelStyle	method	component	SToolbar toolbarLabelStyle
+WindowToolbarStyle	protocol	not-ui	Протокол
+supportsMultipleWindows	property	not-ui	Прапорець середовища
+openWindow	property	equivalent	Window.show() або createObject()
+OpenWindowAction	struct	equivalent	Window.show()
+PushWindowAction	struct	apple-only	visionOS
+dismissWindow	property	equivalent	Window.close()
+DismissWindowAction	struct	equivalent	Window.close()
+dismiss	property	equivalent	close() вікна або popup
+DismissAction	struct	equivalent	close() вікна або popup
+DismissBehavior	struct	not-ui	Тип для транзакції закриття
+defaultSize	method	component	SWindowFrame defaultWidth, defaultHeight
+windowResizability	method	partial	SWindowFrame resizable, minimumWidth, maximumWidth: межі задаються числами, з розміру вмісту не беруться
+WindowResizability	struct	partial	SWindowFrame resizable, див. вище
+windowIdealSize	method	partial	SWindowFrame zoomed: розгортає лише до найбільшого розміру
+WindowIdealSize	struct	partial	SWindowFrame zoomed, див. вище
+defaultPosition	method	equivalent	x і y вікна
+WindowLevel	struct	equivalent	Window.flags: Qt.WindowStaysOnTopHint
+windowLevel	method	equivalent	Window.flags
+WindowLayoutRoot	struct	not-ui	Проксі для обчислення розміру
+WindowPlacement	struct	not-ui	Опис місця без вигляду
+defaultWindowPlacement	method	equivalent	x, y, width, height вікна від Screen
+windowIdealPlacement	method	missing	Місце після розгортання не обчислюється
+WindowPlacementContext	struct	not-ui	Дані для розміщення
+WindowProxy	struct	not-ui	Дані про вікно
+DisplayProxy	struct	equivalent	Screen: width, height, desktopAvailableHeight
+WindowVisibilityToggle	struct	missing	Пункту меню, що показує або ховає вікно, немає
+defaultLaunchBehavior	method	equivalent	Window.visible під час запуску
+restorationBehavior	method	missing	Стан вікон не зберігається
+SceneLaunchBehavior	struct	not-ui	Тип значень
+SceneRestorationBehavior	struct	not-ui	Тип значень
+persistentSystemOverlays	method	apple-only	Системні смуги iOS і visionOS
+windowToolbarFullScreenVisibility	method	missing	Повноекранного режиму в намальованих вікнах немає
+WindowToolbarFullScreenVisibility	struct	missing	Див. вище
+WindowManagerRole	struct	not-ui	Роль для Mission Control
+windowManagerRole	method	apple-only	Mission Control і Stage Manager
+WindowInteractionBehavior	struct	not-ui	Тип значень
+windowDismissBehavior	method	component	SWindowFrame canClose
+windowFullScreenBehavior	method	partial	SWindowFrame canZoom: зелена кнопка лише розгортає
+windowMinimizeBehavior	method	component	SWindowFrame canMinimize
+windowResizeBehavior	method	component	SWindowFrame resizable
+windowBackgroundDragBehavior	method	partial	SWindowFrame movable: тягнути можна лише за смугу заголовка
+allowsWindowActivationEvents	method	missing	Перше натискання завжди доходить до вмісту
+onVolumeViewpointChange	method	apple-only	visionOS
+supportedVolumeViewpoints	method	apple-only	visionOS
+VolumeViewpointUpdateStrategy	struct	apple-only	visionOS
+Viewpoint3D	struct	apple-only	visionOS
+SquareAzimuth	enum	apple-only	visionOS
+WorldAlignmentBehavior	struct	apple-only	visionOS
+volumeWorldAlignment	method	apple-only	visionOS
+WorldScalingBehavior	struct	apple-only	visionOS
+defaultWorldScaling	method	apple-only	visionOS
+WorldScalingCompensation	struct	apple-only	visionOS
+worldTrackingLimitations	property	apple-only	visionOS
+WorldTrackingLimitation	struct	apple-only	visionOS
+SurfaceSnappingInfo	struct	apple-only	visionOS
+ControlActiveState	enum	component	SWindowFrame active, SWindowButtons active, Theme.windowActive

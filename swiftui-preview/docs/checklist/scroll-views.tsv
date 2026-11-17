@@ -1,0 +1,52 @@
+symbol	kind	status	where
+ScrollView	struct	component	SScrollView axes: vertical, horizontal, both
+ScrollViewReader	struct	component	SScrollView: функції викликаються за id
+ScrollViewProxy	struct	component	SScrollView scrollTo(item, anchor, animated)
+scrollPosition	method	partial	SScrollView contentOffsetX, contentOffsetY, scrollTo(): зв’язку з id видимого елемента немає
+defaultScrollAnchor	method	partial	SScrollView defaultScrollAnchor: одне число для всіх ролей, лише вертикально
+ScrollAnchorRole	struct	missing	Окремих якорів для ролей немає
+ScrollPosition	struct	component	SScrollView scrollTo(), scrollToEdge(), scrollToPoint()
+scrollTargetBehavior	method	component	SScrollView scrollTargetBehavior: paging, viewAligned
+scrollTargetLayout	method	component	SScrollView scrollTargetLayout
+ScrollTarget	struct	not-ui	Дані про ціль
+ScrollTargetBehavior	protocol	partial	SScrollAxis snap: власна функція можлива лише для осі, у SScrollView не винесена
+ScrollTargetBehaviorContext	struct	not-ui	Дані для поведінки
+PagingScrollTargetBehavior	struct	component	SScrollView scrollTargetBehavior: "paging"
+ViewAlignedScrollTargetBehavior	struct	partial	SScrollView scrollTargetBehavior: "viewAligned", limitBehavior і anchor немає
+AnyScrollTargetBehavior	struct	not-ui	Стирання типу
+ScrollTargetBehaviorProperties	struct	not-ui	Дані
+ScrollTargetBehaviorPropertiesContext	struct	not-ui	Дані
+scrollTransition	method	component	SScrollView transitionPhase(item)
+ScrollTransitionPhase	enum	component	SScrollView transitionPhase(): від -1 до 1, 0 на місці
+ScrollTransitionConfiguration	struct	partial	SScrollView transitionPhase(): лише interactive; animated і threshold немає
+onScrollGeometryChange	method	component	SScrollView contentOffsetX, contentOffsetY, viewWidth: зв’язування властивостей
+onScrollTargetVisibilityChange	method	partial	SScrollView visibleFraction(item): по одному елементу, списку видимих немає
+onScrollVisibilityChange	method	component	SScrollView visibleFraction(item)
+onScrollPhaseChange	method	component	SScrollView scrollPhase
+ScrollGeometry	struct	partial	SScrollView contentOffsetY, viewHeight, topInset: окремими властивостями
+ScrollPhase	enum	partial	SScrollView scrollPhase: idle, interacting, decelerating, animating; tracking немає
+ScrollPhaseChangeContext	struct	not-ui	Дані про зміну
+scrollIndicatorsFlash	method	component	SScrollView scrollIndicatorsFlash()
+scrollIndicators	method	component	SScrollView scrollIndicators: automatic, visible, hidden
+horizontalScrollIndicatorVisibility	property	partial	SScrollView scrollIndicators: одне значення для обох осей
+verticalScrollIndicatorVisibility	property	partial	SScrollView scrollIndicators: одне значення для обох осей
+ScrollIndicatorVisibility	struct	partial	SScrollView scrollIndicators: never не відрізняється від hidden
+scrollContentBackground	method	component	SScrollView background: "transparent"
+scrollClipDisabled	method	component	SScrollView scrollClipDisabled
+ScrollContentOffsetAdjustmentBehavior	struct	missing	Зсув вмісту при зміні розміру не налаштовується
+scrollDisabled	method	component	SScrollView scrollDisabled
+isScrollEnabled	property	component	SScrollView scrollDisabled
+scrollBounceBehavior	method	partial	SScrollView scrollBounceBehavior: always, basedOnSize, never; одне для обох осей
+horizontalScrollBounceBehavior	property	partial	SScrollView scrollBounceBehavior, одне для обох осей
+verticalScrollBounceBehavior	property	partial	SScrollView scrollBounceBehavior, одне для обох осей
+ScrollBounceBehavior	struct	component	SScrollView scrollBounceBehavior
+scrollEdgeEffectStyle	method	partial	SScrollView scrollEdgeEffectStyle: soft, hard; одне для верху й низу, бокових країв немає
+scrollEdgeEffectHidden	method	component	SScrollView scrollEdgeEffectStyle: "hidden"
+ScrollEdgeEffectStyle	struct	component	SScrollEdge style: soft, hard
+safeAreaBar	method	partial	SScrollView topBar, bottomBar: бокових немає
+scrollDismissesKeyboard	method	apple-only	Екранна клавіатура iOS
+scrollDismissesKeyboardMode	property	apple-only	Екранна клавіатура iOS
+ScrollDismissesKeyboardMode	struct	apple-only	Екранна клавіатура iOS
+scrollInputBehavior	method	partial	SScrollView dragWithMouse: лише миша; колесо чи клавіші окремо не вимикаються
+ScrollInputKind	struct	not-ui	Тип значень
+ScrollInputBehavior	struct	not-ui	Тип значень

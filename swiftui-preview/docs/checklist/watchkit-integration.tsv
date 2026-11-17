@@ -1,0 +1,5 @@
+symbol	kind	status	where
+WKHostingController	class	apple-only	міст до WatchKit
+WKUserNotificationHostingController	class	apple-only	міст до WatchKit
+WKInterfaceObjectRepresentable	protocol	apple-only	міст до WatchKit
+WKInterfaceObjectRepresentableContext	struct	apple-only	міст до WatchKit

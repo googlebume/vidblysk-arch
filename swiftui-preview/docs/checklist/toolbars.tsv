@@ -1,0 +1,53 @@
+symbol	kind	status	where
+toolbar	method	component	SToolbar із дітьми SToolbarItem
+ToolbarItem	struct	component	SToolbarItem
+ToolbarItemGroup	struct	component	SToolbarItem group: сусіди з однаковим значенням мають спільне скло
+ToolbarItemPlacement	struct	partial	SToolbarItem placement: navigation, principal, primaryAction, secondaryAction, confirmationAction, cancellationAction, destructiveAction, status, search. bottomBar і keyboard немає, status стоїть як automatic
+toolbarOverflowMenu	method	partial	SToolbar overflow: меню складається саме, своїх пунктів додати не можна
+ToolbarOverflowMenu	struct	partial	SToolbar overflow: див. toolbarOverflowMenu
+ToolbarContent	protocol	not-ui	Протокол
+ToolbarContentBuilder	struct	not-ui	Будівник результату Swift
+ToolbarSpacer	struct	component	SToolbarSpacer sizing: fixed, flexible
+DefaultToolbarItem	struct	partial	SNavigationSplitView showsToggle, SToolbarItem placement: "search": системні кнопки є, але не як окремі елементи панелі
+toolbarItemHidden	method	component	SToolbarItem hidden
+CustomizableToolbarContent	protocol	not-ui	Протокол
+ToolbarCustomizationBehavior	struct	component	SToolbarItem customizationBehavior: default, reorderable, disabled
+ToolbarCustomizationOptions	struct	partial	SToolbarItem shownByDefault, alwaysAvailable немає
+SearchToolbarBehavior	struct	component	SToolbarItem searchMinimized
+ToolbarDefaultItemKind	struct	partial	SNavigationSplitView showsToggle, SToolbar titleDisplayMode: "hidden": прибрати можна кнопку бокової панелі й заголовок
+toolbarVisibility	method	equivalent	visible: false у SToolbar
+toolbarBackgroundVisibility	method	component	SToolbar backgroundVisible
+ToolbarPlacement	struct	partial	SToolbar: лише панель вікна, нижньої панелі й tabBar немає
+ContentToolbarPlacement	struct	missing	Розміщення відносно вмісту не зроблено
+toolbarRole	method	missing	Ролі browser та editor не змінюють розкладку
+ToolbarRole	struct	missing	Див. toolbarRole
+toolbarContainerBehavior	method	missing	Нове API, вигляду для порту не з’ясовано
+ToolbarContainerBehavior	struct	missing	Див. toolbarContainerBehavior
+toolbarColorScheme	method	missing	Тема спільна для всього набору, окремої для панелі немає
+toolbarForegroundStyle	method	missing	Колір іконок задає лише SToolbarItem tint для вибраних
+windowToolbarStyle	method	partial	SToolbar: лише unified; expanded і unifiedCompact немає
+WindowToolbarStyle	protocol	not-ui	Протокол
+toolbarLabelStyle	property	component	SToolbar toolbarLabelStyle, меню правої кнопки
+ToolbarLabelStyle	struct	component	SToolbar toolbarLabelStyle: iconOnly, titleOnly, titleAndIcon
+SpacerSizing	struct	component	SToolbarSpacer sizing
+toolbarBackground	method	component	SToolbar backgroundColor, backgroundVisible
+toolbarTitleDisplayMode	method	partial	SToolbar titleDisplayMode: automatic, inline, large, hidden. Перехід від великого до малого є в SNavigationPage
+ToolbarTitleDisplayMode	struct	partial	SToolbar titleDisplayMode, див. вище
+toolbarTitleAlignment	method	component	SToolbar titleAlignment
+ToolbarTitleAlignment	struct	component	SToolbar titleAlignment: leading, center
+toolbarTitleMenu	method	component	SToolbar titleMenu
+ToolbarTitleMenu	struct	component	SToolbar titleMenu
+ornament	method	apple-only	Прикраси вікна visionOS
+OrnamentAttachmentAnchor	struct	apple-only	visionOS
+visibilityPriority	method	component	SToolbarItem visibilityPriority
+ToolbarItemVisibilityPriority	struct	component	SToolbarItem visibilityPriority: low, automatic, high
+toolbarMinimizationBehavior	method	partial	SToolbar minimized: згортання є, але саме за прокручуванням не вмикається
+ToolbarMinimizationBehavior	struct	partial	SToolbar minimized, див. вище
+toolbarMinimizationRestoration	method	missing	Немає автоматичного згортання, тож і повернення
+ToolbarMinimizationRestoration	struct	missing	Див. вище
+toolbarMinimizationSafeAreaAdjustment	method	missing	Відступ вмісту не змінюється, коли панель згорнута
+ToolbarMinimizationSafeAreaAdjustment	struct	missing	Див. вище
+toolbarVerticalBehavior	method	missing	Нове API, вертикальної панелі немає
+ToolbarVerticalBehavior	struct	missing	Див. вище
+toolbarVerticalCompressionBehavior	method	missing	Нове API, вертикальної панелі немає
+ToolbarVerticalCompressionBehavior	struct	missing	Див. вище

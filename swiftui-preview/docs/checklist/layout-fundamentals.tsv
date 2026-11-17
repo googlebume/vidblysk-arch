@@ -1,0 +1,32 @@
+symbol	kind	status	where
+HStack	struct	component	SLayout layout: "hstack"; простий випадок це Row
+VStack	struct	component	SLayout layout: "vstack"; простий випадок це Column
+LazyHStack	struct	equivalent	ListView { orientation: ListView.Horizontal }
+LazyVStack	struct	equivalent	ListView
+PinnedScrollableViews	struct	partial	SScrollSection: лише заголовки, закріплених підвалів немає
+Grid	struct	component	SGrid alignment, horizontalSpacing, verticalSpacing
+GridRow	struct	component	SGridRow alignment
+gridCellColumns	method	component	SGrid: властивість gridCellColumns клітинки
+gridCellAnchor	method	component	SGrid: властивість gridCellAnchor { x, y }
+gridCellUnsizedAxes	method	component	SGrid: властивість gridCellUnsizedAxes
+gridColumnAlignment	method	component	SGrid: властивість gridColumnAlignment
+LazyHGrid	struct	component	SLazyVGrid horizontal: true
+LazyVGrid	struct	partial	SLazyVGrid columns, scroll: клітинки однакової висоти cellLength, розділів немає
+GridItem	struct	partial	SLazyVGrid columns: adaptive, fixed, flexible; власних spacing і alignment у колонки немає
+ArrangementView	struct	missing	Нове API, не портовано; близьке робить SSplitView
+arrangementViewStyle	method	missing	Немає ArrangementView
+ArrangementViewStyle	protocol	not-ui	Протокол
+overlayArrangementEdge	method	missing	Немає ArrangementView
+splitArrangementFixedLayoutSize	method	missing	Немає ArrangementView
+splitArrangementLayoutRatio	method	missing	Немає ArrangementView
+splitArrangementLayoutSize	method	missing	Немає ArrangementView
+ZStack	struct	component	SLayout layout: "zstack"
+zIndex	method	equivalent	z
+background	method	equivalent	Rectangle або інший елемент позаду з anchors.fill
+overlay	method	equivalent	Елемент зверху з anchors
+backgroundMaterial	property	not-ui	Значення середовища
+containerBackground	method	partial	SWindowFrame background, SNavigationStack background: лише колір
+ContainerBackgroundPlacement	struct	not-ui	Тип значень
+ViewThatFits	struct	component	SViewThatFits axes
+Spacer	struct	component	SSpacer minLength у SLayout
+Divider	struct	equivalent	Rectangle { height: 1; color: Theme.separator }

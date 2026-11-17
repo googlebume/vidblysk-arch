@@ -1,0 +1,14 @@
+symbol	kind	status	where
+NSHostingController	class	apple-only	міст до AppKit
+NSHostingView	class	apple-only	міст до AppKit
+NSHostingMenu	class	apple-only	міст до AppKit
+NSHostingSizingOptions	struct	apple-only	міст до AppKit
+NSHostingSceneRepresentation	class	apple-only	міст до AppKit
+NSHostingSceneBridgingOptions	struct	apple-only	міст до AppKit
+NSViewRepresentable	protocol	apple-only	міст до AppKit
+NSViewRepresentableContext	struct	apple-only	міст до AppKit
+NSViewControllerRepresentable	protocol	apple-only	міст до AppKit
+NSViewControllerRepresentableContext	struct	apple-only	міст до AppKit
+NSGestureRecognizerRepresentable	protocol	apple-only	міст до AppKit
+NSGestureRecognizerRepresentableContext	struct	apple-only	міст до AppKit
+NSGestureRecognizerRepresentableCoordinateSpaceConverter	struct	apple-only	міст до AppKit

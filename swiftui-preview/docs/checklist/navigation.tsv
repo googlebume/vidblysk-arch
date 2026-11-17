@@ -1,0 +1,47 @@
+symbol	kind	status	where
+NavigationSplitView	struct	component	SNavigationSplitView sidebar, content, detail
+navigationSplitViewStyle	method	component	SNavigationSplitView navigationSplitViewStyle: balanced, prominentDetail
+navigationSplitViewColumnWidth	method	component	SNavigationSplitView sidebarColumnWidth, contentColumnWidth { min, ideal, max }
+NavigationSplitViewVisibility	struct	component	SNavigationSplitView columnVisibility: all, doubleColumn, detailOnly
+NavigationLink	struct	component	SNavigationLink value, stack, current
+NavigationView	struct	equivalent	Застарілий, замість нього SNavigationStack і SNavigationSplitView
+NavigationStack	struct	component	SNavigationStack: push, pop, жест назад, історія
+NavigationPath	struct	equivalent	Звичайний масив JS у SNavigationStack.path, запис у файл через JSON
+navigationDestination	method	partial	SNavigationStack destination: один Component на всі типи значень, isPresented і item немає
+NavigationSplitViewColumn	struct	component	SNavigationSplitView compactColumn: sidebar, content, detail
+navigationTitle	method	component	SNavigationPage title, SToolbar title, SWindowFrame title
+navigationSubtitle	method	component	SToolbar subtitle, SNavigationPage subtitle
+navigationDocument	method	partial	SToolbar proxyIcon, SWindowFrame proxyIcon: лише іконка, перетягнути файл або побачити шлях не можна
+navigationBarBackButtonHidden	method	component	SNavigationPage backHidden
+navigationBarTitleDisplayMode	method	component	SNavigationPage titleDisplayMode: automatic, inline, large
+NavigationBarItem	struct	not-ui	Тип-контейнер для режиму заголовка
+sidebarRowSize	property	component	SSidebar sidebarRowSize
+SidebarRowSize	enum	component	SSidebar sidebarRowSize: small, medium, large
+TabView	struct	component	STabView selection
+Tab	struct	component	STab title, icon, badge, value
+TabRole	struct	partial	STab tabRole: "search" стоїть останньою, але не перетворюється на поле пошуку
+TabSection	struct	component	STab section: заголовок у боковій панелі
+tabViewStyle	method	partial	STabView tabViewStyle: automatic, tabBarOnly, grouped, sidebarAdaptable, page. verticalPage і carousel для watchOS немає
+tabItem	method	equivalent	Властивості title та icon у STab
+defaultAdaptableTabBarPlacement	method	component	STabView adaptablePlacement
+defaultTabBarPlacement	method	partial	STabView adaptablePlacement: лише sidebar або tabBar
+tabViewSidebarHeader	method	component	STabView sidebarHeader
+tabViewSidebarFooter	method	component	STabView sidebarFooter
+tabViewSidebarBottomBar	method	component	STabView sidebarBottomBar
+AdaptableTabBarPlacement	struct	component	STabView adaptablePlacement: sidebar, tabBar
+tabBarPlacement	property	partial	STabView sided: лише чи показана бокова панель
+TabBarPlacement	struct	partial	STabView sided: знизу вкладок немає, це місце iOS
+isTabBarShowingSections	property	missing	Смуга вкладок не показує розділів
+tabBarMinimizeBehavior	method	missing	Згортання смуги під час прокручування є лише в iPhone, не портовано
+TabBarMinimizeBehavior	struct	missing	Див. tabBarMinimizeBehavior
+TabViewBottomAccessoryPlacement	enum	partial	STabView bottomAccessory: лише над нижнім краєм, inline немає
+sectionActions	method	component	SSidebar sections[].actions: кнопки в заголовку розділу
+TabPlacement	struct	missing	Закріплення вкладок у смузі не зроблено
+TabContentBuilder	struct	not-ui	Будівник результату Swift
+TabContent	protocol	not-ui	Протокол
+AnyTabContent	struct	not-ui	Стирання типу
+tabViewCustomization	method	partial	STabView tabOrder, hiddenTabs: лише властивості, перетягування в боковій панелі немає
+TabViewCustomization	struct	partial	STabView tabOrder, hiddenTabs
+TabCustomizationBehavior	struct	missing	Поведінку окремої вкладки не зроблено
+HSplitView	struct	component	SSplitView, SSplitPane
+VSplitView	struct	component	SSplitView vertical: true

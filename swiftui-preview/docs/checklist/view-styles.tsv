@@ -1,0 +1,77 @@
+symbol	kind	status	where
+glassEffect	method	component	SGlass variant: "regular", "clear", "identity", tint, radius
+glassEffectID	method	component	SGlassShape morphsFrom, shown
+glassEffectTransition	method	component	SGlassShape transition: "matchedGeometry", "materialize", "identity"
+glassEffectUnion	method	component	SGlassShape unionID; спільна форма лише прямокутна з округленням
+interactive	method	component	SGlassShape interactive: роздування й світло з місця натиску
+GlassEffectContainer	struct	partial	SGlassContainer spacing; не більше 16 форм, розмиття спільне для всіх
+GlassEffectTransition	struct	component	SGlassShape transition
+GlassButtonStyle	struct	component	SButton buttonStyle: "glass"
+GlassProminentButtonStyle	struct	component	SButton buttonStyle: "glassProminent"
+DefaultGlassEffectShape	struct	component	SGlassShape radius: height / 2, капсула
+buttonStyle	method	component	SButton buttonStyle: bordered, borderedProminent, borderless, plain, link, glass, glassProminent
+ButtonStyle	protocol	not-ui	Протокол або опис власного стилю; власний вигляд у QML це окремий компонент
+ButtonStyleConfiguration	struct	not-ui	Протокол або опис власного стилю; власний вигляд у QML це окремий компонент
+PrimitiveButtonStyle	protocol	not-ui	Протокол або опис власного стилю; власний вигляд у QML це окремий компонент
+PrimitiveButtonStyleConfiguration	struct	not-ui	Протокол або опис власного стилю; власний вигляд у QML це окремий компонент
+signInWithAppleButtonStyle	method	apple-only	Служба Sign in with Apple
+buttonSizing	method	equivalent	Ширина SButton: без width за вмістом, з width на все місце
+ButtonSizing	struct	equivalent	implicitWidth або width: parent.width
+pickerStyle	method	component	SPicker pickerStyle: menu, segmented, radioGroup, inline, palette, wheel
+PickerStyle	protocol	not-ui	Протокол або опис власного стилю; власний вигляд у QML це окремий компонент
+datePickerStyle	method	component	SDatePicker datePickerStyle: stepperField, field, compact, graphical, wheel
+DatePickerStyle	protocol	not-ui	Протокол або опис власного стилю; власний вигляд у QML це окремий компонент
+menuStyle	method	component	SMenuButton menuStyle, buttonStyle
+MenuStyle	protocol	not-ui	Протокол або опис власного стилю; власний вигляд у QML це окремий компонент
+MenuStyleConfiguration	struct	not-ui	Протокол або опис власного стилю; власний вигляд у QML це окремий компонент
+toggleStyle	method	component	SToggle toggleStyle: checkbox, switch, button
+ToggleStyle	protocol	not-ui	Протокол або опис власного стилю; власний вигляд у QML це окремий компонент
+ToggleStyleConfiguration	struct	not-ui	Протокол або опис власного стилю; власний вигляд у QML це окремий компонент
+gaugeStyle	method	component	SGauge gaugeStyle: linearCapacity, accessoryLinear, accessoryCircular та інші
+GaugeStyle	protocol	not-ui	Протокол або опис власного стилю; власний вигляд у QML це окремий компонент
+GaugeStyleConfiguration	struct	not-ui	Протокол або опис власного стилю; власний вигляд у QML це окремий компонент
+progressViewStyle	method	component	SProgressView progressViewStyle: linear, circular
+ProgressViewStyle	protocol	not-ui	Протокол або опис власного стилю; власний вигляд у QML це окремий компонент
+ProgressViewStyleConfiguration	struct	not-ui	Протокол або опис власного стилю; власний вигляд у QML це окремий компонент
+labelStyle	method	component	SLabel labelStyle: titleAndIcon, titleOnly, iconOnly
+LabelStyle	protocol	not-ui	Протокол або опис власного стилю; власний вигляд у QML це окремий компонент
+LabelStyleConfiguration	struct	not-ui	Протокол або опис власного стилю; власний вигляд у QML це окремий компонент
+textFieldStyle	method	component	STextField textFieldStyle: roundedBorder, squareBorder, plain
+TextFieldStyle	protocol	not-ui	Протокол або опис власного стилю; власний вигляд у QML це окремий компонент
+textEditorStyle	method	component	STextEditor textEditorStyle: automatic, plain
+TextEditorStyle	protocol	not-ui	Протокол або опис власного стилю; власний вигляд у QML це окремий компонент
+TextEditorStyleConfiguration	struct	not-ui	Протокол або опис власного стилю; власний вигляд у QML це окремий компонент
+listStyle	method	component	SList listStyle: plain, inset, insetGrouped, sidebar, bordered
+ListStyle	protocol	not-ui	Протокол або опис власного стилю; власний вигляд у QML це окремий компонент
+tableStyle	method	component	STable tableStyle: inset, bordered
+TableStyle	protocol	not-ui	Протокол або опис власного стилю; власний вигляд у QML це окремий компонент
+TableStyleConfiguration	struct	not-ui	Протокол або опис власного стилю; власний вигляд у QML це окремий компонент
+disclosureGroupStyle	method	component	SDisclosureGroup disclosureGroupStyle: automatic, card
+DisclosureGroupStyle	protocol	not-ui	Протокол або опис власного стилю; власний вигляд у QML це окремий компонент
+navigationSplitViewStyle	method	component	SNavigationSplitView navigationSplitViewStyle: balanced, prominentDetail
+NavigationSplitViewStyle	protocol	not-ui	Протокол або опис власного стилю; власний вигляд у QML це окремий компонент
+tabViewStyle	method	component	STabView tabViewStyle: tabBarOnly, grouped, sidebarAdaptable, page
+TabViewStyle	protocol	not-ui	Протокол або опис власного стилю; власний вигляд у QML це окремий компонент
+controlGroupStyle	method	component	SControlGroup controlGroupStyle: navigation, palette, menu, compactMenu
+ControlGroupStyle	protocol	not-ui	Протокол або опис власного стилю; власний вигляд у QML це окремий компонент
+ControlGroupStyleConfiguration	struct	not-ui	Протокол або опис власного стилю; власний вигляд у QML це окремий компонент
+formStyle	method	component	SForm formStyle: columns, grouped
+FormStyle	protocol	not-ui	Протокол або опис власного стилю; власний вигляд у QML це окремий компонент
+FormStyleConfiguration	struct	not-ui	Протокол або опис власного стилю; власний вигляд у QML це окремий компонент
+groupBoxStyle	method	component	SGroupBox groupBoxStyle: automatic, inside
+GroupBoxStyle	protocol	not-ui	Протокол або опис власного стилю; власний вигляд у QML це окремий компонент
+GroupBoxStyleConfiguration	struct	not-ui	Протокол або опис власного стилю; власний вигляд у QML це окремий компонент
+indexViewStyle	method	component	SPageControl backgroundStyle: automatic, prominent, minimal
+IndexViewStyle	protocol	not-ui	Протокол або опис власного стилю; власний вигляд у QML це окремий компонент
+labeledContentStyle	method	partial	SLabeledContent бере вигляд від форми, свого стилю задати не можна
+LabeledContentStyle	protocol	not-ui	Протокол або опис власного стилю; власний вигляд у QML це окремий компонент
+LabeledContentStyleConfiguration	struct	not-ui	Протокол або опис власного стилю; власний вигляд у QML це окремий компонент
+presentedWindowStyle	method	partial	SWindowFrame windowStyle: намальована рамка в галереї, не справжнє вікно
+presentedWindowToolbarStyle	method	partial	SWindowFrame і SToolbar лише в намальованому вікні
+glassBackgroundEffect	method	apple-only	Скляна пластина вікна у visionOS; для macOS є SGlass
+GlassBackgroundDisplayMode	enum	apple-only	visionOS
+GlassBackgroundEffect	protocol	apple-only	visionOS
+AutomaticGlassBackgroundEffect	struct	apple-only	visionOS
+GlassBackgroundEffectConfiguration	struct	apple-only	visionOS
+FeatheredGlassBackgroundEffect	struct	apple-only	visionOS
+PlateGlassBackgroundEffect	struct	apple-only	visionOS

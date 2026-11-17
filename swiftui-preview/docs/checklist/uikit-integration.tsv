@@ -1,0 +1,15 @@
+symbol	kind	status	where
+UIHostingController	class	apple-only	міст до UIKit
+UIHostingControllerSizingOptions	struct	apple-only	міст до UIKit
+UIHostingConfiguration	struct	apple-only	міст до UIKit
+UIHostingSceneDelegate	protocol	apple-only	міст до UIKit
+UIViewRepresentable	protocol	apple-only	міст до UIKit
+UIViewRepresentableContext	struct	apple-only	міст до UIKit
+UIViewControllerRepresentable	protocol	apple-only	міст до UIKit
+UIViewControllerRepresentableContext	struct	apple-only	міст до UIKit
+UIGestureRecognizerRepresentable	protocol	apple-only	міст до UIKit
+UIGestureRecognizerRepresentableContext	struct	apple-only	міст до UIKit
+UIGestureRecognizerRepresentableCoordinateSpaceConverter	struct	apple-only	міст до UIKit
+UITraitBridgedEnvironmentKey	typealias	apple-only	міст до UIKit
+UIHostingOrnament	class	apple-only	міст до UIKit
+UIOrnament	class	apple-only	міст до UIKit

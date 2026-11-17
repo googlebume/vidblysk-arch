@@ -1,0 +1,21 @@
+symbol	kind	status	where
+Image	struct	partial	SImage: contentMode, resizingMode, capInsets, interpolation, renderingMode, orientation; символи окремо в SImageSymbol; немає allowedDynamicRange
+imageScale	method	component	SImageSymbol imageScale
+imageScale	property	component	SImageSymbol imageScale
+Image.Scale	enum	component	SImageSymbol imageScale: "small", "medium", "large"
+Image.Orientation	enum	component	SImage orientation, усі вісім
+Image.ResizingMode	enum	component	SImage resizingMode: "tile", "stretch"
+AsyncImage	struct	partial	SAsyncImage: фази, placeholder, failure, retry(); немає scale і анімації з transaction
+AsyncImagePhase	enum	component	SAsyncImage phase: "empty", "success", "failure"
+symbolVariant	method	partial	SImageSymbol variants: fill, slash, circle, square; немає rectangle
+symbolVariants	property	partial	SImageSymbol variants задається на кожному символі, не успадковується
+SymbolVariants	struct	partial	SImageSymbol variants, без rectangle
+symbolEffect	method	component	SSymbolEffect effect, trigger, isActive
+symbolEffectsRemoved	method	equivalent	SSymbolEffect isActive: false
+SymbolEffectTransition	struct	partial	SSymbolEffect effect: "appear", "disappear", "drawOn"; не як перехід будь-якого елемента
+symbolRenderingMode	method	partial	SImageSymbol renderingMode: у Material Symbols немає шарів, другим шаром є лише рамка
+symbolRenderingMode	property	partial	SImageSymbol renderingMode: у Material Symbols немає шарів, другим шаром є лише рамка
+SymbolRenderingMode	struct	partial	SImageSymbol renderingMode; multicolor знає сім символів
+SymbolColorRenderingMode	struct	missing	градієнт усередині символу не зроблено
+SymbolVariableValueMode	struct	partial	SImageSymbol variableValue: зріз зліва направо, а не за шарами; режиму draw немає
+ImageRenderer	class	equivalent	Item.grabToImage()

@@ -1,0 +1,29 @@
+symbol	kind	status	where
+View	protocol	equivalent	компонент QML у власному файлі
+ContentBuilder	typealias	not-ui	тип або оптимізація Swift
+ViewBuilder	struct	not-ui	тип або оптимізація Swift
+modifier	method	equivalent	компонент QML у власному файлі
+ViewModifier	protocol	equivalent	компонент QML у власному файлі
+EmptyModifier	struct	not-ui	тип або оптимізація Swift
+ModifiedContent	struct	not-ui	тип або оптимізація Swift
+EnvironmentalModifier	protocol	not-ui	тип або оптимізація Swift
+ManipulableModifier	struct	apple-only	visionOS: предмет беруть руками в просторі
+ManipulableResponderModifier	struct	apple-only	visionOS: предмет беруть руками в просторі
+ManipulableTransformBindingModifier	struct	apple-only	visionOS: предмет беруть руками в просторі
+ManipulationGeometryModifier	struct	apple-only	visionOS: предмет беруть руками в просторі
+ManipulationGestureModifier	struct	apple-only	visionOS: предмет беруть руками в просторі
+ManipulationUsingGestureStateModifier	struct	apple-only	visionOS: предмет беруть руками в просторі
+Manipulable	enum	apple-only	visionOS: предмет беруть руками в просторі
+onAppear	method	equivalent	Component.onCompleted, onVisibleChanged
+onDisappear	method	equivalent	Component.onDestruction, onVisibleChanged
+task	method	equivalent	Component.onCompleted і Timer, скасування вручну
+id	method	equivalent	Loader: зміна sourceComponent створює елемент наново
+tag	method	equivalent	value у пункті моделі вибору
+equatable	method	not-ui	тип або оптимізація Swift
+EmptyContent	typealias	equivalent	порожній Item
+TupleContent	struct	not-ui	тип або оптимізація Swift
+AnyView	struct	equivalent	Component і Loader
+EmptyView	struct	equivalent	порожній Item
+EquatableView	struct	not-ui	тип або оптимізація Swift
+SubscriptionView	struct	not-ui	тип або оптимізація Swift
+TupleView	struct	not-ui	тип або оптимізація Swift

@@ -1,0 +1,62 @@
+symbol	kind	status	where
+withAnimation	func	partial	SAnimatedValue разом з Anim.withAnimation(…) у SAnimMath.js, з completion; рухає лише SAnimatedValue і STransition, а не будь-яку властивість QML
+AnimationCompletionCriteria	struct	component	SAnimatedValue: criteria "logicallyComplete" або "removed" у Anim.withAnimation
+Animation	struct	component	SAnimatedValue animation: Anim.linear, easeIn, easeOut, easeInOut, timingCurve, spring, smooth, snappy, bouncy, interactiveSpring, interpolatingSpring; delay, speed, repeatCount, repeatForever
+animation	method	component	SAnimatedValue { target; animation }; для пружини SSpringValue
+phaseAnimator	method	component	SPhaseAnimator phases, trigger, animation
+PhaseAnimator	struct	component	SPhaseAnimator phases, trigger, animation
+keyframeAnimator	method	component	SKeyframeAnimator initialValue, tracks, trigger, repeating
+KeyframeAnimator	struct	component	SKeyframeAnimator initialValue, tracks, trigger, repeating
+Keyframes	protocol	not-ui	протокол; доріжки задає об’єкт tracks
+KeyframeTimeline	struct	component	SKeyframeAnimator at(seconds), duration
+KeyframeTrack	struct	component	SKeyframeAnimator tracks: один ключ на властивість
+KeyframeTrackContentBuilder	struct	not-ui	result builder мови Swift
+KeyframesBuilder	struct	not-ui	result builder мови Swift
+KeyframeTrackContent	protocol	not-ui	протокол
+CubicKeyframe	struct	component	SKeyframeAnimator: Anim.cubicKeyframe(to, duration, startVelocity, endVelocity)
+LinearKeyframe	struct	component	SKeyframeAnimator: Anim.linearKeyframe(to, duration, curve)
+MoveKeyframe	struct	component	SKeyframeAnimator: Anim.moveKeyframe(to)
+SpringKeyframe	struct	component	SKeyframeAnimator: Anim.springKeyframe(to, duration, response, damping)
+CustomAnimation	protocol	partial	SAnimatedValue: Anim.custom(duration, t => …); без свого shouldMerge і стану
+AnimationContext	struct	not-ui	дані для протоколу CustomAnimation
+AnimationState	struct	not-ui	сховище для протоколу CustomAnimation
+AnimationStateKey	protocol	not-ui	протокол ключа
+UnitCurve	struct	partial	SAnimatedValue: Anim.bezier(x1, y1, x2, y2, x); немає circularEase, inverse і velocity(at:)
+Spring	struct	component	SSpringValue: response і dampingFraction, duration і bounce; формули springStep, settlingDuration, fromPhysics у SAnimMath.js
+Animatable	protocol	not-ui	протокол; у QML анімується число через SAnimatedValue
+AnimatableValues	struct	not-ui	тип даних
+AnimatablePair	struct	not-ui	тип даних
+VectorArithmetic	protocol	not-ui	протокол
+EmptyAnimatableData	struct	not-ui	тип даних
+AnimatableModifier	protocol	not-ui	застарілий протокол
+TimelineView	struct	component	STimelineView schedule, interval, paused, date, cadence
+TimelineSchedule	protocol	partial	STimelineView schedule: animation, periodic, everyMinute, explicit; свого розкладу функцією немає
+TimelineViewDefaultContext	typealias	not-ui	псевдонім типу
+matchedGeometryEffect	method	partial	SMatchedFrame source, properties; SMatchedGeometry для картки. Джерело задають елементом, а не id і Namespace; anchor немає
+MatchedGeometryProperties	struct	component	SMatchedFrame properties: frame, position, size
+GeometryEffect	protocol	equivalent	Item { transform: Matrix4x4, Scale, Rotation, Translate }
+Namespace	struct	not-ui	обгортка властивості Swift; у QML вистачає посилання на елемент
+geometryGroup	method	equivalent	Item: діти рахують місце від батька, тому рухаються з ним разом
+transition	method	component	STransition shown, transition, animation
+Transition	protocol	component	STransition transition: T.custom((phase, size) => …)
+TransitionProperties	struct	partial	STransition: hasMotion не позначають, при меншому русі всі переходи стають opacity
+TransitionPhase	enum	component	STransition: phase −1, 0, 1 у T.custom
+AsymmetricTransition	struct	component	STransition transition: T.asymmetric(insertion, removal)
+AnyTransition	struct	component	STransition: T.opacity, scale, slide, move, push, offset, blurReplace, combined, asymmetric
+contentTransition	method	component	SContentTransition transition; SNumericText; SSymbolEffect name
+contentTransition	property	partial	SContentTransition transition; з середовища не успадковується
+contentTransitionAddsDrawingGroup	property	equivalent	Item { layer.enabled: true }
+ContentTransition	struct	partial	SContentTransition: opacity, interpolate, identity; SNumericText: numericText; SSymbolEffect: replace. interpolate лише для однакового тексту
+PlaceholderContentView	struct	not-ui	тип для протоколів модифікаторів
+matchedTransitionSource	method	component	SMatchedGeometry source
+MatchedTransitionSourceConfiguration	protocol	partial	SMatchedGeometry sourceRadius, color; тінь джерела не налаштовується
+EmptyMatchedTransitionSourceConfiguration	struct	not-ui	порожній тип
+navigationTransition	method	partial	SMatchedGeometry: zoom, який можна спіймати на льоту; до SNavigationStack не під’єднано
+NavigationTransition	protocol	not-ui	протокол
+AnyNavigationTransition	struct	not-ui	стирання типу
+CrossFadeNavigationTransition	struct	missing	окремого переходу сторінок згасанням немає; SMatchedGeometry згасає лише при меншому русі
+withTransaction	func	component	SAnimatedValue: Anim.withTransaction({ animation, disablesAnimations }, body)
+transaction	method	partial	SAnimatedValue animation перекриває спільну анімацію; змінити Transaction для всього піддерева не можна
+Transaction	struct	partial	SAnimatedValue: animation, disablesAnimations, completion; без isContinuous і tracksVelocity
+Entry	macro	not-ui	макрос Swift
+TransactionKey	protocol	not-ui	протокол ключа

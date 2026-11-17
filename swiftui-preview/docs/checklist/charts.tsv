@@ -1,0 +1,61 @@
+symbol	kind	status	where
+Chart	struct	component	SChart, марки як дочірні об'єкти
+ChartContent	protocol	not-ui	протокол
+ChartContentBuilder	struct	not-ui	будівник Swift
+Plot	struct	partial	SChart: кілька марок в одній діаграмі; спільних модифікаторів групи немає
+Chart3D	struct	missing	немає Qt Quick 3D у системі
+Chart3DContent	protocol	not-ui	протокол
+Chart3DContentBuilder	struct	not-ui	будівник Swift
+SurfacePlot	struct	missing	потребує Chart3D
+AreaMark	struct	component	SAreaMark: stacking, yStart/yEnd, interpolationMethod, gradientFill
+LineMark	struct	partial	SLineMark: серії, symbol, dash, interpolationMethod; колір не змінюється вздовж лінії
+PointMark	struct	component	SPointMark: symbol, symbolSize, symbolSizeBy
+RectangleMark	struct	component	SRectangleMark: colorValue або сталі межі
+RuleMark	struct	component	SRuleMark: x або y, xStart/xEnd, yStart/yEnd, annotation
+BarMark	struct	component	SBarMark: вертикальні, горизонтальні, stacking, проміжки, гістограма
+SectorMark	struct	component	SSectorMark: innerRadius, outerRadius, angularInset, cornerRadius
+AreaPlot	struct	partial	SAreaPlot plotted: функція; для даних є SAreaMark
+LinePlot	struct	partial	SLinePlot plotted: функція y(x); параметричної x(t), y(t) немає
+PointPlot	struct	component	SPointMark vectorized: true, тисячі точок одним Canvas
+RectanglePlot	struct	partial	SRectangleMark: ті самі дані, але кожна клітинка окремим елементом
+RulePlot	struct	partial	SRuleMark з data, кожна лінія окремим елементом
+BarPlot	struct	partial	SBarMark: кожен стовпчик окремим елементом
+SectorPlot	struct	partial	SSectorMark: кожен сектор окремим елементом
+VectorizedChartContent	protocol	not-ui	протокол
+MarkStackingMethod	struct	component	SChartMark stacking: standard, normalized, center, unstacked
+MarkDimension	struct	partial	SChartMark widthRatio, maxWidth; немає inset
+InterpolationMethod	struct	partial	SChartMark interpolationMethod: сім видів, tension; без alpha для catmullRom
+BasicChartSymbolShape	struct	component	SChartSymbol symbol: вісім знаків
+ChartSymbolShape	protocol	not-ui	протокол
+AnyChartSymbolShape	struct	not-ui	стирання типу
+PlottableValue	struct	equivalent	назва поля рядка: x: "month"
+Plottable	protocol	not-ui	протокол; працюють число, рядок і Date
+ScaleRange	protocol	not-ui	протокол
+PositionScaleRange	protocol	not-ui	протокол
+PlotDimensionScaleRange	struct	missing	відступи шкали від країв ділянки не задаються
+ScaleDomain	protocol	not-ui	протокол
+AutomaticScaleDomain	struct	partial	SChart xAxis.domain: без нього сам, із нулем для стовпчиків; includesZero і reversed лише через axis
+ScaleType	struct	partial	SChart xAxis.type: linear, log, squareRoot, symmetricLog, date, category; немає power з власним степенем
+ChartAxisContent	struct	not-ui	вміст осі, тип Swift
+AxisContent	protocol	not-ui	протокол
+AxisMarks	struct	partial	SChart xAxis / yAxis: values, count, format, position, grid, labels, reversed, title; один набір позначок на вісь
+AnyAxisContent	struct	not-ui	стирання типу
+AxisContentBuilder	struct	not-ui	будівник Swift
+AxisMark	protocol	not-ui	протокол
+AxisTick	struct	missing	окремих рисок біля осі немає, є лише сітка
+AxisGridLine	struct	partial	SChart xAxis.grid: увімкнути чи ні, без власного стилю
+AxisValueLabel	struct	partial	SChart xAxis.format, labels; без власного вигляду і нахилу
+AxisValue	struct	equivalent	аргумент функції format
+AnyAxisMark	struct	not-ui	стирання типу
+AxisMarkBuilder	struct	not-ui	будівник Swift
+AnnotationContext	struct	missing	розмір марки в підпис не передається
+AnnotationPosition	struct	partial	SChartMark annotationPosition: top, bottom, leading, trailing, overlay; без кутових
+AnnotationOverflowResolution	struct	partial	SChart: підпис і виноска завжди лишаються в межах, вибору немає
+NumberBins	struct	partial	SChart numberBins(values, count): лише бажана кількість
+DateBins	struct	partial	SChart dateBins(dates, unit): від години до року
+ChartBinRange	struct	equivalent	об'єкт { start, end, count }
+ChartPlotContent	struct	partial	SChart plotBackground, plotOverlay, plotFrame; розмір ділянки окремо не задається
+ChartProxy	struct	partial	SChart positionForX/Y, valueAtX/Y, plotFrame; без select…
+ChartScrollTargetBehavior	protocol	partial	SChart scrollSnap: крок .valueAligned; без сторінок і majorAlignment
+ChartScrollTargetBehaviorContext	struct	not-ui	аргумент протоколу
+Chart3DRenderingStyle	struct	missing	потребує Chart3D

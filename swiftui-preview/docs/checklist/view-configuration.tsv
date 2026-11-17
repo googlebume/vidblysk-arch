@@ -1,0 +1,30 @@
+symbol	kind	status	where
+opacity	method	equivalent	Item { opacity }
+hidden	method	equivalent	opacity: 0 і enabled: false; visible: false забирає й місце
+labelsHidden	method	partial	labelsHidden мають SToggle, SPicker, SSlider, SStepper, SLabeledContent; спільного для групи немає
+labelsVisibility	method	partial	SToggle, SPicker, SSlider: labelsHidden, без значення automatic
+labelsVisibility	property	missing	Немає спільного значення середовища для підписів
+menuIndicator	method	component	SMenuButton menuIndicator
+persistentSystemOverlays	method	apple-only	Смужка Home та інші накладки iOS
+Visibility	enum	not-ui	Перелік без вигляду
+statusBarHidden	method	apple-only	Рядок стану iOS
+disabled	method	equivalent	enabled: false; SControl сам блідне до Theme.disabledOpacity
+isEnabled	property	equivalent	enabled успадковується від батьківського Item
+interactionActivityTrackingTag	method	apple-only	Мітка для вимірювань у Xcode та MetricKit
+invalidatableContent	method	missing	Немає віджетів, що чекають оновлення
+help	method	component	SHelpTag text, target: затримка, далі без неї між сусідами
+preferredColorScheme	method	equivalent	Theme.dark, одна тема на все вікно
+colorScheme	property	equivalent	Theme.dark
+ColorScheme	enum	not-ui	Перелік; у Theme це dark: true або false
+colorSchemeContrast	property	equivalent	Theme.increaseContrast
+ColorSchemeContrast	enum	not-ui	Перелік; у Theme це increaseContrast
+preferredSurroundingsEffect	method	apple-only	Затемнення кімнати у visionOS
+SurroundingsEffect	struct	apple-only	visionOS
+breakthroughEffect	method	apple-only	Глибина у visionOS
+BreakthroughEffect	struct	apple-only	visionOS
+privacySensitive	method	missing	Приховування особистого на заблокованому екрані не зроблено
+redacted	method	partial	SFieldRedacted: лише .placeholder, без .privacy та .invalidated
+unredacted	method	partial	SFieldRedacted isRedacted: false для всього вмісту, окрему частину не відкриває
+redactionReasons	property	missing	Немає спільного значення середовища, є лише SFieldRedacted isRedacted
+isSceneCaptured	property	missing	Галерея не знає, чи записують екран
+RedactionReasons	struct	partial	SFieldRedacted знає лише placeholder

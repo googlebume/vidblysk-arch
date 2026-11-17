@@ -1,0 +1,62 @@
+symbol	kind	status	where
+onKeyPress	method	equivalent	Keys.onPressed, Keys.onReleased; приклад на AccessPage
+KeyPress	struct	equivalent	KeyEvent: key, text, modifiers, isAutoRepeat
+keyboardShortcut	method	equivalent	Shortcut { sequence }; приклад на AccessPage
+keyboardShortcut	property	missing	середовище не передає скорочення компонентам
+KeyboardShortcut	struct	equivalent	рядок sequence, наприклад Ctrl+Shift+S
+KeyEquivalent	struct	equivalent	Qt.Key_*
+EventModifiers	struct	equivalent	Qt.KeyboardModifiers
+onModifierKeysChanged	method	partial	SAccessKey показує стан, але лише поки поле у фокусі; для всього вікна в QML немає
+modifierKeyAlternate	method	missing	потрібне меню, що слідкує за Alt; у цій частині не зроблено
+onHover	method	equivalent	HoverHandler.hovered; у SControl hovered
+hoverEffect	method	partial	SControl має підсвічування; .highlight і .lift лише прикладом на сторінці, без модифікатора
+hoverEffectDisabled	method	missing	спільного вимикача в SControl немає
+defaultHoverEffect	method	missing	спільного налаштування немає
+isHoverEffectEnabled	property	missing	властивості середовища немає
+HoverPhase	enum	equivalent	HoverHandler: hovered і point.position
+HoverEffectPhaseOverride	struct	missing	стан наведення не можна задати ззовні
+OrnamentHoverContentEffect	struct	apple-only	ornaments у visionOS
+OrnamentHoverEffect	struct	apple-only	ornaments у visionOS
+onContinuousHover	method	equivalent	HoverHandler.point.position; приклад на AccessPage
+pointerStyle	method	partial	SControl cursorShape і HoverHandler.cursorShape: немає zoomIn, zoomOut і свого зображення
+PointerStyle	struct	partial	SControl cursorShape: форми Qt, без zoomIn, zoomOut, image
+pointerVisibility	method	equivalent	cursorShape: Qt.BlankCursor
+HoverEffect	struct	partial	SControl: підсвічування; .lift лише прикладом на AccessPage
+CustomHoverEffect	protocol	not-ui	протокол
+ContentHoverEffect	struct	missing	окремого опису ефекту немає, пишуть прив'язки до hovered
+HoverEffectGroup	struct	missing	груп наведення немає
+hoverEffectGroup	method	missing	груп наведення немає
+GroupHoverEffect	struct	missing	груп наведення немає
+HoverEffectContent	protocol	not-ui	протокол
+EmptyHoverEffectContent	struct	not-ui	порожній тип для протоколу
+handPointerBehavior	method	apple-only	керування рукою у visionOS
+HandPointerBehavior	struct	apple-only	керування рукою у visionOS
+onSubmit	method	component	SAccessField submitted; SDigitEntry completed
+submitScope	method	missing	сигнал не піднімається деревом, тож спиняти нема чого
+SubmitTriggers	struct	missing	поділу на text і search немає
+submitLabel	method	equivalent	TextInput.EnterKey.type, лише для екранної клавіатури
+SubmitLabel	struct	equivalent	Qt.EnterKeyType
+onMoveCommand	method	equivalent	Keys.onLeftPressed та інші стрілки
+onDeleteCommand	method	equivalent	Keys.onDeletePressed; приклад: SImageWell
+pageCommand	method	equivalent	Keys.onPressed з Key_PageUp, Key_PageDown; приклад: SCalendarGrid
+onExitCommand	method	equivalent	Keys.onEscapePressed
+onPlayPauseCommand	method	equivalent	Keys.onPressed з Qt.Key_MediaTogglePlayPause; не перевірено
+onCommand	method	apple-only	селектори AppKit
+MoveCommandDirection	enum	equivalent	Qt.Key_Left, Right, Up, Down
+allowsTightening	method	missing	Text не стискає міжлітерний проміжок сам; є лише fontSizeMode
+contentShape	method	equivalent	containmentMask
+ContentShapeKinds	struct	missing	окремих форм для наведення, перетягування й фокусу немає
+onHingeChange	method	apple-only	складаний пристрій
+DeviceHingeContext	struct	apple-only	складаний пристрій
+DeviceHinge	struct	apple-only	складаний пристрій
+digitalCrownAccessory	method	apple-only	Apple Watch
+digitalCrownRotation	method	apple-only	Apple Watch
+DigitalCrownEvent	struct	apple-only	Apple Watch
+DigitalCrownRotationalSensitivity	enum	apple-only	Apple Watch
+touchBar	method	apple-only	Touch Bar
+touchBarItemPrincipal	method	apple-only	Touch Bar
+touchBarCustomizationLabel	method	apple-only	Touch Bar
+touchBarItemPresence	method	apple-only	Touch Bar
+TouchBar	struct	apple-only	Touch Bar
+TouchBarItemPresence	enum	apple-only	Touch Bar
+onCameraCaptureEvent	method	apple-only	апаратні кнопки камери

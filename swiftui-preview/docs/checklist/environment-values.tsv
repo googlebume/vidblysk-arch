@@ -1,0 +1,7 @@
+symbol	kind	status	where
+Environment	struct	equivalent	singleton Theme: тема, контраст, рух, розмір тексту. По піддереву не успадковується
+EnvironmentValues	struct	equivalent	singleton Theme: тема, контраст, рух, розмір тексту. По піддереву не успадковується
+Entry	macro	not-ui	оголошення ключа середовища
+EnvironmentKey	protocol	not-ui	оголошення ключа середовища
+environment	method	equivalent	singleton Theme: тема, контраст, рух, розмір тексту. По піддереву не успадковується
+transformEnvironment	method	equivalent	singleton Theme: тема, контраст, рух, розмір тексту. По піддереву не успадковується

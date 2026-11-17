@@ -1,0 +1,9 @@
+symbol	kind	status	where
+accessibilityElement	method	equivalent	Accessible.role і name на контейнері, Accessible.ignored на дітях
+accessibilityChildren	method	missing	штучних дітей без елементів QML не дає, потрібні справжні Item
+accessibilityRepresentation	method	partial	SAccessRating показує себе повзунком через role; підмінити іншим елементом не можна
+AccessibilityChildBehavior	struct	partial	SAccessRating: ignore і combine збирають вручну через Accessible.ignored і name
+accessibilityIdentifier	method	equivalent	Accessible.id
+accessibilityHidden	method	equivalent	Accessible.ignored; так робить SIcon
+AccessibilityTechnologies	struct	apple-only	перелік VoiceOver і Switch Control
+AccessibilityAttachmentModifier	struct	not-ui	службовий тип Swift

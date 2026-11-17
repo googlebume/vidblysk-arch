@@ -1,0 +1,21 @@
+symbol	kind	status	where
+Table	struct	component	STable: columns, rows, selection, sortOrder
+tableStyle	method	component	STable tableStyle: automatic (inset), bordered
+TableColumn	struct	component	STable columns: title, width, minWidth, maxWidth, sortable, text, compare
+TableColumnContent	protocol	not-ui	протокол Swift
+TableColumnAlignment	struct	partial	STable alignment: leading, center, trailing; вирівнювання чисел за комою немає
+TableColumnBuilder	struct	not-ui	збирач Swift, тут масив
+TableColumnForEach	struct	equivalent	columns: масив, map()
+tableColumnHeaders	method	component	STable columnHeadersVisible
+TableColumnCustomization	struct	component	STable customization: order, hidden, widths; записується як JSON
+TableColumnCustomizationBehavior	struct	component	STable: hideable, movable, resizable колонки
+TableRow	struct	partial	STable rows: об'єкт рядка; контекстне меню є сигналом, перетягування рядків немає
+TableRowContent	protocol	not-ui	протокол Swift
+TableHeaderRowContent	struct	missing	розділів із заголовками в STable немає, SList їх має
+TupleTableRowContent	struct	not-ui	тип Swift
+TableForEachContent	struct	equivalent	rows: масив, map()
+EmptyTableRowContent	struct	not-ui	порожній тип Swift, тут порожній масив
+DynamicTableRowContent	protocol	not-ui	протокол Swift; вставки між рядками таблиці немає
+TableRowBuilder	struct	not-ui	збирач Swift, тут масив
+DisclosureTableRow	struct	component	STable: children рядка, expanded
+TableOutlineGroupContent	struct	component	STable: children рядка на будь-яку глибину

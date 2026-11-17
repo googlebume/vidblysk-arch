@@ -1,0 +1,89 @@
+symbol	kind	status	where
+Text	struct	component	SText: style, emphasized, level; rich text через textFormat; дати й таймери: SFieldDateText dateStyle
+Label	struct	component	SLabel: text, icon, subtitle
+labelStyle	method	component	SLabel labelStyle: titleAndIcon, titleOnly, iconOnly
+TextField	struct	component	STextField: title, prompt, axis, format і value, validator
+textFieldStyle	method	component	STextField textFieldStyle: roundedBorder, squareBorder, plain
+SecureField	struct	component	SSecureField: кнопка показу, нотатка про Caps Lock (стан видно лише після літери)
+TextEditor	struct	partial	STextEditor: лише простий текст, без AttributedString
+TextFieldLink	struct	apple-only	Лише watchOS: відкриває системне введення
+textSelection	method	component	SFieldSelectableText: миша, клавіатура, меню копіювання
+TextSelectability	protocol	not-ui	Протокол для textSelection
+TextSelection	struct	equivalent	TextInput і TextEdit { selectionStart; selectionEnd; select() }
+textSelectionAffinity	method	missing	Qt не дає керувати боком курсора на межі рядків
+textSelectionAffinity	property	missing	Qt не дає керувати боком курсора на межі рядків
+TextSelectionAffinity	enum	missing	Qt не дає керувати боком курсора на межі рядків
+AttributedTextSelection	struct	missing	Потрібен редактор зі стилями, STextEditor має лише простий текст
+font	method	component	SText style: усі 11 стилів macOS
+fontDesign	method	equivalent	font.family: Inter, Google Sans Flex, Noto Serif, JetBrains Mono; приклад на сторінці
+fontWeight	method	equivalent	font.weight
+fontWidth	method	equivalent	font.variableAxes { wdth }; лише Google Sans Flex, кирилиці в ній немає
+font	property	component	SText style: усі 11 стилів macOS
+Font	struct	equivalent	font у QML і Theme.textStyles
+textScale	method	equivalent	font.pixelSize, у rich text теги sub і sup
+dynamicTypeSize	method	partial	SText множить розмір на Theme.textScale; іменованих кроків xSmall…accessibility5 немає
+dynamicTypeSize	property	partial	SText множить розмір на Theme.textScale; іменованих кроків xSmall…accessibility5 немає
+DynamicTypeSize	enum	partial	SText: Theme.textScale замість переліку розмірів
+ScaledMetric	struct	equivalent	Множення на Theme.textScale
+TextVariantPreference	protocol	not-ui	Протокол вибору варіанта тексту
+FixedTextVariant	struct	not-ui	Тип для TextVariantPreference
+SizeDependentTextVariant	struct	missing	Коротші варіанти рядка за шириною не зроблено; у Text QML є схоже: варіанти через \x9c
+ContentSizeCategory	enum	not-ui	Застарілий перелік, замінений DynamicTypeSize
+bold	method	equivalent	font.bold
+italic	method	equivalent	font.italic
+underline	method	equivalent	font.underline, але без кольору й візерунка лінії
+strikethrough	method	equivalent	font.strikeout, але без кольору й візерунка лінії
+textCase	method	equivalent	font.capitalization
+textCase	property	equivalent	font.capitalization
+monospaced	method	equivalent	font.family: моноширинний шрифт
+monospacedDigit	method	component	SFieldDateText і STextField monospacedDigit: font.features { tnum }
+AttributedTextFormattingDefinition	protocol	not-ui	Протокол правил форматування для редактора зі стилями
+AttributedTextValueConstraint	protocol	not-ui	Протокол правил форматування для редактора зі стилями
+AttributedTextFormatting	enum	not-ui	Простір імен типів
+truncationMode	method	equivalent	Text { elide: Text.ElideRight, ElideMiddle, ElideLeft }
+truncationMode	property	equivalent	Text { elide: Text.ElideRight, ElideMiddle, ElideLeft }
+allowsTightening	method	equivalent	font.letterSpacing за виміром TextMetrics; приклад на сторінці
+allowsTightening	property	equivalent	font.letterSpacing за виміром TextMetrics; приклад на сторінці
+minimumScaleFactor	method	equivalent	Text { fontSizeMode: Text.HorizontalFit; minimumPixelSize }
+minimumScaleFactor	property	equivalent	Text { fontSizeMode: Text.HorizontalFit; minimumPixelSize }
+baselineOffset	method	equivalent	Теги sub і sup або зсув y; довільного зсуву частини рядка немає
+kerning	method	equivalent	font.letterSpacing; відступ лишається і після останньої літери
+tracking	method	equivalent	font.letterSpacing; відступ лишається і після останньої літери
+flipsForRightToLeftLayoutDirection	method	equivalent	Image { mirror } разом із LayoutMirroring
+TextAlignment	enum	equivalent	Text.AlignLeft, AlignHCenter, AlignRight
+TextAttribute	protocol	not-ui	Протокол міток для TextRenderer
+textRenderer	method	missing	QML не дає малювати окремі гліфи рядка; частково замінює розбиття на окремі Text
+TextRenderer	protocol	not-ui	Протокол для textRenderer
+TextProxy	struct	not-ui	Доступ до розкладки всередині TextRenderer
+lineLimit	method	component	STextField lineLimit: [від, до]; SFieldExpandableText lineLimit з кнопкою «Ще»
+lineLimit	property	component	STextField lineLimit: [від, до]; SFieldExpandableText lineLimit з кнопкою «Ще»
+lineSpacing	method	equivalent	Text { lineHeight; lineHeightMode }
+lineSpacing	property	equivalent	Text { lineHeight; lineHeightMode }
+multilineTextAlignment	method	component	STextField alignment; у Text QML horizontalAlignment
+multilineTextAlignment	property	component	STextField alignment; у Text QML horizontalAlignment
+SystemFormatStyle	enum	component	SFieldDateText dateStyle: date, time, relative, offset, timer
+TimeDataSource	struct	equivalent	Timer усередині SFieldDateText, працює лише коли видно
+autocorrectionDisabled	method	partial	STextField autocorrectionDisabled: лише підказка методу введення, автовиправлення на Linux немає
+autocorrectionDisabled	property	partial	STextField autocorrectionDisabled: лише підказка методу введення, автовиправлення на Linux немає
+keyboardType	method	equivalent	inputMethodHints: Qt.ImhDigitsOnly та інші
+scrollDismissesKeyboard	method	apple-only	Екранна клавіатура iOS
+textContentType	method	missing	Автозаповнення паролів і кодів не підключено
+textInputAutocapitalization	method	equivalent	inputMethodHints: ImhNoAutoUppercase, ImhUppercaseOnly; діє на екранну клавіатуру
+TextInputAutocapitalization	struct	not-ui	Тип для textInputAutocapitalization
+textInputBorderShape	method	component	STextField borderShape: automatic, roundedRectangle, capsule
+TextInputBorderShape	struct	not-ui	Тип, у STextField це рядок borderShape
+textInputCompletion	method	partial	SComboBox completes і STokenField suggestions; у звичайному STextField немає
+textInputSuggestions	method	partial	SComboBox completes і STokenField suggestions; у звичайному STextField немає
+textInputFormattingControlVisibility	method	missing	Панелі форматування в STextEditor немає: текст простий
+TextInputFormattingControlPlacement	struct	not-ui	Тип для textInputFormattingControlVisibility
+searchDictationBehavior	method	apple-only	Диктування Apple
+TextInputDictationActivation	struct	apple-only	Диктування Apple
+TextInputDictationBehavior	struct	apple-only	Диктування Apple
+writingToolsBehavior	method	apple-only	Writing Tools з Apple Intelligence
+WritingToolsBehavior	struct	apple-only	Writing Tools з Apple Intelligence
+writingToolsAffordanceVisibility	method	apple-only	Writing Tools з Apple Intelligence
+typeSelectEquivalent	method	missing	Вибір набором перших літер у списку SComboBox не зроблено
+LocalizedStringKey	struct	equivalent	qsTr()
+locale	property	equivalent	Qt.locale(); у STextField numberLocale
+typesettingLanguage	method	missing	Text QML не приймає мову для правил набору
+TypesettingLanguage	struct	not-ui	Тип для typesettingLanguage

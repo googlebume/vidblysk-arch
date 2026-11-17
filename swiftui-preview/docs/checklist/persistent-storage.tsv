@@ -1,0 +1,9 @@
+symbol	kind	status	where
+defaultAppStorage	method	equivalent	Settings із QtCore, в оболонці Config
+AppStorage	struct	equivalent	Settings із QtCore, в оболонці Config
+SceneStorage	struct	equivalent	Settings із QtCore, в оболонці Config
+managedObjectContext	property	not-ui	Core Data, база даних Apple
+FetchRequest	struct	not-ui	Core Data, база даних Apple
+FetchedResults	struct	not-ui	Core Data, база даних Apple
+SectionedFetchRequest	struct	not-ui	Core Data, база даних Apple
+SectionedFetchResults	struct	not-ui	Core Data, база даних Apple

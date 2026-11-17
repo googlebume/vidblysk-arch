@@ -1,0 +1,17 @@
+symbol	kind	status	where
+Preview	macro	not-ui	інструмент Xcode. Тут цю роль має галерея ./run.sh
+Previewable	macro	not-ui	інструмент Xcode. Тут цю роль має галерея ./run.sh
+PreviewModifier	protocol	not-ui	інструмент Xcode. Тут цю роль має галерея ./run.sh
+PreviewModifierContent	struct	not-ui	інструмент Xcode. Тут цю роль має галерея ./run.sh
+DebugReplaceableView	struct	not-ui	інструмент Xcode. Тут цю роль має галерея ./run.sh
+PreviewProvider	protocol	not-ui	інструмент Xcode. Тут цю роль має галерея ./run.sh
+PreviewPlatform	enum	not-ui	інструмент Xcode. Тут цю роль має галерея ./run.sh
+previewDisplayName	method	not-ui	інструмент Xcode. Тут цю роль має галерея ./run.sh
+previewDevice	method	not-ui	інструмент Xcode. Тут цю роль має галерея ./run.sh
+PreviewDevice	struct	not-ui	інструмент Xcode. Тут цю роль має галерея ./run.sh
+previewLayout	method	not-ui	інструмент Xcode. Тут цю роль має галерея ./run.sh
+previewInterfaceOrientation	method	not-ui	інструмент Xcode. Тут цю роль має галерея ./run.sh
+InterfaceOrientation	struct	not-ui	інструмент Xcode. Тут цю роль має галерея ./run.sh
+previewContext	method	not-ui	інструмент Xcode. Тут цю роль має галерея ./run.sh
+PreviewContext	protocol	not-ui	інструмент Xcode. Тут цю роль має галерея ./run.sh
+PreviewContextKey	protocol	not-ui	інструмент Xcode. Тут цю роль має галерея ./run.sh

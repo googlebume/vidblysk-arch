@@ -1,0 +1,14 @@
+symbol	kind	status	where
+Layout	protocol	partial	SLayout placeSubviews: одна функція дає розмір і місця, окремих sizeThatFits, cache та explicitAlignment немає
+LayoutSubview	struct	component	SLayout: об’єкт { item, width, height, priority, value, baseline }
+LayoutSubviews	struct	component	SLayout subviews
+LayoutProperties	struct	not-ui	Опис осі стосу
+ProposedViewSize	struct	component	SLayout proposedWidth, proposedHeight
+ViewSpacing	struct	missing	Відступ один на весь контейнер, власних бажаних відступів у дітей немає
+layoutValue	method	component	SLayout: властивість layoutValue дитини
+LayoutValueKey	protocol	not-ui	Протокол
+AnyLayout	struct	component	SLayout layout: зміна правила рухає тих самих дітей пружиною
+HStackLayout	struct	component	SLayout layout: "hstack"
+VStackLayout	struct	component	SLayout layout: "vstack"
+ZStackLayout	struct	component	SLayout layout: "zstack"
+GridLayout	struct	partial	SGrid: окремий компонент, з інших правил SLayout на нього перейти не можна

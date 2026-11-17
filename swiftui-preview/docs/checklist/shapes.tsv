@@ -1,0 +1,30 @@
+symbol	kind	status	where
+Rectangle	struct	component	SRectangle
+RoundedRectangle	struct	component	SRoundedRectangle cornerRadius, cornerStyle
+RoundedCornerStyle	enum	component	SRoundedRectangle cornerStyle: "circular" / "continuous", справжній сквіркл
+RoundedRectangularShape	protocol	not-ui	протокол
+RoundedRectangularShapeCorners	struct	partial	SContainerRelativeShape minimumRadius; окремий стиль для кожного кута не задається
+UnevenRoundedRectangle	struct	component	SUnevenRoundedRectangle, чотири радіуси
+RectangleCornerRadii	struct	equivalent	чотири властивості real у SUnevenRoundedRectangle
+RectangleCornerInsets	struct	missing	відступи кутів від вікна чи панелі ніде не потрібні в превью
+ConcentricRectangle	struct	partial	SContainerRelativeShape: один радіус на всі кути, за найменшим відступом
+Circle	struct	component	SCircle
+Ellipse	struct	component	SEllipse
+Capsule	struct	partial	SCapsule лише з круглими кінцями, без style: .continuous
+Path	struct	partial	SPath draw: move, addLine, addQuadCurve, addCurve, addArc, addRelativeArc, tangent, addRect, addRoundedRect, addEllipse, addPath, closeSubpath; trim, операції, hits(); немає strokedPath і boundingRect
+ShapeView	protocol	not-ui	протокол
+Shape	protocol	component	SShape outline: (w, h, inset) => команди; trim, stroke, fill
+AnyShape	struct	not-ui	стирання типу
+ShapeRole	enum	not-ui	підказка для стилю, без вигляду
+StrokeStyle	struct	component	SShape strokeWidth, lineCap, lineJoin, miterLimit, dash, dashPhase
+StrokeShapeView	struct	component	SShape strokeWidth, strokeColor, strokeGradient
+StrokeBorderShapeView	struct	component	SShape strokeBorder: true
+FillStyle	struct	partial	SShape eoFill; згладжування завжди ввімкнене
+FillShapeView	struct	component	SShape fill, gradient, image
+ScaledShape	struct	partial	SShape pathScale: однаково по обох осях, від центру
+RotatedShape	struct	partial	SShape pathRotation, завжди навколо центру
+OffsetShape	struct	component	SShape pathOffset
+TransformedShape	struct	component	SShape pathTransform: [a, b, c, d, tx, ty]
+containerShape	method	component	SContainerRelativeShape container, знаходить найближчий елемент з радіусом
+InsettableShape	protocol	component	SShape inset
+ContainerRelativeShape	struct	component	SContainerRelativeShape

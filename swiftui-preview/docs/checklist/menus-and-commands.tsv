@@ -1,0 +1,29 @@
+symbol	kind	status	where
+Menu	struct	component	SMenuButton items, primaryAction; саме вікно меню — SMenu
+menuStyle	method	component	SMenuButton menuStyle: automatic, button, borderlessButton, разом із buttonStyle
+contextMenu	method	component	SContextMenu items, preview; items може бути функцією від точки. Варіант forSelectionType лишається спискам
+commands	method	component	SMenuBar commands
+commandsRemoved	method	component	SMenuBar commandsRemoved: лишається меню програми
+commandsReplaced	method	component	SMenuBar commandsReplaced
+Commands	protocol	not-ui	протокол; тут масив звичайних об'єктів
+CommandMenu	struct	component	SMenuBar commands: { commandMenu, items }
+CommandGroup	struct	component	SMenuBar commands: { commandGroup, place: before, after, replacing }
+CommandsBuilder	struct	not-ui	result builder мови Swift
+CommandGroupPlacement	struct	component	SMenuBar: усі назви місць, рядком у commandGroup
+SidebarCommands	struct	partial	SMenuBar.sidebarCommands: пункт і скорочення є, але бокову панель застосунок перемикає сам в onCommand
+TextEditingCommands	struct	partial	SMenuBar.textEditingCommands: пошук, правопис, перетворення; дію над текстом виконує застосунок в onCommand
+TextFormattingCommands	struct	component	STextFormattingMenu і SMenuBar.textFormattingCommands(format)
+ToolbarCommands	struct	partial	SMenuBar.toolbarCommands: пункти є, панель застосунок перемикає сам в onCommand
+ImportFromDevicesCommands	struct	apple-only	камера iPhone через Continuity; у SMenuBar є лише недоступний пункт
+InspectorCommands	struct	partial	SMenuBar.inspectorCommands: пункт є, інспектор застосунок перемикає сам в onCommand
+EmptyCommands	struct	equivalent	порожній масив: commands: []
+menuIndicator	method	component	SMenuButton menuIndicator: automatic, visible, hidden
+menuIndicatorVisibility	property	partial	SMenuButton menuIndicator задається кожній кнопці, через середовище не успадковується
+menuActionDismissBehavior	method	component	SMenu dismissBehavior для меню, keepsOpen для пункту
+MenuActionDismissBehavior	struct	component	SMenu dismissBehavior: automatic, enabled, disabled
+menuOrder	method	component	SMenu menuOrder
+menuOrder	property	partial	SMenu menuOrder задається кожному меню, через середовище не успадковується
+MenuOrder	struct	component	SMenu menuOrder: automatic, fixed, priority
+MenuButton	struct	component	SMenuButton (застарілий API, замінений на Menu)
+PullDownButton	typealias	component	SMenuButton (застаріла назва)
+ContextMenu	struct	component	SContextMenu (застарілий тип)

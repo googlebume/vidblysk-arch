@@ -1,0 +1,17 @@
+symbol	kind	status	where
+Scene	protocol	not-ui	Протокол
+SceneBuilder	struct	not-ui	Будівник результату Swift
+scenePhase	property	equivalent	Qt.application.state і Window.active
+ScenePhase	enum	equivalent	Qt.application.state: active, inactive, suspended
+Settings	struct	missing	Вікна налаштувань із панеллю розділів немає, скласти можна з SWindowFrame і STabView
+SettingsLink	struct	missing	Немає сцени Settings
+OpenSettingsAction	struct	missing	Немає сцени Settings
+openSettings	property	missing	Немає сцени Settings
+MenuBarExtra	struct	missing	Значок у рядку меню належить оболонці, у превью не показано
+menuBarExtraStyle	method	missing	Немає MenuBarExtra
+MenuBarExtraStyle	protocol	not-ui	Протокол
+WKNotificationScene	struct	apple-only	watchOS
+sceneAccessory	method	apple-only	Зовнішні екрани й камера на пристроях Apple
+CameraCaptureAccessory	struct	apple-only	Камера пристрою Apple
+SceneAccessoryContent	protocol	not-ui	Протокол
+ExternalNonInteractiveAccessory	struct	apple-only	Зовнішній екран пристрою Apple

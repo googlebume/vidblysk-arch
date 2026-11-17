@@ -1,0 +1,20 @@
+symbol	kind	status	where
+ImmersiveSpace	struct	apple-only	visionOS: простір навколо людини, потрібен шолом Apple
+ImmersiveSpaceContentBuilder	struct	apple-only	visionOS: простір навколо людини, потрібен шолом Apple
+immersionStyle	method	apple-only	visionOS: простір навколо людини, потрібен шолом Apple
+ImmersionStyle	protocol	apple-only	visionOS: простір навколо людини, потрібен шолом Apple
+immersiveSpaceDisplacement	property	apple-only	visionOS: простір навколо людини, потрібен шолом Apple
+ImmersiveEnvironmentBehavior	struct	apple-only	visionOS: простір навколо людини, потрібен шолом Apple
+ProgressiveImmersionAspectRatio	struct	apple-only	visionOS: простір навколо людини, потрібен шолом Apple
+openImmersiveSpace	property	apple-only	visionOS: простір навколо людини, потрібен шолом Apple
+OpenImmersiveSpaceAction	struct	apple-only	visionOS: простір навколо людини, потрібен шолом Apple
+dismissImmersiveSpace	property	apple-only	visionOS: простір навколо людини, потрібен шолом Apple
+DismissImmersiveSpaceAction	struct	apple-only	visionOS: простір навколо людини, потрібен шолом Apple
+upperLimbVisibility	method	apple-only	visionOS: простір навколо людини, потрібен шолом Apple
+immersiveContentBrightness	method	apple-only	visionOS: простір навколо людини, потрібен шолом Apple
+ImmersiveContentBrightness	struct	apple-only	visionOS: простір навколо людини, потрібен шолом Apple
+onImmersionChange	method	apple-only	visionOS: простір навколо людини, потрібен шолом Apple
+ImmersionChangeContext	struct	apple-only	visionOS: простір навколо людини, потрібен шолом Apple
+immersiveEnvironmentPicker	method	apple-only	visionOS: простір навколо людини, потрібен шолом Apple
+RemoteImmersiveSpace	struct	apple-only	visionOS: простір навколо людини, потрібен шолом Apple
+RemoteDeviceIdentifier	struct	apple-only	visionOS: простір навколо людини, потрібен шолом Apple

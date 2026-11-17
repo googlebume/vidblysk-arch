@@ -1,0 +1,19 @@
+symbol	kind	status	where
+Widget	protocol	not-ui	оголошення розширення застосунку. Віджети оболонки вже робить Quickshell
+WidgetBundle	protocol	not-ui	оголошення розширення застосунку. Віджети оболонки вже робить Quickshell
+LimitedAvailabilityConfiguration	struct	not-ui	оголошення розширення застосунку. Віджети оболонки вже робить Quickshell
+WidgetConfiguration	protocol	not-ui	оголошення розширення застосунку. Віджети оболонки вже робить Quickshell
+EmptyWidgetConfiguration	struct	not-ui	оголошення розширення застосунку. Віджети оболонки вже робить Quickshell
+ControlWidget	protocol	not-ui	оголошення розширення застосунку. Віджети оболонки вже робить Quickshell
+ControlWidgetConfiguration	protocol	not-ui	оголошення розширення застосунку. Віджети оболонки вже робить Quickshell
+EmptyControlWidgetConfiguration	struct	not-ui	оголошення розширення застосунку. Віджети оболонки вже робить Quickshell
+ControlWidgetConfigurationBuilder	struct	not-ui	оголошення розширення застосунку. Віджети оболонки вже робить Quickshell
+ControlWidgetTemplate	protocol	not-ui	оголошення розширення застосунку. Віджети оболонки вже робить Quickshell
+EmptyControlWidgetTemplate	struct	not-ui	оголошення розширення застосунку. Віджети оболонки вже робить Quickshell
+ControlWidgetTemplateBuilder	struct	not-ui	оголошення розширення застосунку. Віджети оболонки вже робить Quickshell
+controlWidgetActionHint	method	not-ui	оголошення розширення застосунку. Віджети оболонки вже робить Quickshell
+controlWidgetStatus	method	not-ui	оголошення розширення застосунку. Віджети оболонки вже робить Quickshell
+widgetLabel	method	apple-only	віджети годинника й екрана блокування Apple
+accessoryWidgetGroupStyle	method	apple-only	віджети годинника й екрана блокування Apple
+widgetAccentable	method	apple-only	віджети годинника й екрана блокування Apple
+dynamicIsland	method	apple-only	виріз iPhone

@@ -1,0 +1,43 @@
+symbol	kind	status	where
+onTapGesture	method	component	STapGesture count, tapped(at)
+TapGesture	struct	component	STapGesture count
+SpatialTapGesture	struct	component	STapGesture tapped(at)
+onLongPressGesture	method	component	SLongPressGesture minimumDuration, maximumDistance, pressing
+onLongTouchGesture	method	apple-only	дотик до пульта Apple TV
+LongPressGesture	struct	component	SLongPressGesture minimumDuration, maximumDistance, progress
+SpatialEventGesture	struct	missing	кількох вказівників одразу немає; низькорівнева основа в Qt: MultiPointTouchArea
+SpatialEventCollection	struct	not-ui	колекція подій
+Chirality	enum	apple-only	ліва чи права рука у visionOS
+gesture	method	component	SGestureComposition mode: "child": жест дитини має перевагу
+DragGesture	struct	partial	SDragGesture minimumDistance, translation, velocity, predictedEndTranslation; координати місцеві, coordinateSpace вибрати не можна
+WindowDragGesture	struct	equivalent	DragHandler { onActiveChanged: if (active) window.startSystemMove() }
+MagnifyGesture	struct	partial	SMagnifyGesture magnification, velocity, startAnchor; Ctrl і колесо перевірено, щипок на тачпаді ні
+RotateGesture	struct	partial	SRotateGesture angle, velocity, startAnchor; Shift і колесо перевірено, тачпад ні
+RotateGesture3D	struct	apple-only	visionOS
+GestureMask	struct	partial	SGesture enabled вимикає один жест; маски gesture / subviews немає
+onPencilDoubleTap	method	apple-only	Apple Pencil
+onPencilSqueeze	method	apple-only	Apple Pencil
+preferredPencilDoubleTapAction	property	apple-only	Apple Pencil
+preferredPencilSqueezeAction	property	apple-only	Apple Pencil
+PencilPreferredAction	struct	apple-only	Apple Pencil
+PencilDoubleTapGestureValue	struct	apple-only	Apple Pencil
+PencilSqueezeGestureValue	struct	apple-only	Apple Pencil
+PencilSqueezeGesturePhase	enum	apple-only	Apple Pencil
+PencilHoverPose	struct	apple-only	Apple Pencil
+simultaneousGesture	method	component	SGestureComposition mode: "simultaneous"
+SequenceGesture	struct	component	SGestureComposition mode: "sequenced"
+SimultaneousGesture	struct	component	SGestureComposition mode: "simultaneous"
+ExclusiveGesture	struct	component	SGestureComposition mode: "exclusive"
+GestureInputKinds	struct	equivalent	PointerHandler { acceptedDevices }
+highPriorityGesture	method	component	SGestureComposition mode: "highPriority"
+handGestureShortcut	method	apple-only	подвійний дотик пальцями на Apple Watch
+defersSystemGestures	method	apple-only	системні жести країв iOS
+Gesture	protocol	not-ui	протокол; спільна основа: SGesture
+AnyGesture	struct	not-ui	стирання типу
+HandActivationBehavior	struct	apple-only	visionOS
+HandGestureShortcut	struct	apple-only	Apple Watch
+GestureState	struct	partial	SGestureState gesture, updating, initial; лише число
+GestureStateGesture	struct	not-ui	тип-обгортка для updating
+allowsWindowActivationEvents	method	missing	чи активує клік вікно, вирішує композитор, з QML не змінюється
+MagnificationGesture	struct	partial	SMagnifyGesture; застаріла назва MagnifyGesture
+RotationGesture	struct	partial	SRotateGesture; застаріла назва RotateGesture

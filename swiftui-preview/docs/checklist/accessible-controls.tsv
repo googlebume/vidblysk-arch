@@ -1,0 +1,20 @@
+symbol	kind	status	where
+accessibilityAction	method	partial	SControl: лише типова дія Accessible.onPressAction, без названих дій
+accessibilityActions	method	missing	QML має лише сталий набір дій, назвати свою не можна
+accessibilityAdjustableAction	method	component	SAccessRating, SDateField, SColorSlider: onIncreaseAction, onDecreaseAction
+accessibilityScrollAction	method	equivalent	Accessible.onScrollUpAction та інші напрямки; у прикладах не використано
+AccessibilityActionKind	struct	partial	SControl: є press, increase, decrease; escape і magicTap немає
+AccessibilityAdjustmentDirection	enum	equivalent	окремі сигнали onIncreaseAction і onDecreaseAction
+AccessibilityActionCategory	struct	missing	категорій дій у QML немає
+accessibilityQuickAction	method	apple-only	жест Apple Watch
+AccessibilityQuickActionStyle	protocol	apple-only	жест Apple Watch
+accessibilityActivationPoint	method	missing	читач натискає через дію, точку задати не можна
+accessibilityDragPoint	method	missing	у QML немає
+accessibilityDropPoint	method	missing	у QML немає
+accessibilityDirectTouch	method	apple-only	прямий дотик VoiceOver
+accessibilityZoomAction	method	missing	дії масштабу в Accessible немає
+AccessibilityDirectTouchOptions	struct	apple-only	прямий дотик VoiceOver
+AccessibilityZoomGestureAction	struct	missing	дії масштабу в Accessible немає
+accessibilityFocused	method	missing	окремого фокусу читача QML не показує, є лише фокус клавіатури
+AccessibilityFocusState	struct	missing	окремого фокусу читача QML не показує
+accessibilityRespondsToUserInteraction	method	partial	SControl: Accessible.focusable і enabled, окремого прапорця немає

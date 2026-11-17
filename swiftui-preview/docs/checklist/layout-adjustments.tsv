@@ -1,0 +1,44 @@
+symbol	kind	status	where
+padding	method	equivalent	padding у Row, Column і Flow, anchors.margins
+padding3D	method	apple-only	visionOS
+scenePadding	method	equivalent	anchors.margins із числом
+ScenePadding	struct	not-ui	Тип значень
+frame	method	partial	SLayout: minimumWidth і flexible у дітей; maxWidth числом немає. Простий випадок: width і height
+containerRelativeFrame	method	partial	SContainerFrame count, span, spacing: вирівнювання всередині немає
+fixedSize	method	equivalent	width: implicitWidth
+layoutPriority	method	component	SLayout: властивість layoutPriority дитини
+position	method	equivalent	x і y
+offset	method	equivalent	transform: Translate
+alignmentGuide	method	component	SLayout: властивість alignmentGuide дитини
+Alignment	struct	component	SLayout alignment
+HorizontalAlignment	struct	partial	SLayout alignment: leading, center, trailing; listRowSeparator немає
+VerticalAlignment	struct	partial	SLayout alignment: top, center, bottom, firstTextBaseline; lastTextBaseline немає
+DepthAlignment	struct	apple-only	visionOS
+AlignmentID	protocol	not-ui	Протокол
+ViewDimensions	struct	component	SLayout: аргумент функції alignmentGuide { width, height, center, firstTextBaseline }
+ViewDimensions3D	struct	apple-only	visionOS
+SpatialContainer	struct	apple-only	visionOS
+contentMargins	method	component	SScrollView contentMargins, indicatorMargins
+ContentMarginPlacement	struct	component	SScrollView contentMargins для вмісту, indicatorMargins для смуг
+ContentMarginGuide	struct	missing	Іменованих напрямних немає
+ignoresSafeArea	method	partial	SSafeAreaInset ignoresSafeArea: для всього вмісту, без вибору країв
+safeAreaInset	method	component	SSafeAreaInset edge, bar; для прокручування SScrollView topBar, bottomBar
+safeAreaPadding	method	partial	SScrollView contentMargins, safeAreaTop, safeAreaBottom: лише для прокручування
+SafeAreaRegions	struct	not-ui	Тип значень
+layoutDirectionBehavior	method	equivalent	LayoutMirroring.enabled для окремого елемента
+LayoutDirectionBehavior	enum	not-ui	Тип значень
+layoutDirection	property	missing	LayoutMirroring є в QML, але набір його не перевіряв, а SLayout, SGrid і SToolbar рахують x самі й не віддзеркалюються
+LayoutDirection	enum	equivalent	Qt.LeftToRight, Qt.RightToLeft
+LayoutRotationUnaryLayout	struct	apple-only	visionOS
+isLuminanceReduced	property	apple-only	Постійно ввімкнений екран Apple Watch та iPhone
+displayScale	property	equivalent	Screen.devicePixelRatio
+pixelLength	property	equivalent	1 / Screen.devicePixelRatio
+horizontalSizeClass	property	partial	SNavigationSplitView compact, SInspector compact: кожен компонент рахує сам, спільного значення немає
+verticalSizeClass	property	missing	Класу висоти немає
+UserInterfaceSizeClass	enum	not-ui	Тип значень
+Edge	enum	not-ui	Тип значень
+Edge3D	enum	not-ui	Тип значень
+HorizontalEdge	enum	not-ui	Тип значень
+VerticalEdge	enum	not-ui	Тип значень
+EdgeInsets	struct	not-ui	Тип значень
+EdgeInsets3D	struct	not-ui	Тип значень

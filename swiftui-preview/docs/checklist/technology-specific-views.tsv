@@ -1,0 +1,141 @@
+symbol	kind	status	where
+WebView	struct	missing	можна через QtWebEngine, але це окремий великий пакет
+WebPage	class	missing	можна через QtWebEngine, але це окремий великий пакет
+onWebViewImmersiveEnvironmentRequest	method	missing	можна через QtWebEngine, але це окремий великий пакет
+webViewBackForwardNavigationGestures	method	missing	можна через QtWebEngine, але це окремий великий пакет
+webViewContentBackground	method	missing	можна через QtWebEngine, але це окремий великий пакет
+webViewContextMenu	method	missing	можна через QtWebEngine, але це окремий великий пакет
+webViewElementFullscreenBehavior	method	missing	можна через QtWebEngine, але це окремий великий пакет
+webViewLinkPreviews	method	missing	можна через QtWebEngine, але це окремий великий пакет
+webViewMagnificationGestures	method	missing	можна через QtWebEngine, але це окремий великий пакет
+webViewOnScrollGeometryChange	method	missing	можна через QtWebEngine, але це окремий великий пакет
+webViewScrollInputBehavior	method	missing	можна через QtWebEngine, але це окремий великий пакет
+webViewScrollPosition	method	missing	можна через QtWebEngine, але це окремий великий пакет
+webViewTextSelection	method	missing	можна через QtWebEngine, але це окремий великий пакет
+PayWithApplePayButton	struct	apple-only	сервіс, магазин або пристрій Apple
+AddPassToWalletButton	struct	apple-only	сервіс, магазин або пристрій Apple
+VerifyIdentityWithWalletButton	struct	apple-only	сервіс, магазин або пристрій Apple
+addOrderToWalletButtonStyle	method	apple-only	сервіс, магазин або пристрій Apple
+addPassToWalletButtonStyle	method	apple-only	сервіс, магазин або пристрій Apple
+onApplePayCouponCodeChange	method	apple-only	сервіс, магазин або пристрій Apple
+onApplePayPaymentMethodChange	method	apple-only	сервіс, магазин або пристрій Apple
+onApplePayShippingContactChange	method	apple-only	сервіс, магазин або пристрій Apple
+onApplePayShippingMethodChange	method	apple-only	сервіс, магазин або пристрій Apple
+payLaterViewAction	method	apple-only	сервіс, магазин або пристрій Apple
+payLaterViewDisplayStyle	method	apple-only	сервіс, магазин або пристрій Apple
+payWithApplePayButtonDisableCardArt	method	apple-only	сервіс, магазин або пристрій Apple
+payWithApplePayButtonStyle	method	apple-only	сервіс, магазин або пристрій Apple
+verifyIdentityWithWalletButtonStyle	method	apple-only	сервіс, магазин або пристрій Apple
+AsyncShareablePassConfiguration	struct	apple-only	сервіс, магазин або пристрій Apple
+transactionTask	method	apple-only	сервіс, магазин або пристрій Apple
+LocalAuthenticationView	struct	missing	можна через PAM або polkit, не зроблено
+SignInWithAppleButton	struct	apple-only	сервіс, магазин або пристрій Apple
+signInWithAppleButtonStyle	method	apple-only	сервіс, магазин або пристрій Apple
+authorizationController	property	apple-only	сервіс, магазин або пристрій Apple
+webAuthenticationSession	property	not-ui	вхід через браузер, вигляду немає
+FamilyActivityPicker	struct	apple-only	сервіс, магазин або пристрій Apple
+familyActivityPicker	method	apple-only	сервіс, магазин або пристрій Apple
+DeviceActivityReport	struct	apple-only	сервіс, магазин або пристрій Apple
+managedContentStyle	method	apple-only	сервіс, магазин або пристрій Apple
+automatedDeviceEnrollmentAddition	method	apple-only	сервіс, магазин або пристрій Apple
+Chart	struct	component	SChart
+SceneView	struct	missing	тривимірна сцена можлива через QtQuick3D, не зроблено
+SpriteView	struct	missing	рушій спрайтів SpriteKit; у Qt є QtQuick.Particles і Canvas
+LocationButton	struct	apple-only	сервіс, магазин або пристрій Apple
+Map	struct	missing	можна через QtLocation з OpenStreetMap; карти й Look Around самої Apple недоступні
+mapStyle	method	missing	можна через QtLocation з OpenStreetMap; карти й Look Around самої Apple недоступні
+mapScope	method	missing	можна через QtLocation з OpenStreetMap; карти й Look Around самої Apple недоступні
+mapFeatureSelectionDisabled	method	missing	можна через QtLocation з OpenStreetMap; карти й Look Around самої Apple недоступні
+mapFeatureSelectionAccessory	method	missing	можна через QtLocation з OpenStreetMap; карти й Look Around самої Apple недоступні
+mapFeatureSelectionContent	method	missing	можна через QtLocation з OpenStreetMap; карти й Look Around самої Apple недоступні
+mapControls	method	missing	можна через QtLocation з OpenStreetMap; карти й Look Around самої Apple недоступні
+mapControlVisibility	method	missing	можна через QtLocation з OpenStreetMap; карти й Look Around самої Apple недоступні
+mapCameraKeyframeAnimator	method	missing	можна через QtLocation з OpenStreetMap; карти й Look Around самої Apple недоступні
+lookAroundViewer	method	missing	можна через QtLocation з OpenStreetMap; карти й Look Around самої Apple недоступні
+onMapCameraChange	method	missing	можна через QtLocation з OpenStreetMap; карти й Look Around самої Apple недоступні
+mapItemDetailPopover	method	missing	можна через QtLocation з OpenStreetMap; карти й Look Around самої Apple недоступні
+mapItemDetailSheet	method	missing	можна через QtLocation з OpenStreetMap; карти й Look Around самої Apple недоступні
+CameraView	struct	missing	можна через QtMultimedia, не зроблено
+NowPlayingView	struct	missing	можна через MPRIS; у твоїй оболонці плеєр уже є
+VideoPlayer	struct	missing	можна через QtMultimedia, плеєр ще не зроблено
+continuityDevicePicker	method	apple-only	сервіс, магазин або пристрій Apple
+cameraAnchor	method	missing	можна через QtMultimedia, не зроблено
+foveatedStreamingPauseSheet	method	apple-only	сервіс, магазин або пристрій Apple
+groupActivityAssociation	method	apple-only	сервіс, магазин або пристрій Apple
+PhotosPicker	struct	missing	фототеки Apple немає; сітка вибору фото з теки не зроблена
+photosPicker	method	missing	фототеки Apple немає; сітка вибору фото з теки не зроблена
+photosPickerAccessoryVisibility	method	missing	фототеки Apple немає; сітка вибору фото з теки не зроблена
+photosPickerDisabledCapabilities	method	missing	фототеки Apple немає; сітка вибору фото з теки не зроблена
+photosPickerSearchText	method	missing	фототеки Apple немає; сітка вибору фото з теки не зроблена
+photosPickerStyle	method	missing	фототеки Apple немає; сітка вибору фото з теки не зроблена
+photosPickerMetadataOptions	method	missing	фототеки Apple немає; сітка вибору фото з теки не зроблена
+photosSharedAlbumCreationSheet	method	apple-only	спільні альбоми iCloud
+photosSharedAlbumCustomizationSheet	method	apple-only	спільні альбоми iCloud
+photosSharedAlbumPostingSheet	method	apple-only	спільні альбоми iCloud
+photosReferenceImageViewer	method	apple-only	спільні альбоми iCloud
+imagePlaygroundGenerationStyle	method	apple-only	сервіс, магазин або пристрій Apple
+imagePlaygroundOptions	method	apple-only	сервіс, магазин або пристрій Apple
+imagePlaygroundSheet	method	apple-only	сервіс, магазин або пристрій Apple
+quickLookPreview	method	missing	перегляд файлів не зроблено
+DevicePicker	struct	apple-only	сервіс, магазин або пристрій Apple
+devicePickerSupports	property	apple-only	сервіс, магазин або пристрій Apple
+activitySystemActionForegroundColor	method	apple-only	сервіс, магазин або пристрій Apple
+activityBackgroundTint	method	apple-only	сервіс, магазин або пристрій Apple
+isActivityFullscreen	property	apple-only	сервіс, магазин або пристрій Apple
+activityFamily	property	apple-only	сервіс, магазин або пристрій Apple
+appStoreOverlay	method	apple-only	сервіс, магазин або пристрій Apple
+manageSubscriptionsSheet	method	apple-only	сервіс, магазин або пристрій Apple
+refundRequestSheet	method	apple-only	сервіс, магазин або пристрій Apple
+offerCodeRedemption	method	apple-only	сервіс, магазин або пристрій Apple
+musicPicker	method	apple-only	сервіс, магазин або пристрій Apple
+musicSubscriptionOffer	method	apple-only	сервіс, магазин або пристрій Apple
+currentEntitlementTask	method	apple-only	сервіс, магазин або пристрій Apple
+inAppPurchaseOptions	method	apple-only	сервіс, магазин або пристрій Apple
+onInAppPurchaseCompletion	method	apple-only	сервіс, магазин або пристрій Apple
+onInAppPurchaseStart	method	apple-only	сервіс, магазин або пристрій Apple
+productIconBorder	method	apple-only	сервіс, магазин або пристрій Apple
+productViewStyle	method	apple-only	сервіс, магазин або пристрій Apple
+productDescription	method	apple-only	сервіс, магазин або пристрій Apple
+storeButton	method	apple-only	сервіс, магазин або пристрій Apple
+storeProductTask	method	apple-only	сервіс, магазин або пристрій Apple
+storeProductsTask	method	apple-only	сервіс, магазин або пристрій Apple
+subscriptionStatusTask	method	apple-only	сервіс, магазин або пристрій Apple
+subscriptionStoreButtonLabel	method	apple-only	сервіс, магазин або пристрій Apple
+subscriptionStoreControlIcon	method	apple-only	сервіс, магазин або пристрій Apple
+subscriptionStoreControlStyle	method	apple-only	сервіс, магазин або пристрій Apple
+subscriptionStoreOptionGroupStyle	method	apple-only	сервіс, магазин або пристрій Apple
+subscriptionStorePickerItemBackground	method	apple-only	сервіс, магазин або пристрій Apple
+subscriptionStorePolicyDestination	method	apple-only	сервіс, магазин або пристрій Apple
+subscriptionStorePolicyForegroundStyle	method	apple-only	сервіс, магазин або пристрій Apple
+subscriptionStoreSignInAction	method	apple-only	сервіс, магазин або пристрій Apple
+subscriptionStoreControlBackground	method	apple-only	сервіс, магазин або пристрій Apple
+subscriptionPromotionalOffer	method	apple-only	сервіс, магазин або пристрій Apple
+subscriptionIntroductoryOffer	method	apple-only	сервіс, магазин або пристрій Apple
+subscriptionOfferViewButtonVisibility	method	apple-only	сервіс, магазин або пристрій Apple
+subscriptionOfferViewDetailAction	method	apple-only	сервіс, магазин або пристрій Apple
+subscriptionOfferViewStyle	method	apple-only	сервіс, магазин або пристрій Apple
+preferredSubscriptionOffer	method	apple-only	сервіс, магазин або пристрій Apple
+preferredSubscriptionPricingTerms	method	apple-only	сервіс, магазин або пристрій Apple
+healthDataAccessRequest	method	apple-only	сервіс, магазин або пристрій Apple
+workoutPreview	method	apple-only	сервіс, магазин або пристрій Apple
+popoverTip	method	missing	картку підказки TipKit не зроблено; основою може бути SPopover
+tipAnchor	method	missing	картку підказки TipKit не зроблено; основою може бути SPopover
+tipBackground	method	missing	картку підказки TipKit не зроблено; основою може бути SPopover
+tipBackgroundInteraction	method	missing	картку підказки TipKit не зроблено; основою може бути SPopover
+tipCornerRadius	method	missing	картку підказки TipKit не зроблено; основою може бути SPopover
+tipImageSize	method	missing	картку підказки TipKit не зроблено; основою може бути SPopover
+tipViewStyle	method	missing	картку підказки TipKit не зроблено; основою може бути SPopover
+tipImageStyle	method	missing	картку підказки TipKit не зроблено; основою може бути SPopover
+translationPresentation	method	missing	потрібна служба перекладу; у твоїй оболонці перекладач є
+translationTask	method	missing	потрібна служба перекладу; у твоїй оболонці перекладач є
+journalingSuggestionsPicker	method	apple-only	сервіс, магазин або пристрій Apple
+contactAccessButtonCaption	method	apple-only	Контакти Apple
+contactAccessButtonStyle	method	apple-only	Контакти Apple
+contactAccessPicker	method	apple-only	Контакти Apple
+gameSaveSyncingAlert	method	apple-only	сервіс, магазин або пристрій Apple
+handlesGameControllerEvents	method	not-ui	передача подій геймпада
+tabletopGame	method	apple-only	сервіс, магазин або пристрій Apple
+realityViewCameraControls	property	missing	тривимірна сцена можлива через QtQuick3D, не зроблено
+realityViewCameraControls	method	missing	тривимірна сцена можлива через QtQuick3D, не зроблено
+realityViewLayoutBehavior	method	missing	тривимірна сцена можлива через QtQuick3D, не зроблено
+transactionPicker	method	apple-only	сервіс, магазин або пристрій Apple

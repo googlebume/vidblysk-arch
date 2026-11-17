@@ -1,0 +1,9 @@
+symbol	kind	status	where
+accessibilityRotor	method	apple-only	ротор VoiceOver
+AccessibilityRotorContent	protocol	not-ui	протокол
+AccessibilityRotorContentBuilder	struct	not-ui	конструктор Swift
+AccessibilityRotorEntry	struct	apple-only	ротор VoiceOver
+AccessibilitySystemRotor	struct	apple-only	ротор VoiceOver
+accessibilityRotorEntry	method	apple-only	ротор VoiceOver
+accessibilityLinkedGroup	method	missing	зв'язку між групами в QML немає
+accessibilitySortPriority	method	missing	читач іде за порядком дітей; KeyNavigation міняє лише Tab

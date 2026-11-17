@@ -1,0 +1,9 @@
+symbol	kind	status	where
+preference	method	equivalent	дитина напряму змінює властивість предка або дає сигнал
+transformPreference	method	equivalent	дитина напряму змінює властивість предка або дає сигнал
+PreferenceKey	protocol	not-ui	протокол Swift
+anchorPreference	method	equivalent	дитина напряму змінює властивість предка або дає сигнал
+transformAnchorPreference	method	equivalent	дитина напряму змінює властивість предка або дає сигнал
+onPreferenceChange	method	equivalent	дитина напряму змінює властивість предка або дає сигнал
+backgroundPreferenceValue	method	equivalent	дитина напряму змінює властивість предка або дає сигнал
+overlayPreferenceValue	method	equivalent	дитина напряму змінює властивість предка або дає сигнал

@@ -1,0 +1,22 @@
+symbol	kind	status	where
+accessibilityLabel	method	component	SControl label; деінде Accessible.name
+accessibilityInputLabels	method	missing	кількох назв для голосового керування в QML немає
+accessibilityLabeledPair	method	equivalent	Accessible.labelFor, Accessible.labelledBy; у прикладах не використано
+AccessibilityLabeledPairRole	enum	equivalent	вибір між labelFor і labelledBy
+accessibilityValue	method	partial	SAccessRating, SColorSlider: число через value; текстове значення йде в Accessible.description
+accessibilityTextContentType	method	missing	у QML немає
+accessibilityHeading	method	partial	SText з Accessible.role: Accessible.Heading, рівень h1–h6 задати не можна
+AccessibilityHeadingLevel	enum	missing	рівня заголовка в QML немає
+AccessibilityTextContentType	struct	missing	у QML немає
+accessibilityChartDescriptor	method	missing	звукових графіків немає
+AXChartDescriptorRepresentable	protocol	not-ui	протокол
+accessibilityCustomContent	method	missing	додаткових полів у QML немає, усе йде в description
+AccessibilityCustomContentKey	struct	missing	додаткових полів у QML немає
+accessibilityAddTraits	method	equivalent	Accessible.role, checked, selected, readOnly, defaultButton
+accessibilityRemoveTraits	method	equivalent	ті самі властивості Accessible зі значенням false
+AccessibilityTraits	struct	equivalent	Accessible.role і прапорці
+accessibilityHint	method	equivalent	Accessible.description
+speechAdjustedPitch	method	missing	голосом керує читач з екрана, QML не впливає
+speechAlwaysIncludesPunctuation	method	missing	голосом керує читач з екрана
+speechAnnouncementsQueued	method	equivalent	Accessible.announce(text, Accessible.Polite або Assertive)
+speechSpellsOutCharacters	method	missing	голосом керує читач з екрана

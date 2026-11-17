@@ -1,0 +1,7 @@
+symbol	kind	status	where
+copyable	method	partial	SCopyable copyable: лише текст, без Transferable, картинок і файлів
+cuttable	method	partial	SCopyable cuttable: лише текст
+pasteDestination	method	partial	SCopyable pasteDestination, validator: лише текст
+onCopyCommand	method	partial	SCopyable copyable: Ctrl+C віддає текст, не NSItemProvider
+onCutCommand	method	partial	SCopyable cuttable: Ctrl+X віддає текст, не NSItemProvider
+onPasteCommand	method	partial	SCopyable pasteDestination, validator: лише текст, без вибору типів

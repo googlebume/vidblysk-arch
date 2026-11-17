@@ -1,0 +1,16 @@
+symbol	kind	status	where
+accessibilityIgnoresInvertColors	method	missing	інверсії кольорів у наборі немає
+accessibilityInvertColors	property	missing	Theme не має такого перемикача
+accessibilityDifferentiateWithoutColor	property	missing	Theme не має перемикача; на AccessPage лише приклад із власним
+accessibilityShowsLargeContentViewer	method	missing	збільшеного вигляду за довгим натиском немає
+accessibilityLargeContentViewerEnabled	property	missing	збільшеного вигляду за довгим натиском немає
+accessibilityReduceTransparency	property	partial	SGlass зважає на Theme.reduceTransparency, але галерея не має перемикача
+legibilityWeight	property	missing	Theme не має жирнішого тексту
+LegibilityWeight	enum	missing	Theme не має жирнішого тексту
+accessibilityShowButtonShapes	property	missing	Theme не має перемикача, SButton borderless лишається без форми
+accessibilityDimFlashingLights	property	apple-only	системна обробка відео
+accessibilityPlayAnimatedImages	property	missing	Theme не має перемикача для AnimatedImage
+accessibilityReduceMotion	property	component	SSpring, SDateGlide, SFade зважають на Theme.reduceMotion
+accessibilityAssistiveAccessEnabled	property	apple-only	режим Assistive Access
+AssistiveAccess	struct	apple-only	режим Assistive Access
+assistiveAccessNavigationIcon	method	apple-only	режим Assistive Access

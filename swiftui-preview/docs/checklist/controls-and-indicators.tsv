@@ -1,0 +1,47 @@
+symbol	kind	status	where
+Button	struct	component	SButton: усі стилі, ролі, розміри
+buttonStyle	method	component	SButton buttonStyle
+buttonBorderShape	method	component	SButton borderShape
+ButtonBorderShape	struct	component	SButton borderShape: automatic, capsule, roundedRectangle, circle
+buttonRepeatBehavior	method	component	SButton repeats
+ButtonRepeatBehavior	struct	component	SButton repeats: true або false
+buttonRepeatBehavior	property	component	SButton repeats
+buttonSizing	method	equivalent	ширина задається напряму: width або anchors; окремої властивості немає
+ButtonSizing	struct	equivalent	.fitted: implicitWidth, .flexible: width: parent.width
+ButtonRole	struct	partial	SButton buttonRole: свій вигляд має лише destructive, cancel, close і confirm виглядають як звичайні
+EditButton	struct	component	SEditButton isEditing
+PasteButton	struct	component	SPasteButton
+RenameButton	struct	component	SRenameButton target, renameAction
+Link	struct	component	SLink destination, openURL
+ShareLink	struct	partial	SShareLink: замість системного аркуша поширення відкриває меню
+SharePreview	struct	partial	SShareLink previewTitle: окремого типу немає, лише заголовок у меню
+HelpLink	struct	component	SHelpLink destination, anchor
+Slider	struct	partial	SSlider: step, ticks, підписи меж, neutralValue, thumbVisible, vertical; немає enabledBounds і кругового слайдера
+Stepper	struct	component	SStepper: step, межі, format, утримання з прискоренням, hasField
+Toggle	struct	component	SToggle isOn, mixed
+toggleStyle	method	component	SToggle toggleStyle: automatic, switch, checkbox, button; свій стиль передати не можна
+Picker	struct	partial	SPicker options, selection, multiple: немає розділів і currentValueLabel
+pickerStyle	method	partial	SPicker pickerStyle: segmented, radioGroup, inline, palette, wheel, menu; немає navigationLink (на macOS недоступний) і tabs
+horizontalRadioGroupLayout	method	component	SPicker horizontal: true
+defaultWheelPickerItemHeight	method	component	SPicker itemHeight
+defaultWheelPickerItemHeight	property	component	SPicker itemHeight
+paletteSelectionEffect	method	component	SPicker paletteEffect
+PaletteSelectionEffect	struct	partial	SPicker paletteEffect: automatic, symbolVariant (лише fill), custom
+DatePicker	struct	component	SDatePicker selection, displayedComponents, межі
+datePickerStyle	method	component	SDatePicker datePickerStyle: stepperField, field, compact, graphical, wheel
+MultiDatePicker	struct	component	SMultiDatePicker selection
+calendar	property	missing	SDatePicker рахує лише за григоріанським календарем
+timeZone	property	missing	SDatePicker бере часовий пояс системи, іншого задати не можна
+ColorPicker	struct	component	SColorPicker selection, supportsOpacity
+Gauge	struct	component	SGauge value, межі, підписи, colors
+gaugeStyle	method	component	SGauge gaugeStyle: linearCapacity, accessoryLinear, accessoryLinearCapacity, accessoryCircular, accessoryCircularCapacity, circular
+ProgressView	struct	component	SProgressView value, total, interval, phase
+progressViewStyle	method	component	SProgressView progressViewStyle: linear, circular; свій стиль передати не можна
+DefaultDateProgressLabel	struct	component	SProgressView interval: сам показує час, що лишився або минув
+DefaultButtonLabel	struct	missing	SButton не бере підпис із ролі, текст треба задати
+ContentUnavailableView	struct	component	SContentUnavailable title, description, variant: search
+sensoryFeedback	method	apple-only	віброзворот Taptic Engine і Force Touch
+SensoryFeedback	struct	apple-only	види віброзвороту для апаратури Apple
+controlSize	method	partial	SControl controlSize: задається кожному окремо, від батька не успадковується
+controlSize	property	partial	SControl controlSize: задається кожному окремо, від батька не успадковується
+ControlSize	enum	component	Ключі Theme.controlSizes: mini, small, regular, large, extraLarge; див. SControl

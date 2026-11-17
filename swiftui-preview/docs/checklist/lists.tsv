@@ -1,0 +1,47 @@
+symbol	kind	status	where
+List	struct	component	SList: sections, selection, 10 000 рядків
+listStyle	method	component	SList listStyle: automatic, plain, inset, insetGrouped, sidebar, bordered
+OutlineGroup	struct	component	SOutlineGroup items, expanded; те саме в SList через children
+DisclosureGroup	struct	component	SDisclosureGroup label, isExpanded
+disclosureGroupStyle	method	partial	SDisclosureGroup disclosureGroupStyle: automatic, card; довільного стилю немає, лише labelView
+listRowInsets	method	partial	SList insetLeft, insetRight для всього списку; для окремого рядка немає
+defaultMinListRowHeight	property	component	SList minRowHeight
+defaultMinListHeaderHeight	property	component	SList minHeaderHeight
+listRowSpacing	method	component	SList rowSpacing
+listSectionSpacing	method	partial	SList sectionSpacing для всього списку; для окремого розділу немає
+ListSectionSpacing	struct	partial	SList sectionSpacing приймає число; назв default і compact немає
+listSectionMargins	method	missing	поля розділу задає стиль, властивості немає
+listItemTint	method	component	SList itemTint, у рядку tint
+ListItemTint	struct	partial	SList tint приймає колір; preferred і monochrome немає
+headerProminence	method	component	SList headerProminence, також у розділі
+headerProminence	property	component	SList headerProminence, також у розділі
+Prominence	enum	equivalent	рядок: standard, increased
+listRowSeparatorTint	method	component	SList separatorTint, також у рядку
+listSectionSeparatorTint	method	missing	рисок між розділами немає, є проміжок або заголовок
+listRowSeparator	method	component	SList rowSeparator, у рядку separator
+listSectionSeparator	method	missing	рисок між розділами немає, є проміжок або заголовок
+listRowBackground	method	partial	SList: background рядка, лише колір; інше малює rowDelegate
+alternatingRowBackgrounds	method	component	SList alternatingRowBackgrounds, STable так само
+AlternatingRowBackgroundBehavior	struct	equivalent	bool: true або false
+backgroundProminence	property	component	SListRow strong: true на кольоровому виборі, ink дає колір тексту
+BackgroundProminence	struct	equivalent	bool strong у рядку
+badge	method	component	SList: badge рядка, число або текст
+badgeProminence	method	component	SList badgeProminence: decreased, standard, increased
+badgeProminence	property	component	SList badgeProminence: decreased, standard, increased
+BadgeProminence	struct	equivalent	рядок: decreased, standard, increased
+swipeActions	method	component	SList swipeActions: leading, trailing, fullSwipe; миша або горизонтальна прокрутка
+selectionDisabled	method	component	SList: selectionDisabled рядка
+listRowHoverEffect	method	partial	SList hoverEffect: лише підсвітка, без вибору ефекту
+listRowHoverEffectDisabled	method	component	SList: hoverEffectDisabled рядка
+refreshable	method	component	SList refreshable, сигнал refresh, Ctrl+R; кінець: refreshing = false
+refresh	property	equivalent	виклик startRefresh() списку
+RefreshAction	struct	equivalent	функція startRefresh() і сигнал refresh
+moveDisabled	method	component	SList: moveDisabled рядка, canMove для списку
+deleteDisabled	method	component	SList: deleteDisabled рядка, canDelete для списку
+editMode	property	not-ui	режим редагування є лише в iOS, на macOS редагують одразу
+EditMode	enum	not-ui	режим редагування є лише в iOS
+EditActions	struct	partial	SList canMove і canDelete; окремого типу немає
+EditableCollectionContent	struct	not-ui	тип Swift для ForEach із прив'язкою
+IndexedIdentifierCollection	struct	not-ui	тип колекції Swift
+listSectionIndexVisibility	method	component	SList sectionIndexVisible
+sectionIndexLabel	method	component	SList: indexLabel розділу

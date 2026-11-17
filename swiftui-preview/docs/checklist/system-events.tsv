@@ -1,0 +1,15 @@
+symbol	kind	status	where
+userActivity	method	apple-only	Handoff між пристроями Apple
+onContinueUserActivity	method	apple-only	Handoff між пристроями Apple
+openURL	property	equivalent	Qt.openUrlExternally
+OpenURLAction	struct	equivalent	Qt.openUrlExternally
+onOpenURL	method	not-ui	схему адрес реєструє файл .desktop, вигляду немає
+handlesExternalEvents	method	not-ui	схему адрес реєструє файл .desktop, вигляду немає
+backgroundTask	method	not-ui	фонова робота системи, вигляду немає
+BackgroundTask	struct	not-ui	фонова робота системи, вигляду немає
+SnapshotData	struct	not-ui	фонова робота системи, вигляду немає
+SnapshotResponse	struct	not-ui	фонова робота системи, вигляду немає
+importableFromServices	method	apple-only	меню Services і Continuity Camera у macOS
+exportableToServices	method	apple-only	меню Services і Continuity Camera у macOS
+importsItemProviders	method	apple-only	меню Services і Continuity Camera у macOS
+exportsItemProviders	method	apple-only	меню Services і Continuity Camera у macOS

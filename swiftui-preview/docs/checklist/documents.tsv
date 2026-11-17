@@ -1,0 +1,41 @@
+symbol	kind	status	where
+DocumentGroup	struct	partial	SWindowFrame documentEdited, proxyIcon і STabStrip: лише вигляд вікна документа, файлів не відкриває
+Document	protocol	not-ui	Протокол
+ReadableDocument	protocol	not-ui	Протокол
+WritableDocument	protocol	not-ui	Протокол
+URLDocumentConfiguration	class	not-ui	Дані про файл
+DocumentCreationContext	struct	not-ui	Дані
+DocumentBaseBox	protocol	not-ui	Протокол
+documentConfiguration	property	not-ui	Значення середовища
+DocumentConfiguration	struct	not-ui	Дані про файл
+undoManager	property	equivalent	undo() і redo() у TextInput і TextEdit; спільного менеджера немає
+DocumentReadConfiguration	struct	not-ui	Дані читання
+DocumentWriteConfiguration	struct	not-ui	Дані запису
+DocumentReader	protocol	not-ui	Протокол
+DocumentWriter	protocol	not-ui	Протокол
+FileWrapperDocumentReader	struct	not-ui	Читання файлу
+FileWrapperDocumentWriter	struct	not-ui	Запис файлу
+newDocument	property	missing	Дії створення документа немає
+NewDocumentAction	struct	missing	Див. newDocument
+openDocument	property	equivalent	FileDialog із QtQuick.Dialogs
+OpenDocumentAction	struct	equivalent	FileDialog із QtQuick.Dialogs
+DocumentGroupLaunchScene	struct	missing	Екран запуску документів iPadOS не портовано
+documentLaunchTitle	method	missing	Немає екрана запуску
+documentLaunchSubtitle	method	missing	Немає екрана запуску
+DocumentLaunchView	struct	missing	Немає екрана запуску
+documentBrowserContextMenu	method	apple-only	Переглядач файлів iOS
+DocumentLaunchGeometryProxy	struct	not-ui	Дані про розмір
+DefaultDocumentGroupLaunchActions	struct	missing	Немає екрана запуску
+NewDocumentButton	struct	missing	Немає екрана запуску
+DefaultNewDocumentButtonLabel	struct	missing	Немає екрана запуску
+DocumentCreationSource	struct	not-ui	Тип значень
+RenameButton	struct	partial	SToolbar titleMenu зі startRename(): окремої готової кнопки немає
+renameAction	method	component	SToolbar renamable, сигнал renamed
+rename	property	component	SToolbar startRename()
+RenameAction	struct	component	SToolbar startRename()
+FileDocumentConfiguration	struct	not-ui	Дані про файл
+FileDocumentReadConfiguration	struct	not-ui	Дані читання
+FileDocumentWriteConfiguration	struct	not-ui	Дані запису
+ReferenceFileDocumentConfiguration	struct	not-ui	Дані про файл
+FileDocument	protocol	not-ui	Протокол
+ReferenceFileDocument	protocol	not-ui	Протокол

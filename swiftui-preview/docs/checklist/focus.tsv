@@ -1,0 +1,26 @@
+symbol	kind	status	where
+focusable	method	component	SControl focusable; свої елементи через activeFocusOnTab
+FocusInteractions	struct	partial	SControl: лише вмикання фокусу, без поділу на .activate і .edit
+focused	method	equivalent	activeFocus і forceActiveFocus(Qt.TabFocusReason)
+isFocused	property	equivalent	Item.activeFocus
+FocusState	struct	equivalent	activeFocus + forceActiveFocus(); приклад форми на AccessPage
+FocusedValue	struct	equivalent	прив'язка до Window.activeFocusItem і його властивостей
+Entry	macro	not-ui	макрос Swift
+FocusedValueKey	protocol	not-ui	протокол Swift
+FocusedBinding	struct	equivalent	запис у властивість Window.activeFocusItem
+searchFocused	method	missing	поле пошуку належить іншій сторінці; тут не перевірялося
+focusedValue	method	equivalent	властивість елемента, яку читають через Window.activeFocusItem
+focusedSceneValue	method	equivalent	властивість вікна (Window)
+FocusedValues	struct	not-ui	набір ключів Swift без вигляду
+focusedObject	method	equivalent	Window.activeFocusItem
+focusedSceneObject	method	equivalent	властивість вікна з об'єктом
+FocusedObject	struct	equivalent	прив'язка до Window.activeFocusItem
+focusScope	method	equivalent	FocusScope
+focusSection	method	component	SAccessFocusSection: одна зупинка Tab, стрілки всередині
+prefersDefaultFocus	method	component	SAccessFocusSection defaultItem
+defaultFocus	method	partial	SAccessFocusSection defaultItem: без пріоритету й без прив'язки до значення
+DefaultFocusEvaluationPriority	struct	missing	defaultItem діє лише при першому заході, пріоритетів немає
+resetFocus	property	component	SAccessFocusSection resetFocus()
+ResetFocusAction	struct	component	SAccessFocusSection resetFocus()
+focusEffectDisabled	method	partial	SFocusRing: кільце додають вручну, спільного вимикача в SControl немає
+isFocusEffectEnabled	property	missing	немає властивості середовища, кільце керується в кожному компоненті

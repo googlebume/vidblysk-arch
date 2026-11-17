@@ -26,7 +26,14 @@ Singleton {
 
     function accentColor(name: string, dark: bool, contrast: bool, wallpaperAccent: color): color {
         const set = root.accents[name];
+        if (name.startsWith("#")) return ownAccent(name, dark, contrast);
         return set ? set[(contrast ? 2 : 0) + (dark ? 1 : 0)] : wallpaperAccent;
+    }
+
+    // A chosen color stays as it is, only with increased contrast it moves away from the background, as the ready ones do
+    function ownAccent(name: string, dark: bool, contrast: bool): color {
+        const chosen = Qt.color(name);
+        return contrast ? ColorUtils.mix(chosen, dark ? "#ffffff" : "#000000", 0.8) : chosen;
     }
 
     function luminance(c: color): real {

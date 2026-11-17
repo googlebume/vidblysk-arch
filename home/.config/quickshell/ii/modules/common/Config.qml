@@ -48,7 +48,9 @@ Singleton {
         interval: root.readWriteDelay
         repeat: false
         onTriggered: {
+            if (fileWriteTimer.running) return ownWrites.missed = true; // The values here are newer than the file. Read after the write
             configFileView.reload()
+            configFileView.waitForJob() // A value set during the reading would be lost
         }
     }
 
@@ -93,8 +95,6 @@ Singleton {
         JsonAdapter {
             id: configOptionsJsonAdapter
 
-            property string panelFamily: "ii" // "ii", "waffle"
-
             property JsonObject policies: JsonObject {
                 property int ai: 1 // 0: No | 1: Yes | 2: Local
                 property int weeb: 1 // 0: No | 1: Open | 2: Closet
@@ -121,7 +121,7 @@ Singleton {
 
             property JsonObject appearance: JsonObject {
                 property JsonObject apple: JsonObject { // macOS-like design. See AppleDesign.qml
-                    property string accent: "blue" // wallpaper, blue, purple, pink, red, orange, yellow, green, graphite
+                    property string accent: "blue" // wallpaper, blue, purple, pink, red, orange, yellow, green, graphite or "#rrggbb"
                     property string glass: "regular" // clear, regular, custom (glassLevel), solid
                     property int glassLevel: 30 // Percent that shows through
                     property JsonObject surfaces: JsonObject { // Percent that shows through one surface, -1: as common. See Appearance.glass
@@ -154,6 +154,7 @@ Singleton {
                     property int shadowStrength: 100 // Percent
                     property string menuBarStyle: "glass" // glass, tinted, clear: right on the wallpaper, see MenuBar.qml
                     property bool menuBarResources: false // When off, a value still appears once it crosses its warning threshold
+                    property bool menuBarPlayer: true // What is playing now
                     property bool menuBarMonitor: true // Button that opens taskManager.qml
                     property bool menuBarTools: false // Screenshot, recording, color picker...
                     property bool menuBarTray: false // When off, app icons are behind the arrow
@@ -167,9 +168,35 @@ Singleton {
                         property int scrollDuration: 200 // ms, a step of the wheel
                         property bool windowAnimations: true
                         property int windowSpeed: 100 // Percent
-                        property string windowStyle: "popin" // popin, slide, fade
+                        property string windowStyle: "popin" // popin, slide, fade, flow
                         property string workspaceStyle: "slide" // slide, slidevert, slidefade, slidefadevert, fade
-                        property string panelStyle: "auto" // auto: every panel its own way, slide, popin, fade
+                        property string panelStyle: "auto" // auto: every panel its own way, slide, popin, fade, flow: out of its button like a drop, see PanelFlow.qml
+                        // The same for one kind of panels, or general: as panelStyle. The panels of a kind are listed in apple.lua
+                        property string sidebarStyle: "general"
+                        property string playerStyle: "general"
+                        property string popupStyle: "general" // Of the menu bar
+                        property string dialogStyle: "general" // Inside of panels, and the password
+                        property string notificationStyle: "general"
+                        property string osdStyle: "general"
+                        property string searchStyle: "general"
+                        property string previewStyle: "general" // Of windows, above the Dock
+                        property string sheetStyle: "general" // Wallpapers, keyboard shortcuts
+                        property string keyboardStyle: "general"
+                        property string screenStyle: "general" // Over the whole screen: apps, session
+                    }
+                    // How the controls feel, see KitLook.qml. Percent of the usual, 100 is the design as it was drawn
+                    property JsonObject kit: JsonObject {
+                        property int corners: 100 // 0: square, capsules stay capsules
+                        property int windowCorners: 16 // px, of windows, by apple.lua
+                        property int textSize: 100
+                        property int springPace: 100 // More is slower and softer
+                        property int springBounce: 100 // 0: nothing swings past its place
+                        property int pressSwell: 100 // How much a pressed control grows,
+                        property int pressStretch: 100 // how far it goes after the pointer
+                        property int pressBounce: 100 // and how long it swings when let go
+                        property int glassBend: 100 // Refraction, also of the glass of Hyprland
+                        property int glassRim: 100 // Light along the edge
+                        property bool actionColors: true // A pressed button shows what it does: red deletes, green adds
                     }
                     property string font: "Inter Variable"
                 }
@@ -178,22 +205,12 @@ Singleton {
                     property bool blur: true
                     property bool refraction: false // Liquid glass, blurs by itself
                 }
-                property bool extraBackgroundTint: true
                 property int fakeScreenRounding: 2 // 0: None | 1: Always | 2: When not fullscreen
                 property JsonObject fonts: JsonObject {
-                    property string main: "Google Sans Flex"
-                    property string numbers: "Google Sans Flex"
-                    property string title: "Google Sans Flex"
                     property string iconNerd: "JetBrains Mono NF"
                     property string monospace: "JetBrains Mono NF"
                     property string reading: "Readex Pro"
                     property string expressive: "Space Grotesk"
-                }
-                property JsonObject transparency: JsonObject {
-                    property bool enable: false
-                    property bool automatic: true
-                    property real backgroundTransparency: 0.11
-                    property real contentTransparency: 0.57
                 }
                 property JsonObject wallpaperTheming: JsonObject {
                     property bool enableAppsAndShell: true
@@ -225,7 +242,6 @@ Singleton {
                 property string bluetooth: "~/.config/quickshell/ii/scripts/settings.sh bluetooth"
                 property string changePassword: "kitty -1 --hold=yes fish -i -c 'passwd'"
                 property string network: "~/.config/quickshell/ii/scripts/settings.sh wifi"
-                property string manageUser: "kcmshell6 kcm_users"
                 property string networkEthernet: "~/.config/quickshell/ii/scripts/settings.sh wifi"
                 property string taskManager: "~/.config/quickshell/ii/scripts/task_manager.sh"
                 property string terminal: "kitty -1" // This is only for shell actions
@@ -237,7 +253,7 @@ Singleton {
                 property JsonObject widgets: JsonObject {
                     property JsonObject clock: JsonObject {
                         property bool enable: true
-                        property bool showOnlyWhenLocked: false
+                        property bool showOnlyWhenLocked: false // Old, false until DesktopWidgets.qml has moved the clock to desktop.items
                         property string placementStrategy: "leastBusy" // "free", "leastBusy", "mostBusy"
                         property real x: 100
                         property real y: 100
@@ -253,7 +269,6 @@ Singleton {
                             property string dateStyle: "bubble"       // Options: "border", "rect", "bubble" , "hide"
                             property bool timeIndicators: true
                             property bool hourMarks: false
-                            property bool dateInClock: true
                             property bool constantlyRotate: false
                             property bool useSineCookie: false
                         }
@@ -275,12 +290,20 @@ Singleton {
                             property string text: ""
                         }
                     }
+                    // Old, DesktopWidgets.qml moves it to desktop.items and turns it off
                     property JsonObject weather: JsonObject {
                         property bool enable: false
                         property string placementStrategy: "free" // "free", "leastBusy", "mostBusy"
                         property real x: 400
                         property real y: 100
                     }
+                }
+                property JsonObject desktop: JsonObject { // Widgets on the grid of the desktop
+                    property list<var> items: [] // { id, type, size: "small" | "medium" | "large", screen, column, row, options, span: { columns, rows } for one of a free size }
+                    property string style: "material" // "material", "clear", "none": no background at all
+                    property int transparency: -1 // Of the background, %. -1: the usual one of the look, see DesktopWidgets.lookOf
+                    property int blur: -1
+                    property bool hidden: false
                 }
                 property string wallpaperPath: ""
                 property string thumbnailPath: ""
@@ -307,7 +330,6 @@ Singleton {
                 }
                 property bool bottom: false // Instead of top
                 property int cornerStyle: 0 // 0: Hug | 1: Float | 2: Plain rectangle
-                property bool floatStyleShadow: true // Show shadow behind bar when cornerStyle == 1 (Float)
                 property bool borderless: false // true for no grouping of items
                 property string topLeftIcon: "spark" // Options: "distro" or any icon name in ~/.config/quickshell/ii/assets/icons
                 property bool showBackground: true
@@ -335,7 +357,6 @@ Singleton {
                     property int shown: 10
                     property bool showAppIcons: true
                     property bool alwaysShowNumbers: false
-                    property int showNumberDelay: 300 // milliseconds
                     property list<string> numberMap: ["1", "2"] // Characters to show instead of numbers on workspace indicator
                     property bool useNerdFont: false
                 }
@@ -370,10 +391,6 @@ Singleton {
                 property int suspend: 3
             }
 
-            property JsonObject calendar: JsonObject {
-                property string locale: "en-GB"
-            }
-
             property JsonObject cheatsheet: JsonObject {
                 // Use a nerdfont to see the icons
                 // 0: 󰖳  | 1: 󰌽 | 2: 󰘳 | 3:  | 4: 󰨡
@@ -402,14 +419,13 @@ Singleton {
 
             property JsonObject dock: JsonObject {
                 property bool enable: false
-                property bool monochromeIcons: true
                 property real height: 60
                 property real hoverRegionHeight: 2
                 property bool pinnedOnStartup: false
                 property int previewDelay: 150 // Milliseconds over an icon until the windows of the app show
                 property bool hoverToReveal: true // When false, only reveals on empty workspace
                 property list<string> pinnedApps: [ // IDs of pinned entries
-                    "org.kde.dolphin", "kitty",]
+                    "io.github.soyeb_jim285.HyprFM", "kitty",]
                 property list<string> ignoredAppRegexes: []
             }
 
@@ -428,14 +444,9 @@ Singleton {
             property JsonObject language: JsonObject {
                 property string ui: "auto" // UI language. "auto" for system locale, or specific language code like "zh_CN", "en_US"
                 property JsonObject translator: JsonObject {
-                    property string engine: "auto" // Run `trans -list-engines` for available engines. auto should use google
                     property string targetLanguage: "auto" // Run `trans -list-all` for available languages
                     property string sourceLanguage: "auto"
                 }
-            }
-
-            property JsonObject launcher: JsonObject {
-                property list<string> pinnedApps: [ "org.kde.dolphin", "kitty", "cmake-gui"]
             }
 
             property JsonObject light: JsonObject {
@@ -464,7 +475,6 @@ Singleton {
                     property bool unlockKeyring: true
                     property bool requirePasswordToPower: false
                 }
-                property bool materialShapeChars: true
             }
 
             property JsonObject media: JsonObject {
@@ -486,6 +496,7 @@ Singleton {
 
             property JsonObject osd: JsonObject {
                 property int timeout: 1000
+                property string position: "top" // "top": in the middle. "left": at the top left, upright
             }
 
             property JsonObject osk: JsonObject {
@@ -585,7 +596,6 @@ Singleton {
                 }
                 property JsonObject booru: JsonObject {
                     property bool allowNsfw: false
-                    property string defaultProvider: "yandere"
                     property int limit: 20
                     property JsonObject zerochan: JsonObject {
                         property string username: "[unset]"
@@ -632,6 +642,7 @@ Singleton {
 
             property JsonObject screenSnip: JsonObject {
                 property string savePath: "" // only copy to clipboard when empty
+                property bool thumbnail: true // A small picture in the corner after a snip, its file is kept for a day
             }
 
             property JsonObject sounds: JsonObject {
@@ -658,8 +669,6 @@ Singleton {
             property JsonObject updates: JsonObject {
                 property bool enableCheck: true
                 property int checkInterval: 120 // minutes
-                property int adviseUpdateThreshold: 75 // packages
-                property int stronglyAdviseUpdateThreshold: 200 // packages
             }
             
             property JsonObject wallpaperSelector: JsonObject {
@@ -685,27 +694,6 @@ Singleton {
                     property list<string> networkNameKeywords: ["airport", "cafe", "college", "company", "eduroam", "free", "guest", "public", "school", "university"]
                     property list<string> fileKeywords: ["anime", "booru", "ecchi", "hentai", "yande.re", "konachan", "breast", "nipples", "pussy", "nsfw", "spoiler", "girl"]
                     property list<string> linkKeywords: ["hentai", "porn", "sukebei", "hitomi.la", "rule34", "gelbooru", "fanbox", "dlsite"]
-                }
-            }
-
-            property JsonObject waffles: JsonObject {
-                // Some spots are kinda janky/awkward. Setting the following to
-                // false will make (some) stuff also be like that for accuracy. 
-                // Example: the right-click menu of the Start button
-                property JsonObject tweaks: JsonObject {
-                    property bool switchHandlePositionFix: true
-                    property bool smootherMenuAnimations: true
-                    property bool smootherSearchBar: true
-                }
-                property JsonObject bar: JsonObject {
-                    property bool bottom: true
-                    property bool leftAlignApps: false
-                }
-                property JsonObject actionCenter: JsonObject {
-                    property list<string> toggles: [ "network", "bluetooth", "easyEffects", "powerProfile", "idleInhibitor", "nightLight", "darkMode", "antiFlashbang", "cloudflareWarp", "mic", "musicRecognition", "notifications", "onScreenKeyboard", "gameMode", "screenSnip", "colorPicker" ]
-                }
-                property JsonObject calendar: JsonObject {
-                    property bool force2CharDayOfWeek: true
                 }
             }
         }

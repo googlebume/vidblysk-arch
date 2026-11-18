@@ -1,5 +1,5 @@
 -- Apple-дизайн: те, що малює Hyprland (розмиття, тіні, заокруглення, рух).
--- Значення беруться з config.json оболонки. Міняти їх у Super+I → «Прозорість» та «Анімації».
+-- Значення беруться з config.json оболонки. Міняти їх у Super+I → «Елементи керування», «Прозорість» та «Анімації».
 local config, apple = "", ""
 local function read_options()
     local file = io.open(HOME .. "/.config/illogical-impulse/config.json", "r")
@@ -26,6 +26,7 @@ local function glass_config()
     local shadow = math.max(0, math.min(1, number("shadowStrength", 100) / 100))
 
     return {
+        rounding = math.max(0, math.min(40, math.floor(number("windowCorners", 16) + 0.5))),
         blur = {
             enabled = option("glass") ~= "solid",
             size = math.max(1, math.floor(blur[1] * number("blurStrength", 100) / 100 + 0.5)),
@@ -56,9 +57,11 @@ local function lock_config()
     return { session_lock_blur = refraction_config().use_shader_blur_blend }
 end
 
--- Оболонка викликає це через hyprctl eval, поки рухається повзунок розмиття чи тіні: без перезавантаження Hyprland
+-- Оболонка викликає це через hyprctl eval, поки рухається повзунок розмиття, тіні чи кутів вікон: без перезавантаження Hyprland
 function apple_glass()
     read_options()
+    -- Ігровий режим лишається, поки його не вимкнуть. Тоді Hyprland перечитає все, зокрема нові значення
+    if hl.get_config("animations:enabled") == false then return end
     hl.config({ decoration = glass_config(), render = refraction_config(), misc = lock_config() })
 end
 
@@ -69,7 +72,6 @@ do
             col = { active_border = "rgba(ffffff2e)", inactive_border = "rgba(ffffff14)" },
         },
         decoration = {
-            rounding = 16,
             rounding_power = 2.4,
             dim_inactive = false,
         },
@@ -93,6 +95,8 @@ do
     hl.layer_rule({ match = { namespace = "quickshell:themeFade" }, no_anim = true })
     -- Знімок вікна, що згортається в Dock (Minimize.qml)
     hl.layer_rule({ match = { namespace = "quickshell:minimize" }, no_anim = true })
+    -- Меню має власний рух: витікає з кнопки
+    hl.layer_rule({ match = { namespace = "quickshell:menu" }, no_anim = true })
     -- Вибір області для скріншота й перехід між темами показують екран як є
     for _, name in ipairs({ "regionSelector", "screenshot", "themeFade" }) do
         hl.layer_rule({ match = { namespace = "quickshell:" .. name }, blur = false })
@@ -111,6 +115,8 @@ do
     -- Вікно налаштувань: скляна лише бічна панель, сторінка непрозора
     if option("glass") ~= "solid" then
         hl.window_rule({ match = { title = "^Vidblysk Settings$" }, no_blur = false })
+        -- HyprFM: прозорі бічна панель і меню, рівень бере з ui.json оболонки
+        hl.window_rule({ match = { class = "^hyprfm$" }, no_blur = false })
     end
 
     -- Рух без відскоку. Найголовніше «Анімації» вимкнено, потім «Зменшити рух», потім решта параметрів
@@ -126,7 +132,17 @@ do
         hl.animation({ leaf = leaf, enabled = true, speed = speed, bezier = "apple", style = style })
     end
     local window_style, panel_style = option("windowStyle") or "popin", option("panelStyle") or "auto"
-    if window_style == "fade" then
+    if window_style == "flow" and not reduce_motion then
+        -- Як крапля: з малого, пружиною. Числа ті самі, що в SGlassMorph.qml. Шийки зі скла Hyprland вікнам програм не малює
+        local bounce = number("springBounce", 100) / 100
+        local function spring(name, leaf, style, response, damping)
+            local w = 2 * math.pi * pace / response
+            hl.curve(name, { type = "spring", mass = 1, stiffness = w * w, damping = 2 * w * math.max(0.15, 1 - (1 - damping) * bounce) })
+            hl.animation({ leaf = leaf, enabled = true, speed = 4 / pace, spring = name, style = style })
+        end
+        spring("flowIn", "windowsIn", "popin 20%", 0.36, 0.76)
+        spring("flowOut", "windowsOut", "popin 20%", 0.3, 0.98)
+    elseif window_style == "fade" then
         -- Такого стилю у вікон немає: без руху лишається сама зміна прозорості
         for _, leaf in ipairs({ "windowsIn", "windowsOut" }) do
             hl.animation({ leaf = leaf, enabled = false, speed = 1, bezier = "apple" })
@@ -150,12 +166,34 @@ do
         animation("specialWorkspaceOut", 1.2, "slidevert")
     end
 
-    -- Поява панелей. Типово кожна має свою, задану в hyprland/rules.lua
+    -- Поява панелей. Типово кожна має свою, задану в hyprland/rules.lua. Окремий вид панелей може мати власний стиль.
+    -- flow малює сама оболонка (PanelFlow.qml), тож Hyprland їй не заважає
     if reduce_motion then panel_style = "fade" end
     local styles = { popin = "popin 90%", slide = "slide", fade = "fade" }
+    local kinds = {
+        sidebarStyle = { "sidebarLeft", "sidebarRight" }, playerStyle = { "mediaControls" }, popupStyle = { "popup" },
+        notificationStyle = { "notificationPopup" }, osdStyle = { "onScreenDisplay" }, searchStyle = { "overview" },
+        sheetStyle = { "wallpaperSelector", "cheatsheet" }, keyboardStyle = { "osk" }, screenStyle = { "launchpad", "session" },
+    }
+    -- Ці мають власний рух, загальний стиль Hyprland їх не змінює
+    local own_way = { overview = true, launchpad = true, session = true }
+    for key, names in pairs(kinds) do
+        local own = option(key) or "general"
+        if reduce_motion then own = "general" end
+        local style = own == "general" and panel_style or own
+        for _, name in ipairs(names) do
+            local match = { namespace = "quickshell:" .. name }
+            if style == "flow" then
+                hl.layer_rule({ match = match, no_anim = true })
+                -- Повноекранні розмивають фон за будь-якої прозорості: крапля, що тане, лишала б розмиту пляму
+                if key == "screenStyle" then hl.layer_rule({ match = match, ignore_alpha = 0.2 }) end
+            elseif styles[style] and not (own == "general" and own_way[name]) then
+                hl.layer_rule({ match = match, no_anim = false, animation = styles[style] })
+            end
+        end
+    end
     if styles[panel_style] then
-        for _, name in ipairs({ "bar", "verticalBar", "dock", "sidebarLeft", "sidebarRight", "notificationPopup", "mediaControls",
-                                "onScreenDisplay", "cheatsheet", "wallpaperSelector", "popup", "osk", "reloadPopup" }) do
+        for _, name in ipairs({ "bar", "verticalBar", "dock", "reloadPopup" }) do
             hl.layer_rule({ match = { namespace = "quickshell:" .. name }, animation = styles[panel_style] })
         end
     end

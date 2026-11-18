@@ -1,8 +1,8 @@
-import qs.modules.common
 import QtQuick
+import qs.kit
 
 /**
- * Recreation of GTK revealer. Expects one single child.
+ * Shows and hides its single child by the width, or by the height if `vertical`.
  */
 Item {
     id: root
@@ -16,10 +16,10 @@ Item {
 
     Behavior on implicitWidth {
         enabled: !vertical
-        animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
+        SSpring {}
     }
     Behavior on implicitHeight {
         enabled: vertical
-        animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
+        SSpring {}
     }
 }

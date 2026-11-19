@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import qs.services
 import qs.modules.common
+import qs.kit
 import qs.modules.common.widgets
 import QtQuick
 
@@ -18,9 +19,7 @@ Item {
     readonly property bool timeIndicators: Config.options.background.widgets.clock.cookie.timeIndicators
 
     property real radius: style === "border" ? 90 : 0
-    Behavior on radius {
-        animation: Appearance.animation.elementResize.numberAnimation.createObject(this)
-    }
+    Behavior on radius { SSpring {} }
 
     rotation: {
         if (!Config.options.time.secondPrecision) return 0

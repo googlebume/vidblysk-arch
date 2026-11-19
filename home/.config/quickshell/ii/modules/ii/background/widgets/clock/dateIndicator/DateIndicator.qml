@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import qs.modules.common
+import qs.kit
 import qs.modules.common.widgets
 import qs.modules.common.functions
 import QtQuick
@@ -32,7 +33,7 @@ Item {
 
         sourceComponent: RectangleDate {
             color: ColorUtils.mix(root.color, Appearance.colors.colSecondaryContainerHover, 0.5)
-            radius: Appearance.rounding.small
+            radius: Theme.radius.control
             implicitWidth: 45 * rectLoader.opacity
             implicitHeight: 30 * rectLoader.opacity
         }

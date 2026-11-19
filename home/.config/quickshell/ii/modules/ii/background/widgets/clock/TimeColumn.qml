@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import qs.services
 import qs.modules.common
+import qs.kit
 import qs.modules.common.widgets
 import QtQuick
 
@@ -33,9 +34,7 @@ Column {
                 pixelSize: numberSize
             }
 
-            Behavior on numberSize {
-                animation: Appearance.animation.elementResize.numberAnimation.createObject(this)
-            }
+            Behavior on numberSize { SSpring {} }
         }
     }
 }

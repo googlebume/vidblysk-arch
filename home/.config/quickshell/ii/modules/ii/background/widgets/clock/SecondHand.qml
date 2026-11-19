@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import qs.modules.common
+import qs.kit
 import qs.modules.common.widgets
 import QtQuick
 
@@ -36,12 +37,8 @@ Item {
         implicitHeight: root.style === "dot" ? root.dotSize : root.handWidth
         radius: Math.min(width, height) / 2
         color: root.color
-        Behavior on implicitHeight {
-            animation: Appearance.animation.elementResize.numberAnimation.createObject(this)
-        }
-        Behavior on implicitWidth {
-            animation: Appearance.animation.elementResize.numberAnimation.createObject(this)
-        }
+        Behavior on implicitHeight { SSpring {} }
+        Behavior on implicitWidth { SSpring {} }
     }
 
     // Classic style dot in the middle of the hand
@@ -61,11 +58,9 @@ Item {
             implicitWidth: root.style === "classic" ? 14 : 0
             implicitHeight: implicitWidth
             color: root.color
-            radius: Appearance.rounding.small
+            radius: width / 2
 
-            Behavior on implicitWidth {
-                animation: Appearance.animation.elementResize.numberAnimation.createObject(this)
-            }
+            Behavior on implicitWidth { SSpring {} }
         }
     }
 }

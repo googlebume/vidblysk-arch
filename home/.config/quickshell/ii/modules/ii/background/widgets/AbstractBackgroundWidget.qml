@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import qs
 import qs.modules.common
+import qs.kit
 import qs.modules.common.functions
 import qs.modules.common.widgets.widgetCanvas
 
@@ -18,26 +19,23 @@ AbstractWidget {
     property bool visibleWhenLocked: false
     property var configEntry: Config.options.background.widgets[configEntryName]
     property string placementStrategy: configEntry.placementStrategy
-    property real targetX: Math.max(0, Math.min(configEntry.x, scaledScreenWidth - width))
-    property real targetY : Math.max(0, Math.min(configEntry.y, scaledScreenHeight - height))
+    property var foundPlace: null // Of leastBusyRegionProc: where its middle is
+    property size usualSize: Qt.size(0, 0) // While it is empty
+    readonly property bool placed: placementStrategy !== "free" && foundPlace !== null
+    readonly property real targetX: placed ? foundPlace.x - (width > 1 ? width : usualSize.width) / 2 : Math.max(0, Math.min(configEntry.x, scaledScreenWidth - width))
+    readonly property real targetY: placed ? foundPlace.y - (height > 1 ? height : usualSize.height) / 2 : Math.max(0, Math.min(configEntry.y, scaledScreenHeight - height))
     x: targetX
     y: targetY
     visible: opacity > 0
     opacity: (GlobalStates.screenLocked && !visibleWhenLocked) ? 0 : 1
-    Behavior on opacity {
-        animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-    }
+    Behavior on opacity { NumberAnimation { duration: Theme.duration(200); easing.type: Easing.OutCubic } }
     scale: (draggable && containsPress) ? 1.05 : 1
-    Behavior on scale {
-        animation: Appearance.animation.elementResize.numberAnimation.createObject(this)
-    }
+    Behavior on scale { SSpring { dampingFraction: 0.7; epsilon: 0.001 } }
 
     draggable: placementStrategy === "free"
     onReleased: {
-        root.targetX = root.x;
-        root.targetY = root.y;
-        configEntry.x = root.targetX;
-        configEntry.y = root.targetY;
+        configEntry.x = root.x;
+        configEntry.y = root.y;
     }
 
     property bool needsColText: false
@@ -56,7 +54,7 @@ AbstractWidget {
     onPlacementStrategyChanged: refreshPlacementIfNeeded()
     Connections {
         target: Config
-        function onReadyChanged() { refreshPlacementIfNeeded() }
+        function onReadyChanged() { root.refreshPlacementIfNeeded() }
     }
     function refreshPlacementIfNeeded() {
         if (!Config.ready) return;
@@ -93,8 +91,7 @@ AbstractWidget {
                 const parsedContent = JSON.parse(output);
                 root.dominantColor = parsedContent.dominant_color || Appearance.colors.colPrimary;
                 if (root.placementStrategy === "free") return;
-                root.targetX = parsedContent.center_x * root.wallpaperScale - root.width / 2;
-                root.targetY  = parsedContent.center_y * root.wallpaperScale - root.height / 2;
+                root.foundPlace = Qt.point(parsedContent.center_x * root.wallpaperScale, parsedContent.center_y * root.wallpaperScale);
             }
         }
     }

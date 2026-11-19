@@ -2,11 +2,11 @@ pragma ComponentBehavior: Bound
 
 import qs.services
 import qs.modules.common
+import qs.kit
 import qs.modules.common.widgets
 import qs.modules.common.functions
 import QtQuick
 import QtQuick.Layouts
-import Qt5Compat.GraphicalEffects
 import Quickshell.Io
 
 import qs.modules.ii.background.widgets.clock.dateIndicator
@@ -136,9 +136,7 @@ Item {
         anchors.centerIn: parent
         shown: Config.options.background.widgets.clock.cookie.timeIndicators
         scale: 1.4 - 0.4 * timeColumnLoader.shown
-        Behavior on scale {
-            animation: Appearance.animation.elementResize.numberAnimation.createObject(this)
-        }
+        Behavior on scale { SSpring {} }
 
         sourceComponent: TimeColumn {
             color: root.colBackgroundInfo

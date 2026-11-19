@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import qs.modules.common
+import qs.kit
 import QtQuick
 
 Item {
@@ -14,15 +15,13 @@ Item {
     property color color: Appearance.colors.colPrimary
 
     property real fillColorAlpha: root.style === "hollow" ? 0 : 1
-    Behavior on fillColorAlpha {
-        animation: Appearance.animation.elementResize.numberAnimation.createObject(this)
-    }
+    Behavior on fillColorAlpha { SSpring {} }
 
     rotation: -90 + (360 / 12) * (root.clockHour + root.clockMinute / 60)
     Behavior on rotation {
         animation: RotationAnimation {
             direction: RotationAnimation.Clockwise
-            duration: Appearance.duration(300)
+            duration: Theme.duration(300)
             easing.type: Easing.BezierSpline
             easing.bezierCurve: Appearance.animationCurves.emphasized
         }
@@ -38,8 +37,6 @@ Item {
         border.color: root.color
         border.width: 4
 
-        Behavior on x {
-            animation: Appearance.animation.elementResize.numberAnimation.createObject(this)
-        }
+        Behavior on x { SSpring {} }
     }
 }

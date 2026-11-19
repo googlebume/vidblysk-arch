@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import qs.modules.common
+import qs.kit
 import QtQuick
 
 Item {
@@ -17,7 +18,7 @@ Item {
     Behavior on rotation {
         animation: RotationAnimation {
             direction: RotationAnimation.Clockwise
-            duration: Appearance.duration(300)
+            duration: Theme.duration(300)
             easing.type: Easing.BezierSpline
             easing.bezierCurve: Appearance.animationCurves.emphasized
         }
@@ -36,12 +37,8 @@ Item {
         radius: root.style === "classic" ? 2 : root.handWidth / 2
         color: root.color
 
-        Behavior on height {
-            animation: Appearance.animation.elementResize.numberAnimation.createObject(this)
-        }
+        Behavior on height { SSpring {} }
 
-        Behavior on x {
-            animation: Appearance.animation.elementResize.numberAnimation.createObject(this)
-        }
+        Behavior on x { SSpring {} }
     }
 }

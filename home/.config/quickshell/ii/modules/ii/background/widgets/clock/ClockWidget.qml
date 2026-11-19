@@ -4,22 +4,25 @@ import Quickshell
 import qs
 import qs.services
 import qs.modules.common
+import qs.kit
 import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.modules.common.widgets.widgetCanvas
 import qs.modules.ii.background.widgets
 
+/** The clock of the lock screen. On the desktop there is desktop/ClockContent.qml, this one only until DesktopWidgets.adoptOldClock has moved it there. */
 AbstractBackgroundWidget {
     id: root
 
     configEntryName: "clock"
+    usualSize: Config.options.background.widgets.clock.styleLocked === "cookie" ? Qt.size(230, 230) : Qt.size(300, 120)
 
     implicitHeight: contentColumn.implicitHeight
     implicitWidth: contentColumn.implicitWidth
 
     readonly property string clockStyle: GlobalStates.screenLocked ? Config.options.background.widgets.clock.styleLocked : Config.options.background.widgets.clock.style
     readonly property bool forceCenter: (GlobalStates.screenLocked && Config.options.lock.centerClock)
-    readonly property bool appleLockClock: Appearance.apple && forceCenter // macOS style, at the top of the lock screen
+    readonly property bool appleLockClock: forceCenter // macOS style, at the top of the lock screen
     readonly property bool cookieLook: clockStyle === "cookie" && !appleLockClock
     readonly property bool shouldShow: (!Config.options.background.widgets.clock.showOnlyWhenLocked || GlobalStates.screenLocked)
     property bool wallpaperSafetyTriggered: false
@@ -27,6 +30,8 @@ AbstractBackgroundWidget {
     x: forceCenter ? ((root.screenWidth - root.width) / 2) : targetX
     y: appleLockClock ? root.screenHeight * 0.1 : forceCenter ? ((root.screenHeight - root.height) / 2) : targetY
     visibleWhenLocked: true
+    Accessible.role: Accessible.StaticText
+    Accessible.name: `${DateTime.time}, ${DateTime.longDate}`
 
     Binding {
         target: GlobalStates
@@ -109,18 +114,12 @@ AbstractBackgroundWidget {
             visible: opacity > 0
             implicitHeight: statusTextRow.implicitHeight + 5 * 2
             implicitWidth: statusTextRow.implicitWidth + 5 * 2
-            radius: Appearance.rounding.small
+            radius: Theme.radius.control
             color: ColorUtils.transparentize(Appearance.colors.colSecondaryContainer, root.cookieLook ? 0 : 1)
 
-            Behavior on implicitWidth {
-                animation: Appearance.animation.elementResize.numberAnimation.createObject(this)
-            }
-            Behavior on implicitHeight {
-                animation: Appearance.animation.elementResize.numberAnimation.createObject(this)
-            }
-            Behavior on opacity {
-                animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-            }
+            Behavior on implicitWidth { SSpring {} }
+            Behavior on implicitHeight { SSpring {} }
+            Behavior on opacity { NumberAnimation { duration: Theme.duration(200); easing.type: Easing.OutCubic } }
 
             RowLayout {
                 id: statusTextRow
@@ -158,9 +157,7 @@ AbstractBackgroundWidget {
         property color textColor: root.cookieLook ? Appearance.colors.colOnSecondaryContainer : root.colText
         opacity: shown ? 1 : 0
         visible: opacity > 0
-        Behavior on opacity {
-            animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-        }
+        Behavior on opacity { NumberAnimation { duration: Theme.duration(200); easing.type: Easing.OutCubic } }
         spacing: 4
         MaterialSymbol {
             id: statusIconWidget

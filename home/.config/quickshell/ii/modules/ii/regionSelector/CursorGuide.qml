@@ -1,14 +1,14 @@
-import qs.services
-import qs.modules.common
-import qs.modules.common.widgets
 import QtQuick
+import qs.services
+import qs.kit
 
+/** A drop by the pointer that says what the selection is for. The words go away after a second. */
 Item {
     id: root
     property var action
     property var selectionMode
 
-    property string description: switch (root.action) {
+    readonly property string description: switch (root.action) {
     case RegionSelection.SnipAction.Copy:
     case RegionSelection.SnipAction.Edit:
         return Translation.tr("Copy region (LMB) or annotate (RMB)");
@@ -19,8 +19,10 @@ Item {
     case RegionSelection.SnipAction.Record:
     case RegionSelection.SnipAction.RecordWithSound:
         return Translation.tr("Record region");
+    default:
+        return "";
     }
-    property string materialSymbol: switch (root.action) {
+    readonly property string materialSymbol: switch (root.action) {
     case RegionSelection.SnipAction.Copy:
     case RegionSelection.SnipAction.Edit:
         return "content_cut";
@@ -36,76 +38,48 @@ Item {
     }
 
     property bool showDescription: true
-    function hideDescription() {
-        root.showDescription = false
+    onActionChanged: {
+        showDescription = true;
+        descTimeout.restart();
     }
+    onVisibleChanged: if (visible) descTimeout.restart()
     Timer {
         id: descTimeout
-        interval: 1000
-        running: true
-        onTriggered: {
-            root.hideDescription()
-        }
-    }
-    onActionChanged: {
-        root.showDescription = true
-        descTimeout.restart()
+        interval: 1600
+        onTriggered: root.showDescription = false
     }
 
-    property int margins: 8
-    implicitWidth: content.implicitWidth + margins * 2
-    implicitHeight: content.implicitHeight + margins * 2
+    readonly property real margins: 8
+    readonly property real fullWidth: row.implicitWidth + 24 + margins * 2 // With the words, for keeping it on the screen
+    implicitWidth: content.width + margins * 2
+    implicitHeight: content.height + margins * 2
 
     Rectangle {
         id: content
-        anchors.centerIn: parent
-
-        property real padding: 8
-        implicitHeight: 38
-        implicitWidth: root.showDescription ? contentRow.implicitWidth + padding * 2 : implicitHeight
+        x: root.margins
+        y: root.margins
+        height: 38
+        width: root.showDescription ? row.implicitWidth + 24 : height
         clip: true
-
-        topLeftRadius: 6
-        bottomLeftRadius: implicitHeight - topLeftRadius
-        bottomRightRadius: bottomLeftRadius
-        topRightRadius: bottomLeftRadius
-
-        color: Appearance.colors.colPrimary
-
-        Behavior on topLeftRadius {
-            animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
-        }
-        Behavior on implicitWidth {
-            animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
-        }
+        topLeftRadius: Math.min(Theme.radius.small, height / 2)
+        topRightRadius: height / 2
+        bottomLeftRadius: height / 2
+        bottomRightRadius: height / 2
+        color: Theme.accent
+        Behavior on width { SSpring { response: 0.35; dampingFraction: 0.85 } }
 
         Row {
-            id: contentRow
-            anchors {
-                verticalCenter: parent.verticalCenter
-                left: parent.left
-                leftMargin: content.padding
-            }
-            spacing: 12
-
-            MaterialSymbol {
+            id: row
+            x: 9
+            height: parent.height
+            spacing: 10
+            SIcon { anchors.verticalCenter: parent.verticalCenter; name: root.materialSymbol; size: 20; color: Theme.accentInk }
+            SText {
                 anchors.verticalCenter: parent.verticalCenter
-                iconSize: 22
-                color: Appearance.colors.colOnPrimary
-                animateChange: true
-                text: root.materialSymbol
-            }
-
-            FadeLoader {
-                id: descriptionLoader
-                anchors.verticalCenter: parent.verticalCenter
-                shown: root.showDescription
-                sourceComponent: StyledText {
-                    color: Appearance.colors.colOnPrimary
-                    text: root.description
-                    anchors.right: parent.right
-                    anchors.rightMargin: 6
-                }
+                text: root.description
+                color: Theme.accentInk
+                opacity: root.showDescription ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: Theme.duration(160) } }
             }
         }
     }

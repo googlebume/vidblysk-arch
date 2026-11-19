@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import qs
 import qs.modules.common
+import qs.modules.ii.quickLook
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -32,10 +33,21 @@ Scope {
         }
     }
 
+    // The picture of the last snip would get into the new one
+    function start(): void {
+        if (QuickLook.putAway()) cleared.restart();
+        else GlobalStates.regionSelectorOpen = true;
+    }
+    Timer {
+        id: cleared
+        interval: 50 // Its window is off the screen by then
+        onTriggered: GlobalStates.regionSelectorOpen = true
+    }
+
     function screenshot() {
         root.action = RegionSelection.SnipAction.Copy
         root.selectionMode = RegionSelection.SelectionMode.RectCorners
-        GlobalStates.regionSelectorOpen = true
+        root.start()
     }
 
     function search() {
@@ -45,13 +57,13 @@ Scope {
         } else {
             root.selectionMode = RegionSelection.SelectionMode.RectCorners
         }
-        GlobalStates.regionSelectorOpen = true
+        root.start()
     }
 
     function ocr() {
         root.action = RegionSelection.SnipAction.CharRecognition
         root.selectionMode = RegionSelection.SelectionMode.RectCorners
-        GlobalStates.regionSelectorOpen = true
+        root.start()
     }
 
     function record() {
@@ -59,7 +71,7 @@ Scope {
         root.selectionMode = RegionSelection.SelectionMode.RectCorners
         // If already open then re-trigger to stop recording
         if (GlobalStates.regionSelectorOpen) GlobalStates.regionSelectorOpen = false
-        GlobalStates.regionSelectorOpen = true
+        root.start()
     }
 
     function recordWithSound() {
@@ -67,7 +79,7 @@ Scope {
         root.selectionMode = RegionSelection.SelectionMode.RectCorners
         // If already open then re-trigger to stop recording
         if (GlobalStates.regionSelectorOpen) GlobalStates.regionSelectorOpen = false
-        GlobalStates.regionSelectorOpen = true
+        root.start()
     }
 
     IpcHandler {

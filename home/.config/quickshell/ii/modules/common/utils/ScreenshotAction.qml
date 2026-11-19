@@ -43,21 +43,12 @@ Singleton {
         const annotationCommand = `${Config.options.regionSelector.annotation.useSatty ? "satty" : "swappy"} -f -`;
         switch (action) {
             case ScreenshotAction.Action.Copy:
-                if (saveDir === "") {
-                    // not saving the screenshot, just copy to clipboard
-                    return ["bash", "-c", `${cropToStdout} | wl-copy && ${cleanup}`]
-                    break;
+                // Paths are arguments: a folder may have any name
+                if (saveDir === "") { // Only to the clipboard
+                    return ["bash", "-c", 'magick "$1" -crop "$2" +repage - | wl-copy && rm "$1"', "_", screenshotPath, `${rw}x${rh}+${rx}+${ry}`];
                 }
-                return [
-                    "bash", "-c",
-                    `mkdir -p '${StringUtils.shellSingleQuoteEscape(saveDir)}' && \
-                    saveFileName="screenshot-$(date '+%Y-%m-%d_%H.%M.%S').png" && \
-                    savePath="${saveDir}/$saveFileName" && \
-                    ${cropToStdout} | tee >(wl-copy) > "$savePath" && \
-                    ${cleanup}`
-                ]
-
-                break;
+                return ["bash", "-c", 'mkdir -p -- "$3" && savePath="$3/screenshot-$(date "+%Y-%m-%d_%H.%M.%S").png" && magick "$1" -crop "$2" +repage - | tee >(wl-copy) > "$savePath" && rm "$1"',
+                    "_", screenshotPath, `${rw}x${rh}+${rx}+${ry}`, saveDir];
             case ScreenshotAction.Action.Edit:
                 return ["bash", "-c", `${cropToStdout} | ${annotationCommand} && ${cleanup}`]
                 break;

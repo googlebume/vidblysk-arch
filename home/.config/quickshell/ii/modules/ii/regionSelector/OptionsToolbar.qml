@@ -1,38 +1,39 @@
-pragma ComponentBehavior: Bound
-import qs
-import qs.modules.common
-import qs.modules.common.functions
-import qs.modules.common.widgets
-import qs.services
 import QtQuick
-import QtQuick.Controls
-import QtQuick.Layouts
-import Qt5Compat.GraphicalEffects
-import Quickshell
-import Quickshell.Io
-import Quickshell.Wayland
-import Quickshell.Hyprland
+import qs.services
+import qs.kit
 
-// Options toolbar
-Toolbar {
+/** Bottom bar over a frozen screen: `content` in a capsule of glass and a round button that closes. */
+Item {
     id: root
-    colBackground: Appearance.m3colors.m3surfaceContainer // Over a screenshot in the same surface there is no blur
-
-    // Use a synchronizer on these
+    property Item backdrop: null // The frozen screen, seen through the glass
     property var action
     property var selectionMode
-    // Signals
+    signal modePicked(var mode)
     signal dismiss()
 
-    ToolbarTabBar {
-        id: tabBar
-        tabButtonList: [
-            {"icon": "activity_zone", "name": Translation.tr("Rect")},
-            {"icon": "gesture", "name": Translation.tr("Circle")}
-        ]
-        currentIndex: root.selectionMode === RegionSelection.SelectionMode.RectCorners ? 0 : 1
-        onCurrentIndexChanged: {
-            root.selectionMode = currentIndex === 0 ? RegionSelection.SelectionMode.RectCorners : RegionSelection.SelectionMode.Circle;
+    implicitWidth: bar.implicitWidth
+    implicitHeight: bar.implicitHeight
+
+    GlassBar {
+        id: bar
+        backdrop: root.backdrop
+        onDismiss: root.dismiss()
+
+        SPicker {
+            anchors.verticalCenter: parent.verticalCenter
+            pickerStyle: "segmented"
+            controlSize: "extraLarge"
+            text: Translation.tr("Selection shape")
+            labelsHidden: true
+            options: [
+                { tag: RegionSelection.SelectionMode.RectCorners, icon: "activity_zone", text: Translation.tr("Rect") },
+                { tag: RegionSelection.SelectionMode.Circle, icon: "gesture", text: Translation.tr("Circle") }
+            ]
+            selection: root.selectionMode
+            onPicked: mode => {
+                root.modePicked(mode);
+                selection = Qt.binding(() => root.selectionMode);
+            }
         }
     }
 }

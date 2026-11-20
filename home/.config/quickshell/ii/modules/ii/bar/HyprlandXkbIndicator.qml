@@ -1,7 +1,7 @@
 import QtQuick
 import qs.services
 import qs.modules.common
-import qs.modules.common.widgets
+import qs.kit
 
 Loader {
     id: root
@@ -21,14 +21,13 @@ Loader {
         implicitWidth: root.vertical ? null : layoutCodeText.implicitWidth
         implicitHeight: root.vertical ? layoutCodeText.implicitHeight : null
 
-        StyledText {
+        SText {
             id: layoutCodeText
             anchors.centerIn: parent
             horizontalAlignment: Text.AlignHCenter
             text: abbreviateLayoutCode(HyprlandXkb.currentLayoutCode)
             font.pixelSize: text.includes("\n") ? Appearance.font.pixelSize.smallie : Appearance.font.pixelSize.small
             color: root.color
-            animateChange: true
         }
     }
 }

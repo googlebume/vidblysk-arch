@@ -7,8 +7,8 @@ import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
-import qs.modules.common.functions
 import qs.modules.ii.bar as Bar
+import qs.kit
 
 Item { // Bar content region
     id: root
@@ -21,7 +21,7 @@ Item { // Bar content region
         Layout.rightMargin: Appearance.sizes.baseBarHeight / 3
         Layout.fillWidth: true
         implicitHeight: 1
-        color: Appearance.colors.colOutlineVariant
+        color: Theme.separator
     }
 
     // Background shadow
@@ -41,11 +41,11 @@ Item { // Bar content region
             margins: Config.options.bar.cornerStyle === 1 ? (Appearance.sizes.hyprlandGapsOut) : 0 // idk why but +1 is needed
         }
         color: Config.options.bar.showBackground ? Appearance.glass.menuBar.color : "transparent"
-        radius: Config.options.bar.cornerStyle === 1 ? Appearance.rounding.windowRounding : 0
+        radius: Config.options.bar.cornerStyle === 1 ? Theme.radius.window : 0
         border.width: Config.options.bar.cornerStyle === 1 ? 1 : 0
         border.color: Appearance.colors.colLayer0Border
         GlassRim {
-            visible: Appearance.apple && Appearance.appleOptions.specular && Config.options.bar.cornerStyle === 1 && Config.options.bar.showBackground
+            visible: Appearance.appleOptions.specular && Config.options.bar.cornerStyle === 1 && Config.options.bar.showBackground
         }
     }
 
@@ -73,7 +73,6 @@ Item { // Bar content region
             Bar.LeftSidebarButton { // Left sidebar button
                 Layout.alignment: Qt.AlignHCenter
                 Layout.topMargin: (Appearance.sizes.baseVerticalBarWidth - implicitWidth) / 2 + Appearance.sizes.hyprlandGapsOut
-                colBackground: barTopSectionMouseArea.hovered ? Appearance.colors.colLayer1Hover : ColorUtils.transparentize(Appearance.colors.colLayer1Hover, 1)
             }
 
             Item {
@@ -96,9 +95,10 @@ Item { // Bar content region
                 Layout.fillHeight: false
             }
             
-            HorizontalBarSeparator {}
+            HorizontalBarSeparator { visible: Appearance.appleOptions.menuBarPlayer }
 
             VerticalMedia {
+                visible: Appearance.appleOptions.menuBarPlayer
                 Layout.fillWidth: true
                 Layout.fillHeight: false
             }
@@ -113,20 +113,9 @@ Item { // Bar content region
             vertical: true
             padding: 6
 
-            Bar.Workspaces {
-                id: workspacesWidget
+            Bar.AppleWorkspaces {
                 vertical: true
-                MouseArea {
-                    // Right-click to toggle overview
-                    anchors.fill: parent
-                    acceptedButtons: Qt.RightButton
-
-                    onPressed: event => {
-                        if (event.button === Qt.RightButton) {
-                            GlobalStates.overviewOpen = !GlobalStates.overviewOpen;
-                        }
-                    }
-                }
+                Layout.alignment: Qt.AlignHCenter
             }
         }
 
@@ -193,36 +182,23 @@ Item { // Bar content region
                 invertSide: Config?.options.bar.bottom
             }
 
-            RippleButton { // Right sidebar button
+            Bar.BarButton { // Right sidebar button
                 id: rightSidebarButton
 
                 Layout.alignment: Qt.AlignBottom | Qt.AlignHCenter
                 Layout.bottomMargin: Appearance.rounding.screenRounding
-                Layout.fillHeight: false
 
-                implicitHeight: indicatorsColumnLayout.implicitHeight + 4 * 2
+                implicitHeight: indicatorsColumnLayout.implicitHeight + 8 * 2
                 implicitWidth: indicatorsColumnLayout.implicitWidth + 6 * 2
-
-                buttonRadius: Appearance.rounding.full
-                colBackground: barBottomSectionMouseArea.hovered ? Appearance.colors.colLayer1Hover : ColorUtils.transparentize(Appearance.colors.colLayer1Hover, 1)
-                colBackgroundHover: Appearance.colors.colLayer1Hover
-                colRipple: Appearance.colors.colLayer1Active
-                colBackgroundToggled: Appearance.colors.colSecondaryContainer
-                colBackgroundToggledHover: Appearance.colors.colSecondaryContainerHover
-                colRippleToggled: Appearance.colors.colSecondaryContainerActive
+                horizontalPadding: 0
+                cap: width / 2
+                label: Translation.tr("Control center")
                 toggled: GlobalStates.sidebarRightOpen
-                property color colText: toggled ? Appearance.m3colors.m3onSecondaryContainer : Appearance.colors.colOnLayer0
-
-                Behavior on colText {
-                    animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
-                }
 
                 readonly property bool peeks: hovered && visible
                 onPeeksChanged: GlobalStates.sidebarRightPeek.track(rightSidebarButton, peeks)
                 Component.onDestruction: GlobalStates.sidebarRightPeek.track(rightSidebarButton, false)
-                onPressed: {
-                    GlobalStates.sidebarRightPeek.click();
-                }
+                onPressed: GlobalStates.sidebarRightPeek.click()
 
                 ColumnLayout {
                     id: indicatorsColumnLayout
@@ -235,13 +211,11 @@ Item { // Bar content region
                         reveal: Audio.sink?.audio?.muted ?? false
                         Layout.fillWidth: true
                         Layout.bottomMargin: reveal ? indicatorsColumnLayout.realSpacing : 0
-                        Behavior on Layout.bottomMargin {
-                            animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-                        }
-                        MaterialSymbol {
-                            text: "volume_off"
-                            iconSize: Appearance.font.pixelSize.larger
-                            color: rightSidebarButton.colText
+                        Behavior on Layout.bottomMargin { SSpring {} }
+                        SIcon {
+                            name: "volume_off"
+                            size: Appearance.font.pixelSize.larger
+                            color: rightSidebarButton.ink
                         }
                     }
                     Revealer {
@@ -249,46 +223,43 @@ Item { // Bar content region
                         reveal: Audio.source?.audio?.muted ?? false
                         Layout.fillWidth: true
                         Layout.bottomMargin: reveal ? indicatorsColumnLayout.realSpacing : 0
-                        Behavior on Layout.topMargin {
-                            animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-                        }
-                        MaterialSymbol {
-                            text: "mic_off"
-                            iconSize: Appearance.font.pixelSize.larger
-                            color: rightSidebarButton.colText
+                        Behavior on Layout.bottomMargin { SSpring {} }
+                        SIcon {
+                            name: "mic_off"
+                            size: Appearance.font.pixelSize.larger
+                            color: rightSidebarButton.ink
                         }
                     }
                     Bar.HyprlandXkbIndicator {
                         vertical: true
                         Layout.alignment: Qt.AlignHCenter
                         Layout.bottomMargin: indicatorsColumnLayout.realSpacing
-                        color: rightSidebarButton.colText
+                        color: rightSidebarButton.ink
                     }
                     Revealer {
                         vertical: true
                         reveal: Notifications.silent || Notifications.unread > 0
                         Layout.fillWidth: true
                         Layout.bottomMargin: reveal ? indicatorsColumnLayout.realSpacing : 0
+                        Behavior on Layout.bottomMargin { SSpring {} }
                         implicitHeight: reveal ? notificationUnreadCount.implicitHeight : 0
                         implicitWidth: reveal ? notificationUnreadCount.implicitWidth : 0
-                        Behavior on Layout.bottomMargin {
-                            animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-                        }
                         Bar.NotificationUnreadCount {
                             id: notificationUnreadCount
+                            color: rightSidebarButton.ink
                         }
                     }
-                    MaterialSymbol {
-                        text: Network.materialSymbol
-                        iconSize: Appearance.font.pixelSize.larger
-                        color: rightSidebarButton.colText
+                    SIcon {
+                        name: Network.materialSymbol
+                        size: Appearance.font.pixelSize.larger
+                        color: rightSidebarButton.ink
                     }
-                    MaterialSymbol {
+                    SIcon {
                         Layout.topMargin: indicatorsColumnLayout.realSpacing
                         visible: BluetoothStatus.available
-                        text: BluetoothStatus.connected ? "bluetooth_connected" : BluetoothStatus.enabled ? "bluetooth" : "bluetooth_disabled"
-                        iconSize: Appearance.font.pixelSize.larger
-                        color: rightSidebarButton.colText
+                        name: BluetoothStatus.connected ? "bluetooth_connected" : BluetoothStatus.enabled ? "bluetooth" : "bluetooth_disabled"
+                        size: Appearance.font.pixelSize.larger
+                        color: rightSidebarButton.ink
                     }
                 }
             }

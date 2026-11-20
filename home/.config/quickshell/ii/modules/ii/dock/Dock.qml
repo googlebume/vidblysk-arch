@@ -4,6 +4,8 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
+import qs.modules.ii.bar as Bar
+import qs.kit
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -31,7 +33,7 @@ Scope {
             color: "transparent"
             WlrLayershell.namespace: "quickshell:dock"
 
-            readonly property bool reveal: root.pinned || (Config.options.dock.hoverToReveal && pointer.containsMouse) || preview.show || !ToplevelManager.activeToplevel?.activated
+            readonly property bool reveal: root.pinned || (Config.options.dock.hoverToReveal && pointer.containsMouse) || preview.show || menu.isOpen || dragged || !ToplevelManager.activeToplevel?.activated
 
             // Sizes
             readonly property real gap: Appearance.sizes.hyprlandGapsOut // Below the panel
@@ -64,11 +66,16 @@ Scope {
             // Tiles at rest
             readonly property var apps: TaskbarApps.apps
             readonly property bool lonelySeparator: apps[apps.length - 1]?.appId === "SEPARATOR" // It would double the one before "Apps"
+            readonly property var order: { // While a pinned icon is dragged, the others make way for it
+                const result = apps.map((app, i) => i), from = dragged ? result.findIndex(i => apps[i].appId === dragged.modelData.appId) : -1;
+                if (from >= 0) result.splice(dropAt, 0, ...result.splice(from, 1));
+                return result;
+            }
             readonly property var starts: {
                 let x = padding;
                 const result = [];
-                for (let i = 0; i < apps.length; i++) {
-                    result.push(x);
+                for (const i of order) {
+                    result[i] = x;
                     x += apps[i].appId !== "SEPARATOR" ? tileWidth : lonelySeparator ? 0 : separatorWidth;
                 }
                 result.push(x, x + separatorWidth, x + separatorWidth + tileWidth + padding);
@@ -76,7 +83,7 @@ Scope {
             }
             readonly property real restWidth: starts[starts.length - 1]
             property real panelWidth: restWidth
-            Behavior on panelWidth { Settle {} }
+            Behavior on panelWidth { SSpring { response: 0.36; dampingFraction: 0.8 } }
             readonly property real restLeft: Math.round((width - panelWidth) / 2)
 
             // The icon of an app on the screen, without the magnification
@@ -91,10 +98,9 @@ Scope {
 
             // Magnification
             property real pointerX: 0
-            property real strength: pointer.containsMouse || preview.show ? 1 : 0
-            Behavior on strength {
-                NumberAnimation { duration: Appearance.duration(170); easing.type: Easing.OutCubic }
-            }
+            readonly property bool wanted: pointer.containsMouse || preview.show || menu.isOpen || dragged !== null
+            property real strength: wanted ? 1 : 0
+            Behavior on strength { SSpring { response: dock.wanted ? 0.24 : 0.36; dampingFraction: dock.wanted ? 0.8 : 0.9; epsilon: 0.001 } }
             readonly property real extra: maxExtra * strength
             function warp(x: real): real {
                 const t = Math.max(-reach, Math.min(reach, x - pointerX));
@@ -104,9 +110,59 @@ Scope {
             property Item hovered: null
             property Item pressed: null
             function findHovered(): void {
+                if (dragged) return;
                 hovered = pointer.containsMouse ? pointer.tileAt(pointerX) : null;
             }
             onStartsChanged: Qt.callLater(findHovered)
+
+            // A pinned icon goes to another place among the pinned ones
+            property Item dragged: null
+            property int dropAt: 0
+            readonly property int pinnedCount: Math.max(0, apps.findIndex(a => a.appId === "SEPARATOR"))
+            function drag(tile: Item): void {
+                dropAt = apps.findIndex(a => a.appId === tile.modelData.appId);
+                preview.dismiss();
+                pressed = null;
+                dragged = tile;
+            }
+            function drop(): void {
+                const tile = dragged;
+                if (!tile) return;
+                const ids = order.slice(0, pinnedCount).map(i => apps[i].appId);
+                const saved = Config.options.dock.pinnedApps;
+                const list = ids.map(id => saved.find(s => s.toLowerCase() === id)).filter(id => id !== undefined);
+                dragged = null;
+                if (list.join("\n") !== [...saved].join("\n")) Config.options.dock.pinnedApps = list;
+                tile.squash();
+                findHovered();
+            }
+            onAppsChanged: if (dragged && !apps.some(a => a.pinned && a.appId === dragged?.modelData?.appId)) dragged = null // Unpinned meanwhile
+
+            function setPinned(appId: string, pinned: bool): void { // The saved names may have capital letters, `appId` has none
+                const others = Config.options.dock.pinnedApps.filter(id => id.toLowerCase() !== appId);
+                Config.options.dock.pinnedApps = pinned ? others.concat([appId]) : others;
+            }
+            function menuFor(tile: Item): var {
+                const appId = tile.modelData.appId, entry = tile.desktopEntry, windows = [...tile.toplevels];
+                const list = [], open = windows.map(w => ({ text: w.title || tile.label, checked: w.activated, action: () => WindowActions.openToplevel(w) }));
+                if (open.length) list.push({ section: Translation.tr("Windows"), items: open });
+                if (entry) {
+                    list.push({ text: windows.length ? Translation.tr("New window") : Translation.tr("Open"), icon: windows.length ? "add_to_photos" : "open_in_new",
+                        action: () => { Launch.entry(entry); if (!windows.length) tile.bounce(); } });
+                    for (const action of entry.actions ?? []) list.push({ text: action.name, action: () => Launch.entry(action) });
+                    list.push("-");
+                }
+                list.push({ text: Translation.tr("Keep in Dock"), checked: tile.modelData.pinned, action: () => dock.setPinned(appId, !tile.modelData.pinned) });
+                if (windows.length) list.push("-", { text: windows.length > 1 ? Translation.tr("Close all windows") : Translation.tr("Close"), icon: "close", intent: "destructive", action: () => windows.forEach(w => w.close()) });
+                return list;
+            }
+            function openMenu(tile: Item): void {
+                preview.dismiss();
+                menu.items = menuFor(tile);
+                menu.label = tile.label;
+                menu.openAt(tile, tile.width / 2, tile.iconTop - 8);
+            }
+            Bar.MenuWindow { id: menu; upward: true }
 
             mask: Region { item: pointer }
 
@@ -119,6 +175,7 @@ Scope {
                     : containsMouse ? Math.max(dock.peak, dock.gap + dock.panelHeight) : dock.gap + dock.panelHeight
                 hoverEnabled: true
                 acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+                cursorShape: dock.dragged ? Qt.ClosedHandCursor : dock.hovered ? Qt.PointingHandCursor : Qt.ArrowCursor
 
                 function tileAt(x: real): Item {
                     if (x >= appsTile.start && x < appsTile.start + appsTile.restWidth) return appsTile;
@@ -128,22 +185,32 @@ Scope {
                     }
                     return null;
                 }
+                property real pressX: 0
                 function track(): void {
                     dock.pointerX = mouseX;
+                    const held = dock.pressed;
+                    if (held && pressedButtons & Qt.LeftButton && held.modelData?.pinned && Math.abs(mouseX - pressX) > 8) {
+                        held.grip = pressX - held.start;
+                        dock.drag(held);
+                    }
+                    if (dock.dragged) dock.dropAt = Math.max(0, Math.min(dock.pinnedCount - 1,
+                        Math.round((mouseX - dock.dragged.grip - dock.padding) / dock.tileWidth)));
                     dock.findHovered();
                 }
                 FrameAnimation { // Once per frame, however often the mouse reports
-                    running: pointer.containsMouse && dock.pointerX !== pointer.mouseX
+                    running: (pointer.containsMouse || pointer.pressed) && dock.pointerX !== pointer.mouseX
                     onTriggered: pointer.track()
                 }
                 onEntered: track()
                 onContainsMouseChanged: dock.findHovered()
                 onPressed: {
                     track();
+                    pressX = mouseX;
                     dock.pressed = dock.hovered;
                 }
-                onCanceled: dock.pressed = null
+                onCanceled: { dock.pressed = null; dock.drop(); }
                 onReleased: mouse => {
+                    if (dock.dragged) return dock.drop();
                     const tile = dock.pressed;
                     dock.pressed = null;
                     if (!tile || tile !== dock.hovered) return;
@@ -158,7 +225,7 @@ Scope {
                 height: parent.height
                 y: dock.reveal ? 0 : dock.panelHeight + dock.gap + Appearance.sizes.elevationMargin
                 visible: y < dock.panelHeight + dock.gap + Appearance.sizes.elevationMargin
-                Behavior on y { Settle {} }
+                Behavior on y { SSpring { response: 0.36 } }
 
                 StyledRectangularShadow { target: panel }
                 Rectangle {
@@ -192,7 +259,9 @@ Scope {
                         property int lastFocused: -1
 
                         host: dock
-                        start: dock.starts[index] ?? 0
+                        start: held ? dock.pointerX - grip : dock.starts[index] ?? 0
+                        held: dock.dragged === appTile
+                        property real grip: 0 // Where it was taken
                         separator: modelData.appId === "SEPARATOR"
                         restWidth: !separator ? dock.tileWidth : dock.lonelySeparator ? 0 : dock.separatorWidth
                         label: desktopEntry?.name ?? modelData.appId
@@ -203,7 +272,7 @@ Scope {
                         running: toplevels.length > 0
                         onActivate: button => {
                             if (button === Qt.RightButton) {
-                                TaskbarApps.togglePin(modelData.appId);
+                                dock.openMenu(appTile);
                             } else if (button === Qt.MiddleButton || !running) {
                                 Launch.entry(desktopEntry);
                                 if (!running) bounce();
@@ -226,36 +295,37 @@ Scope {
                     start: dock.starts[dock.starts.length - 2]
                     restWidth: dock.tileWidth
                     label: Translation.tr("Apps")
-                    onActivate: GlobalStates.launchpadOpen = !GlobalStates.launchpadOpen
+                    onActivate: {
+                        if (!GlobalStates.launchpadOpen) GlobalStates.launchpadCenter = (dock.screen.width - dock.width) / 2 + dock.restLeft + start + restWidth / 2;
+                        GlobalStates.launchpadOpen = !GlobalStates.launchpadOpen;
+                    }
                     drawing: DockAppsIcon {}
                 }
 
                 Rectangle { // Name of the app under the pointer
                     id: name
                     property Item tile: null
-                    readonly property bool shown: !!dock.hovered && !dock.pressed && !dock.hovered.bouncing && !preview.show
+                    readonly property bool shown: !!dock.hovered && !dock.pressed && !dock.dragged && !dock.hovered.bouncing && !preview.show && !menu.isOpen
                     readonly property Item current: dock.hovered
                     onCurrentChanged: if (current) tile = current
                     x: tile ? Math.round(Math.max(4, Math.min(parent.width - width - 4, tile.x + (tile.width - width) / 2))) : 0
                     y: tile ? Math.round(tile.iconTop - height - 9) : 0
                     width: Math.ceil(nameText.implicitWidth) + 22
-                    height: 27
+                    height: nameText.implicitHeight + 11
                     radius: height / 2
                     color: Appearance.colors.colTooltip
                     border.width: 1
-                    border.color: Appearance.colors.colLayer0Border
+                    border.color: Theme.increaseContrast ? Theme.label2 : Appearance.colors.colLayer0Border
                     opacity: shown ? 1 : 0
                     visible: opacity > 0
                     Behavior on opacity {
-                        NumberAnimation { duration: Appearance.duration(90) }
+                        NumberAnimation { duration: Theme.duration(90) }
                     }
                     GlassRim {}
-                    StyledText {
+                    SText {
                         id: nameText
                         anchors.centerIn: parent
                         text: name.tile?.label ?? ""
-                        font.pixelSize: Appearance.font.pixelSize.smallie
-                        color: Appearance.colors.colOnTooltip
                     }
                 }
             }
@@ -270,10 +340,6 @@ Scope {
                 onTileChanged: if (tile) tileCenter = dock.restLeft + tile.start + tile.restWidth / 2
             }
 
-            component Settle: NumberAnimation {
-                duration: Appearance.duration(260)
-                easing.type: Easing.OutCubic
-            }
         }
     }
 }

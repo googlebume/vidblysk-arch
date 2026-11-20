@@ -3,8 +3,9 @@ import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.kit
 
-RippleButton {
+BarButton {
     id: root
 
     property bool showPing: false
@@ -18,21 +19,16 @@ RippleButton {
     property real buttonPadding: 5
     implicitWidth: distroIcon.width + buttonPadding * 2
     implicitHeight: distroIcon.height + buttonPadding * 2
-    buttonRadius: Appearance.rounding.full
-    colBackgroundHover: Appearance.colors.colLayer1Hover
-    colRipple: Appearance.colors.colLayer1Active
-    colBackgroundToggled: Appearance.colors.colSecondaryContainerGlass
-    colBackgroundToggledHover: Appearance.colors.colSecondaryContainerGlassHover
-    colRippleToggled: Appearance.colors.colSecondaryContainerGlassActive
+    horizontalPadding: 0
+    ink: colIcon
+    label: Translation.tr("Left sidebar")
     toggled: GlobalStates.sidebarLeftOpen
 
     property bool ownPeek: true // The menu bar has a larger area for that
     readonly property bool peeks: ownPeek && hovered && visible
     onPeeksChanged: GlobalStates.sidebarLeftPeek.track(root, peeks)
     Component.onDestruction: GlobalStates.sidebarLeftPeek.track(root, false)
-    onPressed: {
-        GlobalStates.sidebarLeftPeek.click();
-    }
+    onPressed: GlobalStates.sidebarLeftPeek.click()
 
     Connections {
         target: Ai
@@ -77,12 +73,10 @@ RippleButton {
             }
             implicitWidth: 8
             implicitHeight: 8
-            radius: Appearance.rounding.full
-            color: Appearance.colors.colTertiary
+            radius: height / 2
+            color: Theme.accent
 
-            Behavior on opacity {
-                animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-            }
+            Behavior on opacity { NumberAnimation { duration: Theme.duration(160) } }
         }
     }
 }

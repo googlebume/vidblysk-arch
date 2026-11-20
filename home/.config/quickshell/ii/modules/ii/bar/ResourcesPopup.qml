@@ -9,17 +9,17 @@ StyledPopup {
 
     readonly property real columnWidth: 160
     component ResourceRow: StyledPopupValueRow {
-        width: Appearance.apple ? Math.max(root.columnWidth, implicitWidth) : implicitWidth // Values line up on the right
+        width: Math.max(root.columnWidth, implicitWidth) // Values line up on the right
     }
 
     // Helper function to format KB to GB
     function formatKB(kb) {
-        return (kb / (1024 * 1024)).toFixed(1) + " GB";
+        return ResourceUsage.kbToGbString(kb);
     }
 
     Row {
         anchors.centerIn: parent
-        spacing: Appearance.apple ? 20 : 12
+        spacing: 20
 
         Column {
             anchors.top: parent.top
@@ -27,10 +27,9 @@ StyledPopup {
 
             StyledPopupHeaderRow {
                 icon: "memory"
-                label: "RAM"
+                label: Translation.tr("Memory")
             }
             Graph {
-                visible: Appearance.apple
                 width: root.columnWidth
                 height: 40
                 points: ResourceUsage.historyLength
@@ -65,10 +64,9 @@ StyledPopup {
 
             StyledPopupHeaderRow {
                 icon: "swap_horiz"
-                label: "Swap"
+                label: Translation.tr("Swap")
             }
             Graph {
-                visible: Appearance.apple
                 width: root.columnWidth
                 height: 40
                 points: ResourceUsage.historyLength
@@ -102,10 +100,9 @@ StyledPopup {
 
             StyledPopupHeaderRow {
                 icon: "planner_review"
-                label: "CPU"
+                label: Translation.tr("Processor")
             }
             Graph {
-                visible: Appearance.apple
                 width: root.columnWidth
                 height: 40
                 points: ResourceUsage.historyLength

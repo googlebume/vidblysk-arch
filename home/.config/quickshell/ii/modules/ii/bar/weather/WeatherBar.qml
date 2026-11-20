@@ -1,57 +1,46 @@
 pragma ComponentBehavior: Bound
 
+import QtQuick
+import Quickshell
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.ii.bar
 import qs.services
-import Quickshell
-import QtQuick
-import QtQuick.Layouts
+import qs.kit
 
-MouseArea {
+BarButton { // Hover: the weather, right click: ask for it again
     id: root
     property color colText: Appearance.colors.colOnLayer1
-    property bool hovered: false
-    implicitWidth: rowLayout.implicitWidth + 10 * 2
-    implicitHeight: Appearance.sizes.barHeight
+    label: `${Translation.tr("Weather")}: ${Weather.data?.temp ?? "--°"}`
 
-    acceptedButtons: Qt.LeftButton | Qt.RightButton
-    hoverEnabled: !Config.options.bar.tooltips.clickToShow
-
-    onPressed: {
-        if (mouse.button === Qt.RightButton) {
-            Weather.getData();
-            Quickshell.execDetached(["notify-send", 
-                Translation.tr("Weather"), 
-                Translation.tr("Refreshing (manually triggered)")
-                , "-a", "Shell"
-            ])
-            mouse.accepted = false
-        }
+    onRightClicked: {
+        Weather.getData();
+        Quickshell.execDetached(["notify-send",
+            Translation.tr("Weather"),
+            Translation.tr("Updating the weather"),
+            "-a", Translation.tr("Shell")
+        ]);
     }
 
-    RowLayout {
-        id: rowLayout
-        anchors.centerIn: parent
-
-        MaterialSymbol {
-            fill: 0
-            text: Icons.getWeatherIcon(Weather.data.wCode) ?? "cloud"
-            iconSize: Appearance.font.pixelSize.large
+    Row {
+        height: parent.height
+        spacing: 4
+        SIcon {
+            anchors.verticalCenter: parent.verticalCenter
+            name: Icons.getWeatherIcon(Weather.data.wCode) ?? "cloud"
+            size: Appearance.font.pixelSize.large
             color: root.colText
-            Layout.alignment: Qt.AlignVCenter
         }
-
-        StyledText {
-            visible: true
+        SText {
+            anchors.verticalCenter: parent.verticalCenter
+            style: "body"
             font.pixelSize: Appearance.font.pixelSize.small
             color: root.colText
             text: Weather.data?.temp ?? "--°"
-            Layout.alignment: Qt.AlignVCenter
         }
     }
 
     WeatherPopup {
-        id: weatherPopup
         hoverTarget: root
     }
 }

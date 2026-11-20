@@ -1,11 +1,9 @@
+pragma ComponentBehavior: Bound
 import qs
 import qs.modules.common
 import qs.services
-import qs.modules.common.widgets
 import QtQuick
-import QtQuick.Layouts
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
 
@@ -13,141 +11,77 @@ Item {
     id: root
     property color colIcon: Appearance.colors.colOnLayer2
     property bool borderless: Config.options.bar.borderless
-    implicitWidth: rowLayout.implicitWidth + rowLayout.spacing * 2
-    implicitHeight: rowLayout.implicitHeight
+    readonly property var options: Config.options.bar.utilButtons
+    implicitWidth: row.implicitWidth + row.spacing * 2
+    implicitHeight: row.implicitHeight
 
-    RowLayout {
-        id: rowLayout
+    component Tool: Loader {
+        id: tool
+        required property string icon
+        required property string label
+        property bool filled: false
+        signal clicked
+        visible: active
+        sourceComponent: CircleUtilButton {
+            icon: tool.icon
+            filled: tool.filled
+            label: tool.label
+            ink: root.colIcon
+            onClicked: tool.clicked()
+        }
+    }
 
+    Row {
+        id: row
         spacing: 4
         anchors.centerIn: parent
 
-        Loader {
-            active: Config.options.bar.utilButtons.showScreenSnip
-            visible: Config.options.bar.utilButtons.showScreenSnip
-            sourceComponent: CircleUtilButton {
-                Layout.alignment: Qt.AlignVCenter
-                onClicked: Quickshell.execDetached(["qs", "-p", Quickshell.shellPath(""), "ipc", "call", "region", "screenshot"]);
-                MaterialSymbol {
-                    horizontalAlignment: Qt.AlignHCenter
-                    fill: 1
-                    text: "screenshot_region"
-                    iconSize: Appearance.font.pixelSize.large
-                    color: root.colIcon
-                }
-            }
+        Tool {
+            active: root.options.showScreenSnip
+            icon: "screenshot_region"
+            filled: true
+            label: Translation.tr("Take a screenshot")
+            onClicked: Quickshell.execDetached(["qs", "-p", Quickshell.shellPath(""), "ipc", "call", "region", "screenshot"])
         }
-
-        Loader {
-            active: Config.options.bar.utilButtons.showScreenRecord
-            visible: Config.options.bar.utilButtons.showScreenRecord
-            sourceComponent: CircleUtilButton {
-                Layout.alignment: Qt.AlignVCenter
-                onClicked: Quickshell.execDetached([Directories.recordScriptPath])
-                MaterialSymbol {
-                    horizontalAlignment: Qt.AlignHCenter
-                    fill: 1
-                    text: "videocam"
-                    iconSize: Appearance.font.pixelSize.large
-                    color: root.colIcon
-                }
-            }
+        Tool {
+            active: root.options.showScreenRecord
+            icon: "videocam"
+            filled: true
+            label: Translation.tr("Record the screen")
+            onClicked: Quickshell.execDetached([Directories.recordScriptPath])
         }
-
-        Loader {
-            active: Config.options.bar.utilButtons.showColorPicker
-            visible: Config.options.bar.utilButtons.showColorPicker
-            sourceComponent: CircleUtilButton {
-                Layout.alignment: Qt.AlignVCenter
-                onClicked: Quickshell.execDetached(["hyprpicker", "-a"])
-                MaterialSymbol {
-                    horizontalAlignment: Qt.AlignHCenter
-                    fill: 1
-                    text: "colorize"
-                    iconSize: Appearance.font.pixelSize.large
-                    color: root.colIcon
-                }
-            }
+        Tool {
+            active: root.options.showColorPicker
+            icon: "colorize"
+            filled: true
+            label: Translation.tr("Color picker")
+            onClicked: Quickshell.execDetached(["hyprpicker", "-a"])
         }
-
-        Loader {
-            active: Config.options.bar.utilButtons.showKeyboardToggle
-            visible: Config.options.bar.utilButtons.showKeyboardToggle
-            sourceComponent: CircleUtilButton {
-                Layout.alignment: Qt.AlignVCenter
-                onClicked: GlobalStates.oskOpen = !GlobalStates.oskOpen
-                MaterialSymbol {
-                    horizontalAlignment: Qt.AlignHCenter
-                    fill: 0
-                    text: "keyboard"
-                    iconSize: Appearance.font.pixelSize.large
-                    color: root.colIcon
-                }
-            }
+        Tool {
+            active: root.options.showKeyboardToggle
+            icon: "keyboard"
+            label: Translation.tr("Show or hide the keyboard")
+            onClicked: GlobalStates.oskOpen = !GlobalStates.oskOpen
         }
-
-        Loader {
-            active: Config.options.bar.utilButtons.showMicToggle
-            visible: Config.options.bar.utilButtons.showMicToggle
-            sourceComponent: CircleUtilButton {
-                Layout.alignment: Qt.AlignVCenter
-                onClicked: Quickshell.execDetached(["wpctl", "set-mute", "@DEFAULT_SOURCE@", "toggle"])
-                MaterialSymbol {
-                    horizontalAlignment: Qt.AlignHCenter
-                    fill: 0
-                    text: Pipewire.defaultAudioSource?.audio?.muted ? "mic_off" : "mic"
-                    iconSize: Appearance.font.pixelSize.large
-                    color: root.colIcon
-                }
-            }
+        Tool {
+            active: root.options.showMicToggle
+            icon: Pipewire.defaultAudioSource?.audio?.muted ? "mic_off" : "mic"
+            label: Translation.tr("Turn the microphone on or off")
+            onClicked: Quickshell.execDetached(["wpctl", "set-mute", "@DEFAULT_SOURCE@", "toggle"])
         }
-
-        Loader {
-            active: Config.options.bar.utilButtons.showDarkModeToggle
-            visible: Config.options.bar.utilButtons.showDarkModeToggle
-            sourceComponent: CircleUtilButton {
-                Layout.alignment: Qt.AlignVCenter
-                onClicked: event => MaterialThemeLoader.toggleLightDark()
-                MaterialSymbol {
-                    horizontalAlignment: Qt.AlignHCenter
-                    fill: 0
-                    text: Appearance.m3colors.darkmode ? "light_mode" : "dark_mode"
-                    iconSize: Appearance.font.pixelSize.large
-                    color: root.colIcon
-                }
-            }
+        Tool {
+            active: root.options.showDarkModeToggle
+            icon: Appearance.m3colors.darkmode ? "light_mode" : "dark_mode"
+            label: Translation.tr("Change between the light and dark theme")
+            onClicked: MaterialThemeLoader.toggleLightDark()
         }
-
-        Loader {
-            active: Config.options.bar.utilButtons.showPerformanceProfileToggle
-            visible: Config.options.bar.utilButtons.showPerformanceProfileToggle
-            sourceComponent: CircleUtilButton {
-                Layout.alignment: Qt.AlignVCenter
-                onClicked: event => {
-                    if (PowerProfiles.hasPerformanceProfile) {
-                        switch(PowerProfiles.profile) {
-                            case PowerProfile.PowerSaver: PowerProfiles.profile = PowerProfile.Balanced
-                            break;
-                            case PowerProfile.Balanced: PowerProfiles.profile = PowerProfile.Performance
-                            break;
-                            case PowerProfile.Performance: PowerProfiles.profile = PowerProfile.PowerSaver
-                            break;
-                        }
-                    } else {
-                        PowerProfiles.profile = PowerProfiles.profile == PowerProfile.Balanced ? PowerProfile.PowerSaver : PowerProfile.Balanced
-                    }
-                }
-                MaterialSymbol {
-                    horizontalAlignment: Qt.AlignHCenter
-                    fill: 0
-                    text: switch(PowerProfiles.profile) {
-                        case PowerProfile.PowerSaver: return "energy_savings_leaf"
-                        case PowerProfile.Balanced: return "airwave"
-                        case PowerProfile.Performance: return "local_fire_department"
-                    }
-                    iconSize: Appearance.font.pixelSize.large
-                    color: root.colIcon
-                }
+        Tool {
+            active: root.options.showPerformanceProfileToggle
+            icon: PowerProfiles.profile === PowerProfile.PowerSaver ? "energy_savings_leaf" : PowerProfiles.profile === PowerProfile.Performance ? "local_fire_department" : "airwave"
+            label: Translation.tr("Change the power mode")
+            onClicked: {
+                const order = [PowerProfile.PowerSaver, PowerProfile.Balanced, ...(PowerProfiles.hasPerformanceProfile ? [PowerProfile.Performance] : [])];
+                PowerProfiles.profile = order[(order.indexOf(PowerProfiles.profile) + 1) % order.length];
             }
         }
     }

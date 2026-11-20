@@ -6,10 +6,10 @@ import qs.modules.ii.bar as Bar
 
 MouseArea {
     id: root
-    property bool alwaysShowAllResources: false
     implicitHeight: columnLayout.implicitHeight
     implicitWidth: columnLayout.implicitWidth
     hoverEnabled: !Config.options.bar.tooltips.clickToShow
+    cursorShape: Config.options.bar.tooltips.clickToShow ? Qt.PointingHandCursor : Qt.ArrowCursor
 
     ColumnLayout {
         id: columnLayout

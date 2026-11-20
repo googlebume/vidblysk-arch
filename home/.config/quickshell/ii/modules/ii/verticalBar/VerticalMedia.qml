@@ -1,9 +1,9 @@
 import qs.modules.common
-import qs.modules.common.widgets
 import qs.services
 import qs
 import qs.modules.common.functions
 
+import qs.kit
 import QtQuick
 import QtQuick.Layouts
 import Quickshell.Services.Mpris
@@ -14,10 +14,10 @@ MouseArea {
     id: root
     property bool borderless: Config.options.bar.borderless
     readonly property MprisPlayer activePlayer: MprisController.activePlayer
-    readonly property string cleanedTitle: StringUtils.cleanMusicTitle(activePlayer?.trackTitle) || Translation.tr("No media")
+    readonly property string cleanedTitle: StringUtils.cleanMusicTitle(activePlayer?.trackTitle) || Translation.tr("Nothing is playing")
 
     Layout.fillHeight: true
-    implicitHeight: mediaCircProg.implicitHeight
+    implicitHeight: ring.height
     implicitWidth: Appearance.sizes.verticalBarWidth
 
     Timer {
@@ -29,46 +29,45 @@ MouseArea {
 
     acceptedButtons: Qt.MiddleButton | Qt.BackButton | Qt.ForwardButton | Qt.RightButton | Qt.LeftButton
     hoverEnabled: !Config.options.bar.tooltips.clickToShow
+    cursorShape: Qt.PointingHandCursor
     onPressed: (event) => {
         if (event.button === Qt.MiddleButton) {
-            activePlayer.togglePlaying();
+            activePlayer?.togglePlaying();
         } else if (event.button === Qt.BackButton) {
-            activePlayer.previous();
+            activePlayer?.previous();
         } else if (event.button === Qt.ForwardButton || event.button === Qt.RightButton) {
-            activePlayer.next();
+            activePlayer?.next();
         } else if (event.button === Qt.LeftButton) {
             GlobalStates.mediaControlsOpen = !GlobalStates.mediaControlsOpen
         }
     }
 
-    ClippedFilledCircularProgress {
-        id: mediaCircProg
+    Accessible.role: Accessible.Button
+    Accessible.name: Translation.tr("Now playing")
+
+    SProgressRing { // Track
+        anchors.fill: ring
+        thickness: ring.thickness
+        color: Theme.fill2
+    }
+    SProgressRing {
+        id: ring
         anchors.centerIn: parent
-        implicitSize: 20
-
-        lineWidth: Appearance.rounding.unsharpen
-        value: activePlayer?.position / activePlayer?.length
-        colPrimary: Appearance.colors.colOnSecondaryContainer
-        enableAnimation: false
-
-        Item {
-            anchors.centerIn: parent
-            width: mediaCircProg.implicitSize
-            height: mediaCircProg.implicitSize
-            
-            MaterialSymbol {
-                anchors.centerIn: parent
-                fill: 1
-                text: activePlayer?.isPlaying ? "pause" : "music_note"
-                iconSize: Appearance.apple ? 13 : Appearance.font.pixelSize.normal
-                color: Appearance.m3colors.m3onSecondaryContainer
-            }
-        }
+        width: 24
+        height: 24
+        thickness: 2
+        sweep: root.activePlayer?.length > 0 ? 360 * Math.max(0, Math.min(1, root.activePlayer.position / root.activePlayer.length)) : 0
+        color: Theme.label
+    }
+    SIcon {
+        anchors.centerIn: parent
+        name: root.activePlayer?.isPlaying ? "pause" : "music_note"
+        filled: true
+        size: 13
     }
 
     Bar.StyledPopup {
         hoverTarget: root
-        active: GlobalStates.mediaControlsOpen ? false : root.containsMouse
 
         Column {
             anchors.centerIn: parent
@@ -79,8 +78,8 @@ MouseArea {
                 label: Translation.tr("Media")
             }
 
-            StyledText {
-                color: Appearance.colors.colOnSurfaceVariant
+            SText {
+                level: "secondary"
                 text: `${cleanedTitle}${activePlayer?.trackArtist ? '\n' + activePlayer.trackArtist : ''}`
             }
         }

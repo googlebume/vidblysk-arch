@@ -25,15 +25,15 @@ StyledPopup {
                 return !(Battery.chargeState == 4 || timeValue <= 0 || power <= 0.01);
             }
             icon: "schedule"
-            label: Battery.isCharging ? Translation.tr("Time to full:") : Translation.tr("Time to empty:")
+            label: Battery.isCharging ? Translation.tr("Full in:") : Translation.tr("Empty in:")
             value: {
                 function formatTime(seconds) {
                     var h = Math.floor(seconds / 3600);
                     var m = Math.floor((seconds % 3600) / 60);
                     if (h > 0)
-                        return `${h}h, ${m}m`;
+                        return `${Translation.tr("%1 h").arg(h)} ${Translation.tr("%1 min").arg(m)}`;
                     else
-                        return `${m}m`;
+                        return Translation.tr("%1 min").arg(m);
                 }
                 if (Battery.isCharging)
                     return formatTime(Battery.timeToFull);
@@ -51,14 +51,14 @@ StyledPopup {
                 } else if (Battery.chargeState == 1) {
                     return Translation.tr("Charging:");
                 } else {
-                    return Translation.tr("Discharging:");
+                    return Translation.tr("Battery in use:");
                 }
             }
             value: {
                 if (Battery.chargeState == 4) {
                     return "";
                 } else {
-                    return `${Battery.energyRate.toFixed(2)}W`;
+                    return Translation.tr("%1 W").arg(Battery.energyRate.toLocaleString(Translation.locale, "f", 1));
                 }
             }
         }
@@ -66,7 +66,7 @@ StyledPopup {
         StyledPopupValueRow {
             icon: "heart_check"
             label: Translation.tr("Health:")
-            value: `${(Battery.health).toFixed(1)}%`
+            value: `${Battery.health.toLocaleString(Translation.locale, "f", 1)}%`
         }
     }
 }

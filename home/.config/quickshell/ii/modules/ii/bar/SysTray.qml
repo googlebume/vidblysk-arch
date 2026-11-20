@@ -1,12 +1,13 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Services.SystemTray
+import qs
 import qs.services
 import qs.modules.common
-import qs.modules.common.widgets
 import qs.modules.common.functions
+import qs.kit
 
 Item {
     id: root
@@ -19,53 +20,21 @@ Item {
     property bool trayOverflowOpen: false
     property bool showSeparator: true
     property bool showOverflowMenu: true
-    property var activeMenu: null
 
     property list<var> pinnedItems: TrayService.pinnedItems
     property list<var> unpinnedItems: TrayService.unpinnedItems
-    onUnpinnedItemsChanged: {
-        if (unpinnedItems.length == 0) root.closeOverflowMenu();
-    }
+    onUnpinnedItemsChanged: if (unpinnedItems.length === 0) trayOverflowOpen = false
+    onVisibleChanged: if (!visible) trayOverflowOpen = false
 
-    function grabFocus() {
-        focusGrab.active = true;
+    onTrayOverflowOpenChanged: if (trayOverflowOpen) GlobalStates.closePopups("")
+    Connections {
+        target: GlobalStates
+        function onPopupOpenChanged() { if (GlobalStates.popupOpen) root.trayOverflowOpen = false; }
     }
-
-    function setExtraWindowAndGrabFocus(window) {
-        if (root.activeMenu && root.activeMenu !== window) {
-            if (typeof root.activeMenu.close === "function")
-                root.activeMenu.close();
-            root.activeMenu = null;
-        }
-        root.activeMenu = window;
-        root.grabFocus();
-    }
-
-    function releaseFocus() {
-        focusGrab.active = false;
-    }
-
-    function closeOverflowMenu() {
-        focusGrab.active = false;
-    }
-
-    onTrayOverflowOpenChanged: {
-        if (root.trayOverflowOpen) {
-            root.grabFocus();
-        }
-    }
-
-    HyprlandFocusGrab {
-        id: focusGrab
-        active: false
-        windows: [trayOverflowLayout.QsWindow?.window, root.activeMenu]
-        onCleared: {
-            root.trayOverflowOpen = false;
-            if (root.activeMenu) {
-                root.activeMenu.close();
-                root.activeMenu = null;
-            }
-        }
+    Connections {
+        target: GlobalFocusGrab
+        enabled: root.trayOverflowOpen
+        function onDismissed() { root.trayOverflowOpen = false; }
     }
 
     GridLayout {
@@ -75,42 +44,32 @@ Item {
         rowSpacing: 8
         columnSpacing: 15
 
-        RippleButton {
+        BarButton {
             id: trayOverflowButton
             visible: root.showOverflowMenu && root.unpinnedItems.length > 0
             toggled: root.trayOverflowOpen
-            property bool containsMouse: hovered
+            ink: root.colIcon
+            label: Translation.tr("More apps")
+            Layout.alignment: Qt.AlignCenter
+            implicitWidth: 24
+            horizontalPadding: 0
+            onPressed: root.trayOverflowOpen = !root.trayOverflowOpen
 
-            downAction: () => root.trayOverflowOpen = !root.trayOverflowOpen
-
-            Layout.fillHeight: !root.vertical
-            Layout.fillWidth: root.vertical
-            background.implicitWidth: 24
-            background.implicitHeight: 24
-            background.anchors.centerIn: this
-            colBackgroundToggled: Appearance.apple ? Appearance.colors.colFillActive : Appearance.colors.colSecondaryContainer
-            colBackgroundToggledHover: Appearance.apple ? colBackgroundToggled : Appearance.colors.colSecondaryContainerHover
-            colRippleToggled: Appearance.colors.colSecondaryContainerActive
-
-            contentItem: MaterialSymbol {
-                anchors.centerIn: parent
-                iconSize: Appearance.font.pixelSize.larger
-                text: "expand_more"
-                horizontalAlignment: Text.AlignHCenter
-                color: root.trayOverflowOpen ? Appearance.colors.colOnSecondaryContainer : root.colIcon
+            SIcon {
+                anchors.fill: parent
+                size: Appearance.font.pixelSize.larger
+                name: "expand_more"
+                color: root.colIcon
                 rotation: (root.trayOverflowOpen ? 180 : 0) - (90 * root.vertical) + (180 * root.invertSide)
-                Behavior on rotation {
-                    animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-                }
+                Behavior on rotation { SSpring { dampingFraction: 0.8 } }
             }
 
             StyledPopup {
-                id: overflowPopup
                 hoverTarget: trayOverflowButton
-                active: root.trayOverflowOpen && root.unpinnedItems.length > 0
+                wanted: root.trayOverflowOpen && root.unpinnedItems.length > 0
+                dismissable: true
 
                 GridLayout {
-                    id: trayOverflowLayout
                     anchors.centerIn: parent
                     columns: Math.ceil(Math.sqrt(root.unpinnedItems.length))
                     columnSpacing: 10
@@ -122,10 +81,6 @@ Item {
                         delegate: SysTrayItem {
                             required property SystemTrayItem modelData
                             item: modelData
-                            Layout.fillHeight: !root.vertical
-                            Layout.fillWidth: root.vertical
-                            onMenuClosed: root.releaseFocus();
-                            onMenuOpened: (qsWindow) => root.setExtraWindowAndGrabFocus(qsWindow);
                         }
                     }
                 }
@@ -141,19 +96,14 @@ Item {
                 required property SystemTrayItem modelData
                 item: modelData
                 tint: root.colTint
-                Layout.fillHeight: !root.vertical
-                Layout.fillWidth: root.vertical
-                onMenuClosed: root.releaseFocus();
-                onMenuOpened: (qsWindow) => {
-                    root.setExtraWindowAndGrabFocus(qsWindow);
-                }
+                Layout.alignment: Qt.AlignCenter
             }
         }
 
-        StyledText {
+        SText {
             Layout.alignment: Qt.AlignVCenter | Qt.AlignHCenter
-            font.pixelSize: Appearance.font.pixelSize.larger
-            color: Appearance.colors.colSubtext
+            level: "secondary"
+            style: "title2"
             text: "•"
             visible: root.showSeparator && SystemTray.items.values.length > 0
         }

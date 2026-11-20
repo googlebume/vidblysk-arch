@@ -1,15 +1,20 @@
-import qs.modules.common
-import qs.modules.common.widgets
 import QtQuick
+import qs.kit
 
-RippleButton {
-    id: button
+/** A round button of the bar with a symbol. */
+BarButton {
+    id: root
+    property string icon
+    property bool filled: false
+    implicitWidth: 26
+    implicitHeight: 26
+    horizontalPadding: 0
 
-    required default property Item content
-    property bool extraActiveCondition: false
-
-    implicitHeight: Math.max(content.implicitHeight, 26, content.implicitHeight)
-    implicitWidth: implicitHeight
-    contentItem: content
-
+    SIcon {
+        anchors.fill: parent
+        name: root.icon
+        filled: root.filled
+        size: 16
+        color: root.ink
+    }
 }

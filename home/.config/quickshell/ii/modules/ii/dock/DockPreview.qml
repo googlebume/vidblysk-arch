@@ -1,15 +1,14 @@
 pragma ComponentBehavior: Bound
-import Qt5Compat.GraphicalEffects
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Widgets
 import Quickshell.Wayland
+import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
-import qs.modules.common.functions
+import qs.kit
 
 /**
  * Windows of the app the pointer rests on, above its icon.
@@ -37,7 +36,9 @@ Item {
         property Item shownTile: null
         property var toplevels: shownTile?.toplevels ?? []
         property bool show: false
-        readonly property bool wanted: (!!root.tile && root.tile !== root.dismissed) || popupMouseArea.containsMouse
+        readonly property bool covered: GlobalStates.launchpadOpen || GlobalStates.sessionOpen || GlobalStates.overviewOpen || PolkitService.active // By a screen that is above the dock
+        readonly property bool wanted: !covered && ((!!root.tile && root.tile !== root.dismissed) || popupMouseArea.containsMouse)
+        onCoveredChanged: if (covered) show = false
 
         function update(): void {
             if (show && root.tile) shownTile = root.tile; // From app to app without a delay
@@ -53,6 +54,7 @@ Item {
             id: timer
             interval: previewPopup.show ? 120 : Config.options.dock.previewDelay
             onTriggered: {
+                if (flow.leaving && root.tile && root.tile !== previewPopup.shownTile) return restart(); // First back into the tile it came from
                 if (root.tile) previewPopup.shownTile = root.tile;
                 previewPopup.show = previewPopup.wanted && previewPopup.toplevels.length > 0;
             }
@@ -67,9 +69,9 @@ Item {
             gravity: Edges.Top | Edges.Right
             edges: Edges.Top | Edges.Left
         }
-        mask: Region { item: popupMouseArea }
+        mask: Region { item: flow.leaving ? null : popupMouseArea }
 
-        visible: popupBackground.opacity > 0
+        visible: flow.on ? flow.held : popupBackground.opacity > 0
         color: "transparent"
         implicitWidth: screenWidth
         implicitHeight: popupMouseArea.implicitHeight + root.windowControlsHeight + Appearance.sizes.elevationMargin * 2
@@ -80,40 +82,52 @@ Item {
             implicitWidth: popupBackground.implicitWidth + Appearance.sizes.elevationMargin * 2
             implicitHeight: root.maxWindowPreviewHeight + root.windowControlsHeight + Appearance.sizes.elevationMargin * 2
             hoverEnabled: true
-            x: Math.max(0, Math.min(parent.width - width, root.centerX + (parent.width - root.window.width) / 2 - width / 2))
+            x: Math.max(0, Math.min(parent.width - width, middle - width / 2))
+            property real middle: 0
+            Binding on middle { when: !flow.leaving; value: root.centerX + (previewPopup.width - root.window.width) / 2; restoreMode: Binding.RestoreNone }
 
             StyledRectangularShadow {
                 target: popupBackground
                 opacity: previewPopup.show ? 1 : 0
-                visible: opacity > 0
+                visible: opacity > 0 && !flow.on
                 Behavior on opacity {
-                    animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
+                    NumberAnimation { duration: Theme.duration(160) }
                 }
+            }
+            PanelFlow {
+                id: flow
+                target: popupBackground
+                kind: "preview"
+                depth: Appearance.sizes.elevationMargin / 2 // Or the window would cut the shadow
+                shown: previewPopup.show
+                color: Appearance.glass.dock.color
+                edge: "bottom"
+                at: popupMouseArea.middle - popupMouseArea.x
+                gap: Appearance.sizes.elevationMargin
             }
 
             Rectangle {
                 id: popupBackground
                 property real padding: 5
-                opacity: previewPopup.show ? 1 : 0
-                visible: opacity > 0
+                opacity: flow.on ? flow.contentOpacity : previewPopup.show ? 1 : 0
+                transform: flow.contentTransform
+                visible: opacity > 0 || flow.held // The windows get their sizes on the way
                 Behavior on opacity {
-                    animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
+                    enabled: !flow.on
+                    NumberAnimation { duration: Theme.duration(160) }
                 }
                 clip: true
-                color: Appearance.glass.dock.color
+                color: flow.on ? "transparent" : Appearance.glass.dock.color
                 GlassRim {}
-                radius: Appearance.rounding.normal
+                radius: Theme.radius.window
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: Appearance.sizes.elevationMargin
                 anchors.horizontalCenter: parent.horizontalCenter
                 implicitHeight: previewRowLayout.implicitHeight + padding * 2
                 implicitWidth: previewRowLayout.implicitWidth + padding * 2
-                Behavior on implicitWidth {
-                    animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-                }
-                Behavior on implicitHeight {
-                    animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-                }
+                readonly property bool springs: previewPopup.show && flow.contentOpacity === 1 // A drop on its way has springs of its own
+                Behavior on implicitWidth { enabled: popupBackground.springs; SSpring {} }
+                Behavior on implicitHeight { enabled: popupBackground.springs; SSpring {} }
 
                 RowLayout {
                     id: previewRowLayout
@@ -122,73 +136,68 @@ Item {
                         model: ScriptModel {
                             values: previewPopup.toplevels
                         }
-                        RippleButton {
-                            id: windowButton
-                            Layout.fillHeight: true
+                        SControl {
+                            id: card
                             required property var modelData
-                            padding: 0
-                            buttonRadius: Appearance.apple ? popupBackground.radius - popupBackground.padding : Appearance.rounding.small
-                            middleClickAction: () => {
-                                windowButton.modelData?.close();
+                            readonly property real inset: 6
+                            readonly property real bar: root.windowControlsHeight
+                            implicitWidth: Math.max(120, view.width) + inset * 2
+                            implicitHeight: bar + root.maxWindowPreviewHeight + inset
+                            Layout.fillHeight: true
+                            focusable: false // The dock has no keyboard
+                            label: modelData?.title ?? ""
+                            onClicked: if (modelData) WindowActions.openToplevel(modelData)
+                            plate: Rectangle {
+                                parent: card
+                                anchors.fill: parent
+                                radius: Theme.concentric(popupBackground.radius, popupBackground.padding)
+                                color: card.down ? Theme.fillPressed : card.hovered || close.hovered ? Theme.fillHover : card.modelData?.activated ? Theme.fill2 : "transparent"
+                                Behavior on color { enabled: !card.down; SFade {} }
                             }
-                            onClicked: {
-                                if (windowButton.modelData) WindowActions.openToplevel(windowButton.modelData);
+                            MouseArea { // SControl does not know this button
+                                anchors.fill: parent
+                                acceptedButtons: Qt.MiddleButton
+                                cursorShape: undefined // Of what is below
+                                onClicked: card.modelData?.close()
                             }
-                            contentItem: ColumnLayout {
-                                implicitWidth: screencopyView.implicitWidth
-                                implicitHeight: screencopyView.implicitHeight
-
-                                ButtonGroup {
-                                    contentWidth: parent.width - anchors.margins * 2
-                                    StyledText {
-                                        Layout.margins: 5
-                                        Layout.fillWidth: true
-                                        font.pixelSize: Appearance.font.pixelSize.small
-                                        text: windowButton.modelData?.title
-                                        elide: Text.ElideRight
-                                        color: Appearance.m3colors.m3onSurface
-                                    }
-                                    GroupButton {
-                                        id: closeButton
-                                        colBackground: Appearance.apple ? Appearance.colors.colFill : ColorUtils.transparentize(Appearance.colors.colSurfaceContainer)
-                                        colBackgroundHover: Appearance.apple ? Appearance.colors.colFillHover : Appearance.colors.colLayer1Hover
-                                        Accessible.name: Translation.tr("Close")
-                                        baseWidth: root.windowControlsHeight
-                                        baseHeight: root.windowControlsHeight
-                                        buttonRadius: Appearance.rounding.full
-                                        contentItem: MaterialSymbol {
-                                            anchors.centerIn: parent
-                                            horizontalAlignment: Text.AlignHCenter
-                                            text: "close"
-                                            iconSize: Appearance.font.pixelSize.normal
-                                            color: Appearance.m3colors.m3onSurface
-                                        }
-                                        onClicked: {
-                                            windowButton.modelData?.close();
-                                        }
-                                    }
+                            SText {
+                                anchors { left: parent.left; right: close.left; leftMargin: card.inset + 4; rightMargin: 4 }
+                                height: card.bar
+                                verticalAlignment: Text.AlignVCenter
+                                text: card.modelData?.title ?? ""
+                                elide: Text.ElideRight
+                            }
+                            SControl {
+                                id: close
+                                anchors { right: parent.right; rightMargin: 3 }
+                                y: (card.bar - height) / 2
+                                width: 24
+                                height: 24
+                                focusable: false
+                                label: Translation.tr("Close")
+                                intent: "destructive"
+                                onClicked: card.modelData?.close()
+                                plate: Rectangle {
+                                    parent: close
+                                    anchors.fill: parent
+                                    radius: height / 2
+                                    color: close.down ? close.pressFill(Theme.fillPressed) : close.hovered ? Theme.fillHover : Theme.fill
                                 }
-                                Item {
-                                    Layout.fillWidth: true
-                                    Layout.fillHeight: true
-                                    implicitHeight: screencopyView.height
-                                    implicitWidth: screencopyView.width
-                                    ScreencopyView {
-                                        id: screencopyView
-                                        anchors.centerIn: parent
-                                        captureSource: windowButton.modelData
-                                        live: true
-                                        paintCursor: true
-                                        constraintSize: Qt.size(root.maxWindowPreviewWidth, root.maxWindowPreviewHeight)
-                                        layer.enabled: true
-                                        layer.effect: OpacityMask {
-                                            maskSource: Rectangle {
-                                                width: screencopyView.width
-                                                height: screencopyView.height
-                                                radius: windowButton.buttonRadius
-                                            }
-                                        }
-                                    }
+                                SIcon { anchors.fill: parent; name: "close"; size: 14 }
+                            }
+                            ClippingRectangle {
+                                x: (parent.width - width) / 2
+                                y: card.bar + (root.maxWindowPreviewHeight - height) / 2
+                                width: view.width
+                                height: view.height
+                                radius: Theme.concentric(card.plate.radius, card.inset)
+                                color: "transparent"
+                                ScreencopyView {
+                                    id: view
+                                    captureSource: card.modelData
+                                    live: previewPopup.visible
+                                    paintCursor: true
+                                    constraintSize: Qt.size(root.maxWindowPreviewWidth, root.maxWindowPreviewHeight)
                                 }
                             }
                         }

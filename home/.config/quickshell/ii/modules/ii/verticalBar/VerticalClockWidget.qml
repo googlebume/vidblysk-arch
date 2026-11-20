@@ -1,6 +1,6 @@
 import qs.modules.common
-import qs.modules.common.widgets
 import qs.services
+import qs.kit
 import QtQuick
 import QtQuick.Layouts
 import qs.modules.ii.bar as Bar
@@ -25,7 +25,7 @@ Item {
 
             Repeater {
                 model: root.dateTimeString.split(/[: ]/)
-                delegate: StyledText {
+                delegate: SText {
                     required property string modelData
                     anchors.horizontalCenter: parent.horizontalCenter
                     font.pixelSize: {
@@ -35,15 +35,15 @@ Item {
                             // Smaller "am"/"pm" text
                             return Appearance.font.pixelSize.large;
                     }
-                    color: Appearance.colors.colOnLayer1
+                    color: Theme.label
                     text: modelData.padStart(2, "0")
                 }
             }
         }
-        StyledText {
+        SText {
             anchors.horizontalCenter: parent.horizontalCenter
             font.pixelSize: Appearance.font.pixelSize.smallest
-            color: Appearance.colors.colOnLayer1
+            color: Theme.label
             text: DateTime.shortDate
         }
     }
@@ -52,6 +52,7 @@ Item {
         id: mouseArea
         anchors.fill: parent
         hoverEnabled: !Config.options.bar.tooltips.clickToShow
+        cursorShape: Config.options.bar.tooltips.clickToShow ? Qt.PointingHandCursor : Qt.ArrowCursor
 
         Bar.ClockWidgetPopup {
             hoverTarget: mouseArea

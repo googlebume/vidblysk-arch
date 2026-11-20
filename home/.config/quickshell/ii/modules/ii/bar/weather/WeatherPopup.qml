@@ -1,6 +1,5 @@
 import qs.services
-import qs.modules.common
-import qs.modules.common.widgets
+import qs.kit
 
 import QtQuick
 import QtQuick.Layouts
@@ -22,31 +21,14 @@ StyledPopup {
             Layout.alignment: Qt.AlignHCenter
             spacing: 2
 
-            RowLayout {
+            StyledPopupHeaderRow {
                 Layout.alignment: Qt.AlignHCenter
-                spacing: 6
-
-                MaterialSymbol {
-                    fill: 0
-                    font.weight: Font.Medium
-                    text: "location_on"
-                    iconSize: Appearance.font.pixelSize.large
-                    color: Appearance.colors.colOnSurfaceVariant
-                }
-
-                StyledText {
-                    text: Weather.data.city
-                    font {
-                        weight: Font.Medium
-                        pixelSize: Appearance.font.pixelSize.normal
-                    }
-                    color: Appearance.colors.colOnSurfaceVariant
-                }
+                icon: "location_on"
+                label: Weather.data.city
             }
-            StyledText {
-                id: temp
-                font.pixelSize: Appearance.font.pixelSize.smaller
-                color: Appearance.colors.colOnSurfaceVariant
+            SText {
+                Layout.alignment: Qt.AlignHCenter
+                level: "secondary"
                 text: Weather.data.temp + " • " + Translation.tr("Feels like %1").arg(Weather.data.tempFeelsLike)
             }
         }
@@ -60,7 +42,7 @@ StyledPopup {
             uniformCellWidths: true
 
             WeatherCard {
-                title: Translation.tr("UV Index")
+                title: Translation.tr("UV index")
                 symbol: "wb_sunny"
                 value: Weather.data.uv
             }
@@ -102,14 +84,11 @@ StyledPopup {
         }
 
         // Footer: last refresh
-        StyledText {
+        SText {
             Layout.alignment: Qt.AlignHCenter
-            text: Translation.tr("Last refresh: %1").arg(Weather.data.lastRefresh)
-            font {
-                weight: Font.Medium
-                pixelSize: Appearance.font.pixelSize.smaller
-            }
-            color: Appearance.colors.colOnSurfaceVariant
+            style: "callout"
+            level: "secondary"
+            text: Translation.tr("Updated: %1").arg(Weather.data.lastRefresh)
         }
     }
 }

@@ -1,3 +1,4 @@
+import qs.kit
 import QtQuick
 import Quickshell
 import qs.modules.common
@@ -24,11 +25,23 @@ Item {
         if (!Appearance.reduceMotion) jump.restart();
     }
 
+    property bool held: false // Follows the pointer
+    function squash(): void { // Lands on the panel
+        if (!Appearance.reduceMotion) landed.restart();
+    }
+    property real flat: 0
+    SequentialAnimation {
+        id: landed
+        NumberAnimation { target: root; property: "flat"; to: 0.07; duration: Theme.duration(70); easing.type: Easing.OutQuad }
+        NumberAnimation { target: root; property: "flat"; to: 0; duration: Theme.duration(260); easing.type: Easing.OutBack }
+    }
+    z: held ? 1 : 0
+
     property bool ready: false
     Component.onCompleted: ready = true
     Behavior on start {
-        enabled: root.ready
-        NumberAnimation { duration: Appearance.duration(260); easing.type: Easing.OutCubic }
+        enabled: root.ready && !root.held
+        SSpring { response: 0.36; dampingFraction: 0.72 }
     }
 
     readonly property real zoom: restWidth > 0 ? width / restWidth : 1
@@ -49,12 +62,13 @@ Item {
         x: (root.width - width) / 2
         y: root.height - root.host.gap - root.host.baseline - height - root.lift
         transformOrigin: Item.Bottom
+        transform: Scale { origin.x: art.full / 2; origin.y: art.full; xScale: 1 + root.flat; yScale: 1 - root.flat }
         scale: root.zoom * appear * root.host.iconSize / full
 
         property real appear: 0
         NumberAnimation on appear {
             to: 1
-            duration: Appearance.reduceMotion ? 0 : Appearance.duration(260)
+            duration: Appearance.reduceMotion ? 0 : Theme.duration(260)
             easing.type: Easing.OutCubic
         }
 
@@ -86,14 +100,18 @@ Item {
         id: jump
         property int left: 0
         loops: 8
-        NumberAnimation { target: root; property: "lift"; to: root.host.iconSize * 0.5; duration: Appearance.duration(330); easing.type: Easing.OutQuad }
-        NumberAnimation { target: root; property: "lift"; to: 0; duration: Appearance.duration(330); easing.type: Easing.InQuad }
+        NumberAnimation { target: root; property: "lift"; to: root.host.iconSize * 0.5; duration: Theme.duration(330); easing.type: Easing.OutQuad }
+        NumberAnimation { target: root; property: "lift"; to: 0; duration: Theme.duration(330); easing.type: Easing.InQuad }
     }
     onRunningChanged: if (running && jump.running) {
         jump.stop();
         land.start();
     }
-    NumberAnimation { id: land; target: root; property: "lift"; to: 0; duration: Appearance.duration(200); easing.type: Easing.InQuad }
+    SequentialAnimation {
+        id: land
+        NumberAnimation { target: root; property: "lift"; to: 0; duration: Theme.duration(200); easing.type: Easing.InQuad }
+        ScriptAction { script: root.squash() }
+    }
 
     Rectangle { // Running
         visible: root.running
@@ -101,8 +119,8 @@ Item {
         y: root.height - root.host.gap - height - Math.max(2, Math.floor((root.host.baseline - height) / 2))
         width: 4
         height: 4
-        radius: 2
-        color: Appearance.colors.colOnLayer0
+        radius: height / 2
+        color: Theme.label
         opacity: 0.8
     }
 
@@ -112,7 +130,7 @@ Item {
         width: 1
         height: Math.round(root.host.panelHeight * 0.62)
         y: root.height - root.host.gap - (root.host.panelHeight + height) / 2
-        color: Appearance.colors.colOnLayer0
-        opacity: Appearance.appleOptions.increaseContrast ? 0.6 : 0.22
+        color: Theme.label
+        opacity: Theme.increaseContrast ? 0.6 : 0.22
     }
 }

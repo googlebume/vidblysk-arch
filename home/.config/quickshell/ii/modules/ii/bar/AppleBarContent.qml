@@ -5,6 +5,7 @@ import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.modules.ii.bar.weather
+import qs.kit
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -20,15 +21,15 @@ Item {
     readonly property var screen: root.QsWindow.window?.screen
     readonly property bool compact: (screen?.width ?? 1920) <= Appearance.sizes.barShortenScreenWidthThreshold
 
-    component StatusIcon: MaterialSymbol {
+    component StatusIcon: SIcon {
         Layout.alignment: Qt.AlignVCenter
-        iconSize: Appearance.font.pixelSize.larger
+        size: Appearance.font.pixelSize.larger
         color: MenuBar.ink
         style: MenuBar.textStyle
         styleColor: MenuBar.textShadow
     }
 
-    component BarText: StyledText {
+    component BarText: SText {
         Layout.alignment: Qt.AlignVCenter
         color: MenuBar.ink
         font.pixelSize: Appearance.font.pixelSize.small
@@ -37,19 +38,8 @@ Item {
         elide: Text.ElideRight
     }
 
-    component MenuBarItem: RippleButton { // Highlighted while its panel is open
-        Layout.fillHeight: true
-        Layout.topMargin: 4
-        Layout.bottomMargin: 4
-        horizontalPadding: 8
-        verticalPadding: 0
-        implicitWidth: contentItem.implicitWidth + horizontalPadding * 2
-        buttonRadius: height / 2
-        colBackgroundHover: ColorUtils.transparentize(MenuBar.ink, 0.88)
-        colRipple: ColorUtils.transparentize(MenuBar.ink, 0.8)
-        colBackgroundToggled: ColorUtils.transparentize(MenuBar.ink, 0.82)
-        colBackgroundToggledHover: colBackgroundToggled
-        colRippleToggled: colBackgroundToggled
+    component MenuBarItem: BarButton {
+        Layout.alignment: Qt.AlignVCenter
     }
 
     component PeekArea: Item { // Hovering it opens a sidebar. Reaches the screen edges, where the pointer ends up when it's thrown there
@@ -73,13 +63,13 @@ Item {
         visible: shown
         spacing: 2
         StatusIcon {
-            text: resourceValue.warning ? "warning" : resourceValue.icon
-            fill: resourceValue.warning ? 1 : 0
-            iconSize: Appearance.font.pixelSize.normal
+            name: resourceValue.warning ? "warning" : resourceValue.icon
+            filled: resourceValue.warning
+            size: Appearance.font.pixelSize.normal
             color: resourceValue.warning ? Appearance.colors.colError : MenuBar.ink
         }
         BarText {
-            Layout.preferredWidth: 20
+            Layout.preferredWidth: 24 // Three digits
             text: Math.round(resourceValue.value * 100)
             font.pixelSize: Appearance.font.pixelSize.smallie
         }
@@ -140,6 +130,9 @@ Item {
                 ownPeek: false
                 Layout.alignment: Qt.AlignVCenter
                 buttonPadding: 3
+                readonly property real center: visible ? leftRow.x + x + width / 2 : -1
+                onCenterChanged: GlobalStates.sidebarLeftCenter = center
+                Component.onDestruction: GlobalStates.sidebarLeftCenter = -1
                 colIcon: MenuBar.ink
             }
             WindowControls {
@@ -155,7 +148,7 @@ Item {
             BarText {
                 readonly property string appId: ToplevelManager.activeToplevel?.activated ? ToplevelManager.activeToplevel.appId : ""
                 text: appId ? (DesktopEntries.heuristicLookup(appId)?.name ?? appId.split(".").pop()) : Translation.tr("Desktop")
-                font.variableAxes: ({ "wght": 700 })
+                weight: 700
                 Layout.maximumWidth: 220
             }
             BarText {
@@ -213,7 +206,7 @@ Item {
             MenuBarItem { // Now playing. Middle click: play/pause, right click: next
                 id: media
                 readonly property MprisPlayer player: MprisController.activePlayer
-                visible: !root.compact && (player?.trackTitle ?? "").length > 0
+                visible: Appearance.appleOptions.menuBarPlayer && !root.compact && (player?.trackTitle ?? "").length > 0
                 Layout.maximumWidth: 140
                 Layout.minimumWidth: 60
                 toggled: GlobalStates.mediaControlsOpen
@@ -229,14 +222,19 @@ Item {
                     GlobalStates.mediaControlsCenter = -1;
                     GlobalStates.mediaControlsPeek.track(media, false);
                 }
-                downAction: () => GlobalStates.mediaControlsPeek.click()
-                middleClickAction: () => player?.togglePlaying()
-                altAction: () => player?.next()
-                contentItem: RowLayout {
+                label: Translation.tr("Now playing") + (player ? `: ${player.trackTitle}` : "")
+                onPressed: GlobalStates.mediaControlsPeek.click()
+                onMiddleClicked: player?.togglePlaying()
+                onRightClicked: player?.next()
+                implicitWidth: mediaRow.implicitWidth + horizontalPadding * 2
+                RowLayout {
+                    id: mediaRow
+                    width: parent.width
+                    height: parent.height
                     spacing: 4
                     StatusIcon {
-                        text: media.player?.isPlaying ? "music_note" : "pause"
-                        iconSize: Appearance.font.pixelSize.normal
+                        name: media.player?.isPlaying ? "music_note" : "pause"
+                        size: Appearance.font.pixelSize.normal
                     }
                     BarText {
                         Layout.fillWidth: true
@@ -255,32 +253,48 @@ Item {
                 }
             }
 
-            MenuBarItem { // System monitor. Middle click: task manager, in the hover mode any click
+            MenuBarItem { // System monitor. A click opens the task manager, a right click the small popup if it does not open on hover
                 id: monitorButton
                 readonly property bool opensOnClick: Config.options.bar.openOn.monitor === "click"
-                property bool popupOpen: false // In the click mode
-                toggled: popupOpen
-                onOpensOnClickChanged: popupOpen = false
-                onVisibleChanged: popupOpen = false
-                visible: Appearance.appleOptions.menuBarMonitor
-                Accessible.name: Translation.tr("System monitor")
-                onClicked: {
-                    if (opensOnClick) popupOpen = !popupOpen;
-                    else Launch.shell(Config.options.apps.taskManager);
+                readonly property bool popupOpen: GlobalStates.systemMonitorOpen && GlobalStates.systemMonitorItem === monitorButton
+                function closePopup(): void {
+                    if (popupOpen) GlobalStates.systemMonitorOpen = false;
                 }
-                middleClickAction: () => Launch.shell(Config.options.apps.taskManager)
+                toggled: opensOnClick && popupOpen
+                onOpensOnClickChanged: closePopup()
+                onVisibleChanged: closePopup()
+                Component.onDestruction: closePopup()
+                readonly property bool peeks: hovered && visible
+                onPeeksChanged: {
+                    if (peeks && !opensOnClick) GlobalStates.systemMonitorItem = monitorButton;
+                    GlobalStates.systemMonitorPeek.track(monitorButton, peeks);
+                }
+                visible: Appearance.appleOptions.menuBarMonitor
+                label: Translation.tr("System monitor")
+                onClicked: {
+                    if (opensOnClick) closePopup();
+                    Launch.shell(Config.options.apps.taskManager);
+                }
+                onRightClicked: {
+                    if (!opensOnClick) return;
+                    const moves = GlobalStates.systemMonitorOpen && !popupOpen; // From another screen
+                    GlobalStates.systemMonitorItem = monitorButton;
+                    if (!moves) GlobalStates.systemMonitorPeek.click();
+                }
+                onMiddleClicked: Launch.shell(Config.options.apps.taskManager)
                 Connections {
                     target: GlobalFocusGrab
                     function onDismissed() {
-                        monitorButton.popupOpen = false;
+                        monitorButton.closePopup();
                     }
                 }
-                contentItem: StatusIcon {
-                    text: "monitoring"
+                StatusIcon {
+                    height: parent.height
+                    name: "monitoring"
                 }
                 ResourcesPopup {
                     hoverTarget: monitorButton
-                    active: monitorButton.opensOnClick ? monitorButton.popupOpen : monitorButton.hovered
+                    wanted: monitorButton.popupOpen
                     dismissable: monitorButton.opensOnClick
                 }
             }
@@ -291,6 +305,7 @@ Item {
                 Layout.fillHeight: true
                 implicitWidth: resourceRow.implicitWidth
                 hoverEnabled: !Config.options.bar.tooltips.clickToShow
+                cursorShape: Config.options.bar.tooltips.clickToShow ? Qt.PointingHandCursor : Qt.ArrowCursor
                 acceptedButtons: Config.options.bar.tooltips.clickToShow ? Qt.LeftButton : Qt.NoButton
                 RowLayout {
                     id: resourceRow
@@ -349,6 +364,7 @@ Item {
                 Layout.fillHeight: true
                 implicitWidth: batteryRow.implicitWidth
                 hoverEnabled: !Config.options.bar.tooltips.clickToShow
+                cursorShape: Config.options.bar.tooltips.clickToShow ? Qt.PointingHandCursor : Qt.ArrowCursor
                 acceptedButtons: Config.options.bar.tooltips.clickToShow ? Qt.LeftButton : Qt.NoButton
                 readonly property bool low: Battery.percentage <= Config.options.battery.low / 100 && !Battery.isCharging
                 readonly property color fillColor: low ? Appearance.colors.colError : Battery.isCharging ? Appearance.m3colors.m3success : MenuBar.ink
@@ -389,12 +405,12 @@ Item {
                             radius: 1
                             color: batteryBody.border.color
                         }
-                        MaterialSymbol {
+                        SIcon {
                             visible: Battery.isCharging
                             anchors.centerIn: batteryBody
-                            text: "bolt"
-                            fill: 1
-                            iconSize: 14
+                            name: "bolt"
+                            filled: true
+                            size: 14
                             style: Text.Outline
                             styleColor: MenuBar.clear ? MenuBar.shadeColor : Appearance.colors.colLayer0Base
                             color: MenuBar.ink
@@ -409,50 +425,52 @@ Item {
             MenuBarItem { // Control Center
                 id: controlCenter
                 toggled: GlobalStates.sidebarRightOpen
-                downAction: () => GlobalStates.sidebarRightPeek.click()
-                contentItem: RowLayout {
+                label: Translation.tr("Control center")
+                onPressed: GlobalStates.sidebarRightPeek.click()
+                readonly property real inset: rightArea.width - statusRow.x - x - width / 2
+                onInsetChanged: GlobalStates.sidebarRightInset = inset
+                Component.onDestruction: GlobalStates.sidebarRightInset = -1
+                implicitWidth: statusIcons.implicitWidth + horizontalPadding * 2
+                RowLayout {
+                    id: statusIcons
+                    height: parent.height
                     spacing: 10
                     StatusIcon {
                         visible: Audio.sink?.audio?.muted ?? false
-                        text: "volume_off"
+                        name: "volume_off"
                     }
                     StatusIcon {
                         visible: Audio.source?.audio?.muted ?? false
-                        text: "mic_off"
+                        name: "mic_off"
                     }
                     HyprlandXkbIndicator {
                         Layout.alignment: Qt.AlignVCenter
                         color: MenuBar.ink
                     }
                     StatusIcon {
-                        text: Network.materialSymbol
+                        name: Network.materialSymbol
                     }
                     StatusIcon {
                         visible: BluetoothStatus.enabled
-                        text: BluetoothStatus.connected ? "bluetooth_connected" : "bluetooth"
+                        name: BluetoothStatus.connected ? "bluetooth_connected" : "bluetooth"
                     }
                     StatusIcon {
                         visible: Notifications.silent || Notifications.unread > 0
-                        text: Notifications.silent ? "notifications_paused" : "notifications_unread"
+                        name: Notifications.silent ? "notifications_paused" : "notifications_unread"
                     }
                 }
             }
 
-            MouseArea { // Clock
+            MenuBarItem { // Clock
                 id: clock
-                Layout.fillHeight: true
-                Layout.rightMargin: 8
-                implicitWidth: clockText.implicitWidth
-                hoverEnabled: !Config.options.bar.tooltips.clickToShow
+                Layout.leftMargin: -horizontalPadding // The text stays where it was without a capsule
+                label: clockText.text
                 onPressed: GlobalStates.sidebarRightPeek.click()
                 BarText {
                     id: clockText
                     anchors.verticalCenter: parent.verticalCenter
                     text: Config.options.bar.verbose ? `${DateTime.longDate}  ${DateTime.time}` : DateTime.time
-                    font.variableAxes: ({ "wght": 550 })
-                }
-                ClockWidgetPopup {
-                    hoverTarget: clock
+                    weight: 550
                 }
             }
         }

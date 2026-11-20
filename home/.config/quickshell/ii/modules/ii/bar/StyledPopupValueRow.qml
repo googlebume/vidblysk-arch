@@ -1,30 +1,28 @@
 import QtQuick
 import QtQuick.Layouts
 import qs.modules.common
-import qs.modules.common.widgets
+import qs.kit
 
 RowLayout {
     id: root
     required property string icon
     required property string label
     required property string value
-    spacing: 4
+    spacing: 5
 
-    MaterialSymbol {
-        text: root.icon
-        color: Appearance.colors.colOnSurfaceVariant
-        iconSize: Appearance.font.pixelSize.large
+    SIcon {
+        name: root.icon
+        size: Appearance.font.pixelSize.large
+        color: Theme.label2
     }
-    StyledText {
-        text: root.label
-        color: Appearance.colors.colOnSurfaceVariant
-    }
-    StyledText {
+    SText { text: root.label }
+    SText {
         Layout.fillWidth: true
+        Layout.leftMargin: 12
         horizontalAlignment: Text.AlignRight
-        Layout.leftMargin: Appearance.apple ? 12 : 0
         visible: root.value !== ""
-        color: Appearance.apple ? Appearance.colors.colSubtext : Appearance.colors.colOnSurfaceVariant
+        level: "secondary"
+        font.features: ({ tnum: 1 }) // The numbers change while one looks at them
         text: root.value
     }
 }

@@ -1,44 +1,32 @@
 import QtQuick
 import QtQuick.Layouts
-
-import qs.modules.common
-import qs.modules.common.widgets
+import qs.kit
 
 Rectangle {
     id: root
-    radius: Appearance.rounding.small
-    color: Appearance.colors.colSurfaceContainerHigh
-    implicitWidth: columnLayout.implicitWidth + 14 * 2
-    implicitHeight: columnLayout.implicitHeight + 14 * 2
-    Layout.fillWidth: parent
-
     property alias title: title.text
     property alias value: value.text
-    property alias symbol: symbol.text
+    property alias symbol: symbol.name
+    radius: Theme.concentric(Theme.radius.popup, 4)
+    color: Theme.fill
+    border.width: Theme.increaseContrast ? 1 : 0
+    border.color: Theme.controlBorder
+    implicitWidth: column.implicitWidth + 14 * 2
+    implicitHeight: column.implicitHeight + 9 * 2
+    Layout.fillWidth: parent
+    Accessible.role: Accessible.StaticText
+    Accessible.name: `${title.text}: ${value.text}`
 
-    ColumnLayout {
-        id: columnLayout
-        anchors.fill: parent
-        spacing: -10
-        RowLayout {
-            Layout.alignment: Qt.AlignHCenter
-            MaterialSymbol {
-                id: symbol
-                fill: 0
-                iconSize: Appearance.font.pixelSize.normal
-                color: Appearance.colors.colOnSurfaceVariant
-            }
-            StyledText {
-                id: title
-                font.pixelSize: Appearance.font.pixelSize.smaller
-                color: Appearance.colors.colOnSurfaceVariant
-            }
+    Column {
+        id: column
+        anchors.centerIn: parent
+        spacing: 2
+        Row {
+            anchors.horizontalCenter: parent.horizontalCenter
+            spacing: 4
+            SIcon { id: symbol; anchors.verticalCenter: parent.verticalCenter; color: Theme.label2 }
+            SText { id: title; anchors.verticalCenter: parent.verticalCenter; style: "callout"; level: "secondary" }
         }
-        StyledText {
-            id: value
-            Layout.alignment: Qt.AlignHCenter
-            font.pixelSize: Appearance.font.pixelSize.small
-            color: Appearance.colors.colOnSurfaceVariant
-        }
+        SText { id: value; anchors.horizontalCenter: parent.horizontalCenter; emphasized: true }
     }
 }

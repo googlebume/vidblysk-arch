@@ -1,13 +1,13 @@
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.services
+import qs.kit
 import QtQuick
 import QtQuick.Layouts
 
 StyledPopup {
     id: root
-    property string formattedDate: Qt.locale().toString(DateTime.clock.date, "dddd, MMMM dd, yyyy")
-    property string formattedTime: DateTime.time
+    property string formattedDate: Translation.locale.toString(DateTime.clock.date, Locale.LongFormat)
     property string formattedUptime: DateTime.uptime
     property string todosSection: getUpcomingTodos()
 
@@ -16,7 +16,7 @@ StyledPopup {
             return !item.done;
         });
         if (unfinishedTodos.length === 0) {
-            return Translation.tr("No pending tasks");
+            return Translation.tr("No tasks to do");
         }
 
         // Limit to first 5 todos to keep popup manageable
@@ -26,7 +26,7 @@ StyledPopup {
         }).join('\n');
 
         if (unfinishedTodos.length > 5) {
-            todoText += `\n  ${Translation.tr("... and %1 more").arg(unfinishedTodos.length - 5)}`;
+            todoText += `\n  ${Translation.tr("…and %1 more").arg(unfinishedTodos.length - 5)}`;
         }
 
         return todoText;
@@ -44,7 +44,7 @@ StyledPopup {
 
         StyledPopupValueRow {
             icon: "timelapse"
-            label: Translation.tr("System uptime:")
+            label: Translation.tr("On for:")
             value: root.formattedUptime
         }
 
@@ -55,14 +55,13 @@ StyledPopup {
 
             StyledPopupValueRow {
                 icon: "checklist"
-                label: Translation.tr("To Do:")
+                label: Translation.tr("Tasks:")
                 value: ""
             }
 
-            StyledText {
-                horizontalAlignment: Text.AlignLeft
+            SText {
                 wrapMode: Text.Wrap
-                color: Appearance.colors.colOnSurfaceVariant
+                level: "secondary"
                 text: root.todosSection
             }
         }

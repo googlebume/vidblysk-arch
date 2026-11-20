@@ -1,4 +1,5 @@
 import qs.modules.common
+import qs.kit
 import QtQuick
 import QtQuick.Layouts
 
@@ -19,8 +20,8 @@ Item {
             leftMargin: root.vertical ? 4 : 0
             rightMargin: root.vertical ? 4 : 0
         }
-        color: Config.options?.bar.borderless ? "transparent" : Appearance.colors.colLayer1
-        radius: Appearance.rounding.small
+        color: Config.options?.bar.borderless ? "transparent" : Theme.fill2
+        radius: Theme.radius.control
     }
 
     GridLayout {

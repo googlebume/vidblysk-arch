@@ -9,9 +9,12 @@ import Quickshell
 Singleton {
     id: root
     readonly property string style: Appearance.appleOptions.increaseContrast ? "glass" : Appearance.appleOptions.menuBarStyle // glass, tinted, clear
-    readonly property bool clear: Appearance.apple && style === "clear"
+    readonly property bool clear: style === "clear" && !Config.options.bar.vertical // The vertical bar is always glass
 
     property size wallpaperSize // Set by Background.qml
+    // Also set there: the file that is on the screen, mostly a copy as big as the screen. The original would take tens of MB to read
+    property string picture
+    property size pictureSize
     property real wallpaperZoom: Config.options.background.parallax.workspaceZoom // Too, once the slider stops
     readonly property real minContrast: 5
 
@@ -50,13 +53,12 @@ Singleton {
 
     ColorQuantizer {
         id: quantizer
-        readonly property var background: Config.options.background
-        readonly property bool ready: root.clear && root.wallpaperSize.width > 0
-        source: !ready ? "" : Qt.resolvedUrl(/\.(mp4|webm|mkv|avi|mov)$/.test(background.wallpaperPath) ? background.thumbnailPath : background.wallpaperPath)
+        readonly property bool ready: root.clear && root.picture !== "" && root.pictureSize.width > 0
+        source: ready ? Qt.resolvedUrl(root.picture) : ""
         depth: 4
         rescaleSize: 128
         imageRect: { // Same geometry as in Background.qml, the whole width because the wallpaper slides sideways
-            const w = root.wallpaperSize.width, h = root.wallpaperSize.height, screen = Quickshell.screens[0];
+            const w = root.pictureSize.width, h = root.pictureSize.height, screen = Quickshell.screens[0];
             if (!ready || !screen) return Qt.rect(0, 0, 0, 0);
             const scale = Math.max(screen.width / w, screen.height / h) * root.wallpaperZoom;
             const hidden = Math.max(0, h - screen.height / scale), bar = Appearance.sizes.barHeight / scale;

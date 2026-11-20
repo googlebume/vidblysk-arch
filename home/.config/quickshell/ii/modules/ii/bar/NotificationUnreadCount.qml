@@ -1,17 +1,15 @@
 import QtQuick
 import qs.services
 import qs.modules.common
-import qs.modules.common.widgets
+import qs.kit
 
-MaterialSymbol {
+SIcon {
     id: root
     readonly property bool showUnreadCount: Config.options.bar.indicators.notifications.showUnreadCount
-    text: Notifications.silent ? "notifications_paused" : "notifications"
-    iconSize: Appearance.font.pixelSize.larger
-    color: rightSidebarButton.colText
+    name: Notifications.silent ? "notifications_paused" : "notifications"
+    size: Appearance.font.pixelSize.larger
 
     Rectangle {
-        id: notifPing
         visible: !Notifications.silent && Notifications.unread > 0
         anchors {
             right: parent.right
@@ -19,19 +17,17 @@ MaterialSymbol {
             rightMargin: root.showUnreadCount ? 0 : 1
             topMargin: root.showUnreadCount ? 0 : 3
         }
-        radius: Appearance.rounding.full
-        color: Appearance.colors.colOnLayer0
-        z: 1
-
-        implicitHeight: root.showUnreadCount ? Math.max(notificationCounterText.implicitWidth, notificationCounterText.implicitHeight) : 8
+        implicitHeight: root.showUnreadCount ? Math.max(count.implicitWidth, count.implicitHeight) : 8
         implicitWidth: implicitHeight
+        radius: height / 2
+        color: root.color
 
-        StyledText {
-            id: notificationCounterText
+        SText {
+            id: count
             visible: root.showUnreadCount
             anchors.centerIn: parent
-            font.pixelSize: Appearance.font.pixelSize.smallest
-            color: Appearance.colors.colLayer0
+            style: "caption"
+            color: Theme.onColor(parent.color)
             text: Notifications.unread
         }
     }

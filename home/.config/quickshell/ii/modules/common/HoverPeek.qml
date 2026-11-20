@@ -3,6 +3,7 @@ import QtQuick
 /**
  * Opens a panel while its bar button is hovered and closes it after the pointer has left both.
  * A click pins it: from then on it behaves like a panel opened by click.
+ * Hovering never takes the place of a popup that was opened or pinned on purpose (owner.popupHeld()), only of another hovered one.
  */
 Timer {
     id: root
@@ -22,6 +23,7 @@ Timer {
             return;
         }
         if (root.mode !== "hover" || !root.enabled) return;
+        if (!root.open && root.owner.popupHeld()) return;
         if (!root.open) root.active = true; // Before opening, so the panel doesn't start as a pinned one
         root.target = button;
         root.owner[root.flag] = true;

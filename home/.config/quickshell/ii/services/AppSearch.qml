@@ -50,8 +50,17 @@ Singleton {
         const byId = new Map();
         for (const app of DesktopEntries.applications.values)
             if (!byId.has(app.id)) byId.set(app.id, app);
-        root.list = [...byId.values()];
+        const next = [...byId.values()];
+        // An app with an entry in the home folder and in the system one gets a new object at every scan and the old one dies,
+        // so the list has to follow. But the apps are the same, and asking pacman about all of them is not cheap
+        const text = next.map(app => [app.id, app.name, app.icon, ...app.categories].join("\t")).join("\n");
+        if (text === listText && next.every((app, i) => app === root.list[i])) return;
+        root.list = next;
+        if (text === listText) return;
+        listText = text;
+        userAppsDelay.restart();
     }
+    property string listText: ""
     Connections {
         target: DesktopEntries.applications
         function onValuesChanged() { Qt.callLater(root.updateList); }
@@ -65,11 +74,7 @@ Singleton {
         return Array.from(root.list).sort((a, b) => group(a) - group(b) || a.name.localeCompare(b.name));
     }
 
-    onListChanged: userAppsDelay.restart()
-    Component.onCompleted: {
-        updateList();
-        userAppsDelay.restart();
-    }
+    Component.onCompleted: updateList()
 
     // Installing a package changes the list several times in a row
     Timer {

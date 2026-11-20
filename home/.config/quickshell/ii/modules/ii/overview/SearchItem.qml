@@ -1,67 +1,56 @@
-// pragma NativeMethodBehavior: AcceptThisObject
+pragma ComponentBehavior: Bound
 import qs
+import qs.kit
 import qs.services
 import qs.modules.common
 import qs.modules.common.models
 import qs.modules.common.widgets
 import qs.modules.common.functions
 import QtQuick
-import QtQuick.Layouts
 import Quickshell
 import Quickshell.Widgets
-import Quickshell.Hyprland
 
-RippleButton {
+/** One result: icon, name with the found letters, what Enter does, other actions. The list has the keyboard, see SearchWidget. */
+SControl {
     id: root
     property LauncherSearchResult entry
     property string query
+    property bool current: false // Under the keyboard
     property bool entryShown: entry?.shown ?? true
     property string itemType: entry?.type ?? Translation.tr("App")
     property string itemName: entry?.name ?? ""
     property var iconType: entry?.iconType
     property string iconName: entry?.iconName ?? ""
     property var itemExecute: entry?.execute
-    property var fontType: switch(entry?.fontType) {
-        case LauncherSearchResult.FontType.Monospace:
-            return "monospace"
-        case LauncherSearchResult.FontType.Normal:
-            return "main"
-        default:
-            return "main"
-    }
-    property string itemClickActionName: entry?.verb ?? "Open"
-    property string bigText: entry?.iconType === LauncherSearchResult.IconType.Text ? entry?.iconName ?? "" : ""
-    property string materialSymbol: entry.iconType === LauncherSearchResult.IconType.Material ? entry?.iconName ?? "" : ""
+    readonly property bool monospace: entry?.fontType === LauncherSearchResult.FontType.Monospace
+    property string itemClickActionName: entry?.verb ?? Translation.tr("Open")
     property string cliphistRawString: entry?.rawValue ?? ""
     property bool blurImage: entry?.blurImage ?? false
-    
-    visible: root.entryShown
     property int horizontalMargin: 10
-    property int buttonHorizontalPadding: 10
-    property int buttonVerticalPadding: 6
-    property bool keyboardDown: false
+    property real outerRadius: 0
     property bool showType: true // Off when the list has section headers
-    readonly property bool selected: (root.hovered || root.focus)
+    readonly property color ink: current ? Theme.accentInk : Theme.label
+    readonly property color ink2: current ? Qt.alpha(Theme.accentInk, 0.8) : Theme.label2
 
-    implicitHeight: rowLayout.implicitHeight + root.buttonVerticalPadding * 2
-    implicitWidth: rowLayout.implicitWidth + root.buttonHorizontalPadding * 2
-    buttonRadius: Appearance.apple ? Appearance.rounding.verylarge - horizontalMargin : Appearance.rounding.normal
-    readonly property color colOnSelection: Appearance.apple ? Appearance.colors.colOnPrimary : Appearance.colors.colOnPrimaryContainer
-    colBackground: Appearance.apple ? ((root.down || root.keyboardDown) ? Appearance.colors.colPrimaryGlassActive :
-        selected ? Appearance.colors.colPrimaryGlass : ColorUtils.transparentize(Appearance.colors.colPrimaryGlass, 1)) :
-        (root.down || root.keyboardDown) ? Appearance.colors.colPrimaryContainerActive : 
-        (selected ? Appearance.colors.colPrimaryContainer : 
-        ColorUtils.transparentize(Appearance.colors.colPrimaryContainer, 1))
-    colBackgroundHover: Appearance.apple ? Appearance.colors.colPrimaryGlass : Appearance.colors.colPrimaryContainer
-    colRipple: Appearance.apple ? Appearance.colors.colPrimaryGlassActive : Appearance.colors.colPrimaryContainerActive
-    property color colForeground: selected ? root.colOnSelection : Appearance.m3colors.m3onSurface
+    visible: entryShown
+    implicitHeight: Math.max(36, content.implicitHeight) + 12
+    focusable: false
+    cursorShape: Qt.PointingHandCursor
+    role: Accessible.ListItem
+    label: itemName
+    Accessible.selected: current
+    onClicked: run()
 
-    readonly property string highlightPrefix: Appearance.apple ? "<b>" : `<u><font color="${Appearance.colors.colPrimary}">`
-    readonly property string highlightSuffix: Appearance.apple ? "</b>" : `</font></u>`
+    function run(): void {
+        GlobalStates.overviewOpen = false;
+        itemExecute?.();
+    }
+    function remove(): void { entry?.actions?.find(action => action.name === Translation.tr("Delete"))?.execute(); }
+
     // Note that this highlighting is independent from the search
     // It's close, but does not accurately represent how the fuzzy algorithm works
     function highlightContent(content, query) {
-        if (!query || query.length === 0 || content == query || fontType === "monospace")
+        if (!query || query.length === 0 || content == query || monospace)
             return StringUtils.escapeHtml(content);
 
         let contentLower = content.toLowerCase();
@@ -77,7 +66,7 @@ RippleButton {
                 if (i > lastIndex)
                     result += StringUtils.escapeHtml(content.slice(lastIndex, i));
                 // Add highlighted character (escaped)
-                result += root.highlightPrefix + StringUtils.escapeHtml(content[i]) + root.highlightSuffix;
+                result += "<b>" + StringUtils.escapeHtml(content[i]) + "</b>";
                 lastIndex = i + 1;
                 qIndex++;
             }
@@ -98,213 +87,129 @@ RippleButton {
             ?.filter(url => !url.includes("…")) // Elided = invalid
         return matches ? matches : [];
     }
-    
-    PointingHandInteraction {}
 
-    background {
-        anchors.fill: root
-        anchors.leftMargin: root.horizontalMargin
-        anchors.rightMargin: root.horizontalMargin
+    plate: Rectangle {
+        parent: root
+        anchors { fill: parent; leftMargin: root.horizontalMargin; rightMargin: root.horizontalMargin }
+        radius: Math.min(height / 2, Theme.concentric(root.outerRadius, root.horizontalMargin))
+        color: root.current ? (root.down ? Theme.mix(Theme.accent, "#000000", 0.15) : Theme.accent) : root.down ? Theme.fillPressed : root.hovered ? Theme.fill : Qt.alpha(Theme.fill, 0)
+        Behavior on color { enabled: !root.down; SFade {} }
     }
 
-    onClicked: {
-        GlobalStates.overviewOpen = false
-        root.itemExecute()
+    Loader {
+        id: glyph
+        x: root.horizontalMargin * 2
+        width: sourceComponent ? 36 : 0
+        height: 36
+        anchors.verticalCenter: parent.verticalCenter
+        sourceComponent: ({
+            [LauncherSearchResult.IconType.Material]: symbol,
+            [LauncherSearchResult.IconType.Text]: letters,
+            [LauncherSearchResult.IconType.System]: picture,
+        })[root.iconType] ?? null
     }
-    Keys.onPressed: (event) => {
-        if (event.key === Qt.Key_Delete && event.modifiers === Qt.ShiftModifier) {
-            const deleteAction = root.entry.actions.find(action => action.name == Translation.tr("Delete"));
+    Component { id: symbol; Item { SIcon { anchors.centerIn: parent; name: root.iconName; size: 28; color: root.ink } } }
+    Component { id: letters; Item { SText { anchors.centerIn: parent; text: root.iconName; style: "title2"; color: root.ink } } }
+    Component { id: picture; Item { IconImage { anchors.centerIn: parent; implicitSize: 34; source: Quickshell.iconPath(root.iconName, "image-missing") } } }
 
-            if (deleteAction) {
-                deleteAction.execute()
-            }
-        } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-            root.keyboardDown = true
-            root.clicked()
-            event.accepted = true;
+    Column {
+        id: content
+        x: glyph.x + (glyph.width > 0 ? glyph.width + 10 : 0)
+        width: (verb.visible ? verb.x : actions.x) - x - 10
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: 2
+        SText {
+            visible: root.showType && root.itemType && root.itemType !== Translation.tr("App")
+            style: "subheadline"
+            color: root.ink2
+            text: root.itemType
         }
-    }
-    Keys.onReleased: (event) => {
-        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-            root.keyboardDown = false
-            event.accepted = true;
-        }
-    }
-
-    RowLayout {
-        id: rowLayout
-        spacing: iconLoader.sourceComponent === null ? 0 : 10
-        anchors.fill: parent
-        anchors.leftMargin: root.horizontalMargin + root.buttonHorizontalPadding
-        anchors.rightMargin: root.horizontalMargin + root.buttonHorizontalPadding
-
-        // Icon
-        Loader {
-            id: iconLoader
-            active: true
-            sourceComponent: switch(root.iconType) {
-                case LauncherSearchResult.IconType.Material:
-                    return materialSymbolComponent
-                case LauncherSearchResult.IconType.Text:
-                    return bigTextComponent
-                case LauncherSearchResult.IconType.System:
-                    return iconImageComponent
-                case LauncherSearchResult.IconType.None:
-                    return null
-                default:
-                    return null
+        Row {
+            width: parent.width
+            spacing: 6
+            Loader { // This one is in the clipboard now
+                id: copied
+                active: root.cliphistRawString !== "" && root.itemName === Quickshell.clipboardText
+                visible: active
+                anchors.verticalCenter: parent.verticalCenter
+                sourceComponent: SIcon { name: "check_circle"; filled: true; size: 18; color: root.current ? root.ink : Theme.accent }
             }
-        }
-
-        Component {
-            id: iconImageComponent
-            IconImage {
-                source: Quickshell.iconPath(root.iconName, "image-missing")
-                width: 35
-                height: 35
-            }
-        }
-
-        Component {
-            id: materialSymbolComponent
-            MaterialSymbol {
-                text: root.materialSymbol
-                iconSize: 30
-                color: root.colForeground
-            }
-        }
-
-        Component {
-            id: bigTextComponent
-            StyledText {
-                text: root.bigText
-                font.pixelSize: Appearance.font.pixelSize.larger
-                color: root.colForeground
-            }
-        }
-
-        // Main text
-        ColumnLayout {
-            id: contentColumn
-            Layout.fillWidth: true
-            Layout.alignment: Qt.AlignVCenter
-            spacing: 0
-            StyledText {
-                font.pixelSize: Appearance.font.pixelSize.smaller
-                color: root.selected ? root.colOnSelection : Appearance.colors.colSubtext
-                visible: root.showType && root.itemType && root.itemType != Translation.tr("App")
-                text: root.itemType
-            }
-            RowLayout {
-                Loader { // Checkmark for copied clipboard entry
-                    visible: itemName == Quickshell.clipboardText && root.cliphistRawString
-                    active: itemName == Quickshell.clipboardText && root.cliphistRawString
-                    sourceComponent: Rectangle {
-                        implicitWidth: activeText.implicitHeight
-                        implicitHeight: activeText.implicitHeight
-                        radius: Appearance.rounding.full
-                        color: (Appearance.apple && root.selected) ? Appearance.colors.colOnPrimary : Appearance.colors.colPrimary
-                        MaterialSymbol {
-                            id: activeText
-                            anchors.centerIn: parent
-                            text: "check"
-                            font.pixelSize: Appearance.font.pixelSize.normal
-                            color: (Appearance.apple && root.selected) ? Appearance.colors.colPrimary : Appearance.m3colors.m3onPrimary
-                        }
-                    }
-                }
-                Repeater { // Favicons for links
-                    model: root.query == root.itemName ? [] : root.urls
+            Row {
+                id: icons
+                spacing: 4
+                visible: links.count > 0
+                anchors.verticalCenter: parent.verticalCenter
+                Repeater {
+                    id: links
+                    model: root.query === root.itemName ? [] : root.urls
                     Favicon {
                         required property var modelData
-                        size: parent.height
+                        size: 16
                         url: modelData
                     }
                 }
-                StyledText { // Item name/content
-                    Layout.fillWidth: true
-                    id: nameText
-                    textFormat: Text.StyledText // RichText also works, but StyledText ensures elide work
-                    font.pixelSize: Appearance.font.pixelSize.small
-                    font.family: Appearance.font.family[root.fontType]
-                    color: root.colForeground
-                    horizontalAlignment: Text.AlignLeft
-                    elide: Text.ElideRight
-                    text: root.selected ? StringUtils.escapeHtml(root.itemName) : root.displayContent
-                }
             }
-            Loader { // Clipboard image preview
-                active: root.cliphistRawString && Cliphist.entryIsImage(root.cliphistRawString)
-                sourceComponent: CliphistImage {
-                    Layout.fillWidth: true
-                    entry: root.cliphistRawString
-                    maxWidth: contentColumn.width
-                    maxHeight: 140
-                    blur: root.blurImage
-                }
+            SText {
+                width: parent.width - (copied.visible ? copied.width + 6 : 0) - (icons.visible ? icons.width + 6 : 0)
+                textFormat: Text.StyledText // RichText also works, but StyledText ensures elide work
+                font.pixelSize: Theme.textSize("title3")
+                font.family: root.monospace ? Theme.monoFamily : Theme.fontFamily
+                color: root.ink
+                elide: Text.ElideRight
+                maximumLineCount: 1
+                text: root.current ? StringUtils.escapeHtml(root.itemName) : root.displayContent
             }
         }
-
-        // Action text
-        StyledText {
-            Layout.fillWidth: false
-            visible: root.selected
-            id: clickAction
-            font.pixelSize: Appearance.font.pixelSize.normal
-            color: root.colOnSelection
-            horizontalAlignment: Text.AlignRight
-            text: root.itemClickActionName
-        }
-
-        RowLayout {
-            Layout.alignment: Qt.AlignTop
-            Layout.topMargin: root.buttonVerticalPadding
-            Layout.bottomMargin: -root.buttonVerticalPadding // Why is this necessary? Good question.
-            spacing: 4
-            Repeater {
-                model: (root.entry.actions ?? []).slice(0, 4)
-                delegate: RippleButton {
-                    id: actionButton
-                    required property var modelData
-                    property var iconType: modelData.iconType
-                    property string iconName: modelData.iconName ?? ""
-                    implicitHeight: 34
-                    implicitWidth: 34
-                    buttonRadius: Appearance.apple ? height / 2 : Appearance.rounding.small
-
-                    colBackgroundHover: Appearance.apple ? ColorUtils.transparentize(root.colForeground, 0.8) : Appearance.colors.colSecondaryContainerHover
-                    colRipple: Appearance.apple ? ColorUtils.transparentize(root.colForeground, 0.65) : Appearance.colors.colSecondaryContainerActive
-
-                    contentItem: Item {
-                        id: actionContentItem
-                        anchors.centerIn: parent
-                        Loader {
-                            anchors.centerIn: parent
-                            active: actionButton.iconType === LauncherSearchResult.IconType.Material || actionButton.iconName === ""
-                            sourceComponent: MaterialSymbol {
-                                text: actionButton.iconName || "video_settings"
-                                font.pixelSize: Appearance.font.pixelSize.hugeass
-                                color: root.colForeground
-                            }
-                        }
-                        Loader {
-                            anchors.centerIn: parent
-                            active: actionButton.iconType === LauncherSearchResult.IconType.System && actionButton.iconName !== ""
-                            sourceComponent: IconImage {
-                                source: Quickshell.iconPath(actionButton.iconName)
-                                implicitSize: 20
-                            }
-                        }
-                    }
-
-                    onClicked: modelData.execute()
-
-                    StyledToolTip {
-                        text: modelData.name
-                    }
-                }
+        Loader {
+            active: root.cliphistRawString !== "" && Cliphist.entryIsImage(root.cliphistRawString)
+            visible: active
+            sourceComponent: CliphistImage {
+                entry: root.cliphistRawString
+                maxWidth: content.width
+                maxHeight: 140
+                blur: root.blurImage
             }
         }
-
+    }
+    SText {
+        id: verb
+        visible: root.current || root.hovered
+        anchors { right: actions.left; rightMargin: actions.width > 0 ? 8 : 0; verticalCenter: parent.verticalCenter }
+        color: root.ink2
+        text: root.itemClickActionName
+    }
+    Row {
+        id: actions
+        anchors { right: parent.right; rightMargin: root.horizontalMargin + 8; verticalCenter: parent.verticalCenter }
+        spacing: 2
+        Repeater {
+            model: (root.entry?.actions ?? []).slice(0, 4)
+            SControl {
+                id: action
+                required property var modelData
+                width: 32
+                height: 32
+                focusable: false
+                label: modelData.name
+                intent: Theme.intentOf(modelData.iconName, "")
+                readonly property bool told: down && tells
+                onClicked: modelData.execute()
+                plate: Rectangle {
+                    parent: action
+                    anchors.fill: parent
+                    radius: height / 2
+                    color: action.told ? root.current ? action.pressColor : action.pressFill("transparent") // On the accent only a full color can be seen
+                        : Qt.alpha(root.ink, action.down ? 0.3 : action.hovered ? 0.18 : 0)
+                    Behavior on color { enabled: !action.down; SFade {} }
+                }
+                Loader {
+                    anchors.centerIn: parent
+                    sourceComponent: action.modelData.iconType === LauncherSearchResult.IconType.System && action.modelData.iconName ? own : drawn
+                }
+                Component { id: drawn; SIcon { name: action.modelData.iconName || "video_settings"; size: 20; color: action.told && root.current ? Theme.onColor(action.pressColor) : root.ink } }
+                Component { id: own; IconImage { implicitSize: 20; source: Quickshell.iconPath(action.modelData.iconName) } }
+                Loader { active: root.hovered || root.current; sourceComponent: SHelpTag { target: action; text: action.label } } // Not in every row of a long list
+            }
+        }
     }
 }

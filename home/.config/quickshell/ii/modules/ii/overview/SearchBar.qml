@@ -1,190 +1,106 @@
 pragma ComponentBehavior: Bound
-import QtQuick
-import QtQuick.Layouts
-import Quickshell
 import qs
+import qs.kit
 import qs.services
 import qs.modules.common
-import qs.modules.common.widgets
 import qs.modules.common.functions
+import QtQuick
+import Quickshell
 
-RowLayout {
+/** The search field with its two buttons. The keys that belong to the results are given away with `keyPressed`. */
+Item {
     id: root
-    spacing: 6
     property bool animateWidth: false
-    property alias searchInput: searchInput
+    property alias searchInput: field
     property string searchingText
+    signal keyPressed(var event)
+    signal accepted
+    implicitWidth: 620
+    implicitHeight: 56
 
-    function forceFocus() {
-        searchInput.forceActiveFocus();
-    }
+    function forceFocus(): void { field.input.forceActiveFocus(); }
 
     enum SearchPrefixType { Action, App, Clipboard, Emojis, Math, ShellCommand, WebSearch, DefaultSearch }
 
     property var searchPrefixType: {
-        if (root.searchingText.startsWith(Config.options.search.prefix.action)) return SearchBar.SearchPrefixType.Action;
-        if (root.searchingText.startsWith(Config.options.search.prefix.app)) return SearchBar.SearchPrefixType.App;
-        if (root.searchingText.startsWith(Config.options.search.prefix.clipboard)) return SearchBar.SearchPrefixType.Clipboard;
-        if (root.searchingText.startsWith(Config.options.search.prefix.emojis)) return SearchBar.SearchPrefixType.Emojis;
-        if (root.searchingText.startsWith(Config.options.search.prefix.math)) return SearchBar.SearchPrefixType.Math;
-        if (root.searchingText.startsWith(Config.options.search.prefix.shellCommand)) return SearchBar.SearchPrefixType.ShellCommand;
-        if (root.searchingText.startsWith(Config.options.search.prefix.webSearch)) return SearchBar.SearchPrefixType.WebSearch;
+        const prefix = Config.options.search.prefix;
+        if (searchingText.startsWith(prefix.action)) return SearchBar.SearchPrefixType.Action;
+        if (searchingText.startsWith(prefix.app)) return SearchBar.SearchPrefixType.App;
+        if (searchingText.startsWith(prefix.clipboard)) return SearchBar.SearchPrefixType.Clipboard;
+        if (searchingText.startsWith(prefix.emojis)) return SearchBar.SearchPrefixType.Emojis;
+        if (searchingText.startsWith(prefix.math)) return SearchBar.SearchPrefixType.Math;
+        if (searchingText.startsWith(prefix.shellCommand)) return SearchBar.SearchPrefixType.ShellCommand;
+        if (searchingText.startsWith(prefix.webSearch)) return SearchBar.SearchPrefixType.WebSearch;
         return SearchBar.SearchPrefixType.DefaultSearch;
     }
-    
-    readonly property string prefixIcon: switch (root.searchPrefixType) {
-        case SearchBar.SearchPrefixType.Action: return "settings_suggest";
-        case SearchBar.SearchPrefixType.App: return "apps";
-        case SearchBar.SearchPrefixType.Clipboard: return "content_paste_search";
-        case SearchBar.SearchPrefixType.Emojis: return "add_reaction";
-        case SearchBar.SearchPrefixType.Math: return "calculate";
-        case SearchBar.SearchPrefixType.ShellCommand: return "terminal";
-        case SearchBar.SearchPrefixType.WebSearch: return "travel_explore";
-        case SearchBar.SearchPrefixType.DefaultSearch: return "search";
-        default: return "search";
-    }
+    readonly property string prefixIcon: ({
+        [SearchBar.SearchPrefixType.Action]: "settings_suggest",
+        [SearchBar.SearchPrefixType.App]: "apps",
+        [SearchBar.SearchPrefixType.Clipboard]: "content_paste_search",
+        [SearchBar.SearchPrefixType.Emojis]: "add_reaction",
+        [SearchBar.SearchPrefixType.Math]: "calculate",
+        [SearchBar.SearchPrefixType.ShellCommand]: "terminal",
+        [SearchBar.SearchPrefixType.WebSearch]: "travel_explore",
+    })[searchPrefixType] ?? "search"
 
-    Loader {
-        Layout.alignment: Qt.AlignVCenter
-        sourceComponent: Appearance.apple ? plainIcon : shapedIcon
-    }
-    Component {
-        id: plainIcon
-        MaterialSymbol {
-            iconSize: 26
-            text: root.prefixIcon
-            color: Appearance.colors.colSubtext
-        }
-    }
-    Component {
-      id: shapedIcon
-      MaterialShapeWrappedMaterialSymbol {
-        iconSize: Appearance.font.pixelSize.huge
-        shape: switch(root.searchPrefixType) {
-            case SearchBar.SearchPrefixType.Action: return MaterialShape.Shape.Pill;
-            case SearchBar.SearchPrefixType.App: return MaterialShape.Shape.Clover4Leaf;
-            case SearchBar.SearchPrefixType.Clipboard: return MaterialShape.Shape.Gem;
-            case SearchBar.SearchPrefixType.Emojis: return MaterialShape.Shape.Sunny;
-            case SearchBar.SearchPrefixType.Math: return MaterialShape.Shape.PuffyDiamond;
-            case SearchBar.SearchPrefixType.ShellCommand: return MaterialShape.Shape.PixelCircle;
-            case SearchBar.SearchPrefixType.WebSearch: return MaterialShape.Shape.SoftBurst;
-            default: return MaterialShape.Shape.Cookie7Sided;
-        }
-        text: root.prefixIcon
-      }
-    }
-    ToolbarTextField { // Search box
-        id: searchInput
-        focusRing: false
-        Layout.topMargin: 4
-        Layout.bottomMargin: 4
-        implicitHeight: Appearance.apple ? 48 : 40
-        colBackground: Appearance.apple ? "transparent" : Appearance.colors.colLayer1
-        focus: GlobalStates.overviewOpen
-        font.pixelSize: Appearance.apple ? Appearance.font.pixelSize.huge : Appearance.font.pixelSize.small
-        placeholderText: Translation.tr("Search, calculate or run")
-        implicitWidth: Appearance.apple ? 520 : root.searchingText == "" ? Appearance.sizes.searchWidthCollapsed : Appearance.sizes.searchWidth
-
-        Behavior on implicitWidth {
-            id: searchWidthBehavior
-            enabled: root.animateWidth
-            NumberAnimation {
-                duration: Appearance.duration(300)
-                easing.type: Appearance.animation.elementMove.type
-                easing.bezierCurve: Appearance.animation.elementMove.bezierCurve
-            }
-        }
-
+    SIcon { x: 16; anchors.verticalCenter: parent.verticalCenter; size: 26; color: Theme.label2; name: root.prefixIcon }
+    STextField {
+        id: field
+        readonly property int typeSize: Theme.textSize("title")
+        x: 56
+        width: buttons.x - x - 12
+        anchors.verticalCenter: parent.verticalCenter
+        focus: true
+        controlSize: "extraLarge"
+        textFieldStyle: "plain"
+        Accessible.name: hint.text
         onTextChanged: LauncherSearch.query = text
-
-        onAccepted: {
-            if (appResults.count > 0) {
-                // Get the first visible delegate and trigger its click
-                let firstItem = appResults.itemAtIndex(0);
-                if (firstItem && firstItem.clicked) {
-                    firstItem.clicked();
-                }
-            }
+        onSubmitted: root.accepted()
+        onKeyPressed: event => root.keyPressed(event)
+        Binding { target: field.input; property: "font.pixelSize"; value: field.typeSize } // The kit has no field of this size
+        Connections { // The kit selects the text when the focus comes. A prefix or the first letters must stay then, only an old query goes
+            target: field.input
+            function onActiveFocusChanged() { Qt.callLater(field.keepText); }
         }
-
-        Keys.onPressed: event => {
-            if (event.key === Qt.Key_Tab) {
-                if (LauncherSearch.results.length === 0) return;
-                const tabbedText = LauncherSearch.results[0].name;
-                LauncherSearch.query = tabbedText;
-                searchInput.text = tabbedText;
-                event.accepted = true;
-            }
+        function keepText(): void { if (LauncherSearch.query !== "" && input?.activeFocus) input.cursorPosition = input.length; }
+        SText {
+            id: hint
+            visible: field.text === "" && !(field.input?.preeditText ?? "")
+            anchors.verticalCenter: parent.verticalCenter
+            width: parent.width
+            elide: Text.ElideRight
+            font.pixelSize: field.typeSize
+            color: Theme.placeholder
+            text: Translation.tr("Search, calculate or run a command")
         }
     }
-
-    IconToolbarButton {
-        Layout.topMargin: 4
-        Layout.bottomMargin: 4
-        onClicked: {
-            GlobalStates.overviewOpen = false;
-            Quickshell.execDetached(["qs", "-p", Quickshell.shellPath(""), "ipc", "call", "region", "search"]);
+    Row {
+        id: buttons
+        anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
+        spacing: 4
+        Tool {
+            icon: "image_search"
+            label: Translation.tr("Google Lens")
+            onTriggered: {
+                GlobalStates.overviewOpen = false;
+                Quickshell.execDetached(["qs", "-p", Quickshell.shellPath(""), "ipc", "call", "region", "search"]);
+            }
         }
-        text: "image_search"
-        StyledToolTip {
-            text: Translation.tr("Google Lens")
+        Tool {
+            icon: "music_cast"
+            label: Translation.tr("Recognize music")
+            toggled: SongRec.running
+            buttonStyle: toggled ? "bordered" : "borderless"
+            onTriggered: SongRec.toggleRunning()
         }
     }
-
-    IconToolbarButton {
-        id: songRecButton
-        Layout.topMargin: 4
-        Layout.bottomMargin: 4
-        Layout.rightMargin: 4
-        toggled: SongRec.running
-        onClicked: SongRec.toggleRunning()
-        text: "music_cast"
-
-        StyledToolTip {
-            text: Translation.tr("Recognize music")
-        }
-
-        colText: toggled ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSurfaceVariant
-        background: Loader {
-            sourceComponent: Appearance.apple ? plainBackground : shapedBackground
-        }
-        Component {
-            id: plainBackground
-            Rectangle {
-                radius: height / 2
-                color: songRecButton.toggled ? (songRecButton.hovered ? Appearance.colors.colPrimaryGlassHover : Appearance.colors.colPrimaryGlass) :
-                    songRecButton.hovered ? Appearance.colors.colSecondaryContainerHover : "transparent"
-            }
-        }
-        Component {
-          id: shapedBackground
-          MaterialShape {
-            RotationAnimation on rotation {
-                running: songRecButton.toggled
-                duration: 12000
-                easing.type: Easing.Linear
-                loops: Animation.Infinite
-                from: 0
-                to: 360
-            }
-            shape: {
-                if (songRecButton.down) {
-                    return songRecButton.toggled ? MaterialShape.Shape.Circle : MaterialShape.Shape.Square
-                } else {
-                    return songRecButton.toggled ? MaterialShape.Shape.SoftBurst : MaterialShape.Shape.Circle
-                }
-            }
-            color: {
-                if (songRecButton.toggled) {
-                    return songRecButton.hovered ? Appearance.colors.colPrimaryHover : Appearance.colors.colPrimary
-                } else {
-                    return songRecButton.hovered ? Appearance.colors.colSurfaceContainerHigh : ColorUtils.transparentize(Appearance.colors.colSurfaceContainerHigh)
-                }
-            }
-            Behavior on color {
-                animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
-            }
-          }
-        }
+    component Tool: SButton {
+        id: tool
+        width: 36
+        height: 36
+        controlSize: "extraLarge"
+        buttonStyle: "borderless"
+        borderShape: "circle"
+        SHelpTag { text: tool.label }
     }
 }

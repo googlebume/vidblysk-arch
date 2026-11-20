@@ -5,10 +5,32 @@ hl.bind("CTRL+SUPER+ALT+Slash", hl.dsp.exec_cmd("xdg-open ~/.config/hypr/custom/
 -- (Super+Enter тощо). Це незлитий PR end-4 #3737; прибрати, коли потрапить у dots.
 local superKeycodes = { [125] = true, [126] = true, [133] = true, [134] = true } -- Super_L/R (evdev і xkb)
 local superHeld = 0
-hl.on("input.keyboard.key", function(keycode, _, pressed)
+
+-- Super і одразу «s…»: хто пише швидко, той натискає літеру раніше, ніж відпускає Super. Це початок пошуку, а не Super+S.
+-- Тому прихований стіл відкривається, коли відпущено S, а Super ще затиснуто. Якщо першим відпущено Super, літера йде в пошук
+local sKeycodes = { [31] = true, [39] = true } -- S (evdev і xkb)
+local superFresh = 0 -- Не 0: Super щойно натиснуто
+local pressedS -- "typed" або "shortcut", поки S після Super натиснуто
+local function toggle_scratchpad() hl.dispatch(hl.dsp.workspace.toggle_special("special")) end
+hl.unbind("SUPER + S")
+hl.bind("SUPER + S", function() pressedS = superFresh > 0 and "typed" or "shortcut" end, { description = "Workspace: Toggle scratchpad" })
+
+hl.on("input.keyboard.key", function(keycode, _, state)
+    local pressed = state == 1 or state == true -- Число, а 0 в Lua теж істина
     if superKeycodes[keycode] then
         superHeld = math.max(0, superHeld + (pressed and 1 or -1))
+        if pressed then
+            superFresh = superFresh + 1
+            hl.timer(function() superFresh = superFresh - 1 end, { timeout = 250, type = "oneshot" })
+        elseif pressedS then
+            if pressedS == "typed" then hl.dispatch(hl.dsp.global("quickshell:searchTypedS")) else toggle_scratchpad() end
+            pressedS = nil
+        end
         return
+    end
+    if not pressed and pressedS and sKeycodes[keycode] then
+        pressedS = nil
+        toggle_scratchpad()
     end
     if not pressed or superHeld == 0 then return end
     hl.dispatch(hl.dsp.global("quickshell:searchToggleReleaseInterrupt"))

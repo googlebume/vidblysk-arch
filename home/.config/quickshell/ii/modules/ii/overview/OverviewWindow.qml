@@ -1,12 +1,12 @@
 pragma ComponentBehavior: Bound
 import qs
+import qs.kit
 import qs.services
 import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
 import Qt5Compat.GraphicalEffects
 import QtQuick
-import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
 
@@ -16,7 +16,6 @@ Item { // Window
     property var windowData
     property var monitorData
     property var scale
-    property bool restrictToWorkspace: true
     property real widthRatio: {
         const widgetWidth = widgetMonitor.transform & 1 ? widgetMonitor.height : widgetMonitor.width;
         const monitorWidth = monitorData.transform & 1 ? monitorData.height : monitorData.width;
@@ -47,12 +46,9 @@ Item { // Window
     property bool centerIcons: Config.options.overview.centerIcons
     property real iconGapRatio: 0.06
     property real iconToWindowRatio: centerIcons ? 0.35 : 0.15
-    property real xwaylandIndicatorToIconRatio: 0.35
     property real iconToWindowRatioCompact: 0.6
     property string iconPath: Quickshell.iconPath(AppSearch.guessIcon(windowData?.class), "image-missing")
     property bool compactMode: Appearance.font.pixelSize.smaller * 4 > targetWindowHeight || Appearance.font.pixelSize.smaller * 4 > targetWindowWidth
-
-    property bool indicateXWayland: windowData?.xwayland ?? false
 
     x: initX
     y: initY
@@ -77,24 +73,16 @@ Item { // Window
         }
     }
 
-    Behavior on x {
-        animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
-    }
-    Behavior on y {
-        animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
-    }
-    Behavior on width {
-        animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
-    }
-    Behavior on height {
-        animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
-    }
+    Behavior on x { enabled: !root.pressed; SSpring { response: 0.35; epsilon: 0.5 } }
+    Behavior on y { enabled: !root.pressed; SSpring { response: 0.35; epsilon: 0.5 } }
+    Behavior on width { SSpring { response: 0.35; epsilon: 0.5 } }
+    Behavior on height { SSpring { response: 0.35; epsilon: 0.5 } }
 
     ScreencopyView {
         id: windowPreview
         anchors.fill: parent
-        captureSource: GlobalStates.overviewOpen ? root.toplevel : null
-        live: !Appearance.apple // Apple: one frame per window, taken when the overview opens
+        captureSource: root.toplevel // It only exists while the overview is seen
+        live: false // One frame per window, taken when the overview opens
 
         // Color overlay for interactions
         Rectangle {
@@ -103,11 +91,8 @@ Item { // Window
             topRightRadius: root.topRightRadius
             bottomRightRadius: root.bottomRightRadius
             bottomLeftRadius: root.bottomLeftRadius
-            color: pressed ? ColorUtils.transparentize(Appearance.colors.colLayer2Active, 0.5) : 
-                hovered ? ColorUtils.transparentize(Appearance.colors.colLayer2Hover, 0.7) : 
-                ColorUtils.transparentize(Appearance.colors.colLayer2)
-            border.color : ColorUtils.transparentize(Appearance.m3colors.m3outline, 0.88)
-            border.width : 1
+            color: root.pressed ? Theme.fillPressed : root.hovered ? Theme.fill : Qt.alpha(Theme.fill, 0)
+            border { width: 1; color: Theme.separator }
         }
 
         StyledImage {
@@ -120,25 +105,15 @@ Item { // Window
                 margins: baseSize * root.iconGapRatio
             }
             property var iconSize: {
-                // console.log("-=-=-", root.toplevel.title, "-=-=-")
-                // console.log("Target window size:", targetWindowWidth, targetWindowHeight)
-                // console.log("Icon ratio:", root.compactMode ? root.iconToWindowRatioCompact : root.iconToWindowRatio)
-                // console.log("Scale:", root.monitorData.scale)
-                // console.log("Final:", Math.min(targetWindowWidth, targetWindowHeight) * (root.compactMode ? root.iconToWindowRatioCompact : root.iconToWindowRatio) / root.monitorData.scale)
                 return baseSize * (root.compactMode ? root.iconToWindowRatioCompact : root.iconToWindowRatio);
             }
             mipmap: true
-            Layout.alignment: Qt.AlignHCenter
             source: root.iconPath
             width: iconSize
             height: iconSize
 
-            Behavior on width {
-                animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
-            }
-            Behavior on height {
-                animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
-            }
+            Behavior on width { SSpring { response: 0.35; epsilon: 0.5 } }
+            Behavior on height { SSpring { response: 0.35; epsilon: 0.5 } }
         }
     }
 }

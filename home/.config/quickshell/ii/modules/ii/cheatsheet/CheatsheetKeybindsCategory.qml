@@ -1,12 +1,10 @@
 pragma ComponentBehavior: Bound
 
+import qs.kit
 import qs.services
 import qs.modules.common
-import qs.modules.common.functions
 import qs.modules.common.widgets
 import QtQuick
-import QtQuick.Layouts
-import Quickshell
 
 // Notes:
 // We deal with keybinds being numbered 1, 2, etc by discarding 2+, keeping 1 and replacing it with a generic "<Number>"
@@ -98,10 +96,12 @@ Column {
     visible: repeater.model.length > 0
     spacing: titleSpacing
 
-    StyledText {
-        text: root.isCategorized ? root.categoryName : "Uncategorized"
-        font.pixelSize: Appearance.apple ? Appearance.font.pixelSize.large : Appearance.font.pixelSize.title
-        font.variableAxes: Appearance.apple ? Appearance.font.variableAxes.title : Appearance.font.variableAxes.main
+    SText {
+        text: root.isCategorized ? Translation.tr(root.categoryName) : Translation.tr("Other shortcuts")
+        style: "title3"
+        emphasized: true
+        Accessible.role: Accessible.Heading
+        Accessible.name: text
     }
 
     function hasDescription(bind) {
@@ -135,7 +135,7 @@ Column {
         const replaced = root.keySubstitutions[key] || key;
         const denumbered = replaced.replace("1", "<Number>");
         const dedirectioned = denumbered.replace("Left", "<Direction>");
-        return dedirectioned;
+        return dedirectioned.length > 1 ? Translation.tr(dedirectioned) : dedirectioned; // The letter B is also the unit of bytes
     }
 
     function transformDescription(bind, categoryName) {
@@ -191,31 +191,30 @@ Column {
                         pixelSize: Config.options.cheatsheet.fontSize.key
                     }
                 }
-                StyledText {
-                    id: keybindPlus
+                SText {
                     anchors.verticalCenter: parent.verticalCenter
-                    visible: !keyBlacklist.includes(bindLine.keyData.key) && bindLine.keyData.modmask > 0
+                    level: "secondary"
+                    visible: !root.keyBlacklist.includes(bindLine.keyData.key) && bindLine.keyData.modmask > 0
                     text: "+"
                 }
                 KeyboardKey {
                     id: keybindKey
                     anchors.verticalCenter: parent.verticalCenter
-                    visible: !keyBlacklist.includes(bindLine.keyData.key)
+                    visible: !root.keyBlacklist.includes(bindLine.keyData.key)
                     key: root.transformKey(bindLine.keyData.key)
                     pixelSize: Config.options.cheatsheet.fontSize.key
-                    color: Appearance.apple ? borderColor : Appearance.colors.colOnLayer0
                 }
             }
             Item {
                 anchors.verticalCenter: parent.verticalCenter
                 implicitWidth: commentText.implicitWidth + root.columnSpacing
                 implicitHeight: commentText.implicitHeight
-                StyledText {
+                SText {
                     id: commentText
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.left: parent.left
-                    font.pixelSize: Config.options.cheatsheet.fontSize.comment || Appearance.font.pixelSize.smaller
-                    text: root.transformDescription(bindLine.keyData, bindLine.categoryName)
+                    font.pixelSize: Config.options.cheatsheet.fontSize.comment || Theme.textSize("callout")
+                    text: Translation.tr(root.transformDescription(bindLine.keyData, bindLine.categoryName).trim())
                 }
             }
         }

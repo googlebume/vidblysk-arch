@@ -1,6 +1,5 @@
 import qs.services
-import qs.modules.common
-import qs.modules.common.widgets
+import qs.kit
 import QtQuick
 import Quickshell
 
@@ -11,6 +10,8 @@ MouseArea {
     id: root
     required property var modelData
     property bool selected: false
+    hoverEnabled: true
+    cursorShape: dragged && pressed ? Qt.ClosedHandCursor : Qt.PointingHandCursor
     signal activated()
     signal scrolled(var event)
     signal dragMoved(real distance)
@@ -24,6 +25,7 @@ MouseArea {
         dragged = false;
     }
     onPositionChanged: mouse => {
+        if (!pressed) return; // Hover reports movement too
         const distance = mapToItem(null, mouse.x, 0).x - startX;
         if (!dragged && Math.abs(distance) < 8) return;
         dragged = true;
@@ -43,9 +45,11 @@ MouseArea {
         anchors.centerIn: column
         width: Math.min(root.width - 6, root.iconSize + 44)
         height: column.height + 16
-        radius: 18
-        visible: root.selected
-        color: Appearance.colors.colFillActive
+        radius: Theme.radius.window
+        visible: root.selected || Theme.increaseContrast && root.containsMouse
+        color: root.selected ? Theme.fillPressed : Theme.fillHover
+        border.width: Theme.increaseContrast ? 1 : 0
+        border.color: Theme.label2
     }
     Column {
         id: column
@@ -56,16 +60,16 @@ MouseArea {
             width: root.iconSize
             height: root.iconSize
             entry: root.modelData
-            opacity: root.pressed && !root.dragged ? 0.6 : 1
+            readonly property bool down: root.pressed && !root.dragged
+            opacity: down ? 0.6 : 1
+            Behavior on opacity { enabled: !root.pressed; NumberAnimation { duration: Theme.duration(160) } }
         }
-        StyledText {
+        SText {
             anchors.horizontalCenter: parent.horizontalCenter
             width: root.width - 12
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight
             text: root.modelData.name
-            font.pixelSize: Appearance.font.pixelSize.small
-            color: Appearance.colors.colOnLayer0
         }
     }
 }

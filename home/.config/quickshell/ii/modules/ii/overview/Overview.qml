@@ -1,11 +1,10 @@
 import qs
+import qs.kit
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import Qt.labs.synchronizer
 import QtQuick
-import QtQuick.Controls
-import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -20,7 +19,9 @@ Scope {
         property string searchingText: ""
         readonly property HyprlandMonitor monitor: Hyprland.monitorFor(panelWindow.screen)
         property bool monitorIsFocused: (Hyprland.focusedMonitor?.id == monitor?.id)
-        visible: GlobalStates.overviewOpen
+        property bool gridLingers: false
+        readonly property bool seen: GlobalStates.overviewOpen || searchWidget.flow.held || gridLingers // Until both are back at the edge
+        visible: seen
 
         WlrLayershell.namespace: "quickshell:overview"
         WlrLayershell.layer: WlrLayer.Top
@@ -33,7 +34,6 @@ Scope {
 
         anchors {
             top: true
-            bottom: true
             left: true
             right: true
         }
@@ -44,7 +44,7 @@ Scope {
                 if (!GlobalStates.overviewOpen) {
                     searchWidget.disableExpandAnimation();
                     overviewScope.dontAutoCancelSearch = false;
-                    GlobalFocusGrab.dismiss();
+                    GlobalFocusGrab.removeDismissable(panelWindow); // Not dismiss(): the popup that takes its place would close too
                 } else {
                     if (!overviewScope.dontAutoCancelSearch) {
                         searchWidget.cancelSearch();
@@ -61,7 +61,8 @@ Scope {
             }
         }
         implicitWidth: columnLayout.implicitWidth
-        implicitHeight: columnLayout.implicitHeight
+        implicitHeight: Math.max(searchWidget.fieldHeight + overviewLoader.implicitHeight, searchWidget.tallest) // Not the whole screen: Hyprland blurs all of the window in every frame of the drop
+        exclusiveZone: 0
 
         function setSearchingText(text) {
             searchWidget.setSearchingText(text);
@@ -70,7 +71,7 @@ Scope {
 
         Column {
             id: columnLayout
-            visible: GlobalStates.overviewOpen
+            visible: panelWindow.seen
             anchors {
                 horizontalCenter: parent.horizontalCenter
                 top: parent.top
@@ -94,10 +95,16 @@ Scope {
             Loader {
                 id: overviewLoader
                 anchors.horizontalCenter: parent.horizontalCenter
-                active: GlobalStates.overviewOpen && (Config?.options.overview.enable ?? true)
+                active: panelWindow.seen && (Config?.options.overview.enable ?? true)
                 sourceComponent: OverviewWidget {
                     screen: panelWindow.screen
-                    visible: (panelWindow.searchingText == "")
+                    opacity: panelWindow.searchingText == "" ? 1 : 0
+                    visible: opacity > 0
+                    Behavior on opacity { enabled: searchWidget.flow.on && !searchWidget.arrived; NumberAnimation { duration: Theme.duration(120) } } // Typed while it was still on its way
+                    flow.onHeldChanged: panelWindow.gridLingers = flow.held
+                    Component.onDestruction: panelWindow.gridLingers = false
+                    fieldReady: searchWidget.flow.contentOpacity > 0
+                    fieldEnd: searchWidget.y + searchWidget.flow.body.y + searchWidget.flow.body.height - overviewLoader.y
                 }
             }
         }
@@ -184,6 +191,16 @@ Scope {
                 return;
             }
             GlobalStates.overviewOpen = !GlobalStates.overviewOpen;
+        }
+    }
+    GlobalShortcut {
+        name: "searchTypedS"
+        description: "Opens search with the letter of the S key, pressed before Super was released. See custom/keybinds.lua"
+
+        onPressed: {
+            if (GlobalStates.overviewOpen) return;
+            GlobalStates.overviewOpen = true;
+            panelWindow.setSearchingText(HyprlandXkb.currentLayoutCode.startsWith("ua") ? "і" : "s");
         }
     }
     GlobalShortcut {

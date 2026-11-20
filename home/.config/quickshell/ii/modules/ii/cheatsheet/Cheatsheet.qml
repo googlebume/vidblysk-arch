@@ -1,11 +1,11 @@
+pragma ComponentBehavior: Bound
+import "periodic_table.js" as PTable
+import qs.kit
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Layouts
-import Qt.labs.synchronizer
-import Qt5Compat.GraphicalEffects
 import Quickshell.Io
 import Quickshell
 import Quickshell.Wayland
@@ -13,10 +13,12 @@ import Quickshell.Hyprland
 
 Scope { // Scope
     id: root
+    property bool open: false
+    property bool lingers: false // The window is needed until the panel is gone
     property var tabButtonList: [
         {
             "icon": "keyboard",
-            "name": Translation.tr("Keybinds")
+            "name": Translation.tr("Keyboard shortcuts")
         },
         {
             "icon": "experiment",
@@ -26,11 +28,12 @@ Scope { // Scope
 
     Loader {
         id: cheatsheetLoader
-        active: false
+        active: root.open || root.lingers
 
         sourceComponent: PanelWindow { // Window
             id: cheatsheetRoot
             visible: cheatsheetLoader.active
+            readonly property bool leaving: flow.leaving
 
             anchors {
                 top: true
@@ -40,18 +43,22 @@ Scope { // Scope
             }
 
             function hide() {
-                cheatsheetLoader.active = false;
+                root.open = false;
             }
             exclusiveZone: 0
-            implicitWidth: cheatsheetBackground.width + Appearance.sizes.elevationMargin * 2
-            implicitHeight: cheatsheetBackground.height + Appearance.sizes.elevationMargin * 2
             WlrLayershell.namespace: "quickshell:cheatsheet"
-            // Setting this value makes it take its sweet time to open
-            // WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+            // From the start it makes the window take its sweet time to open. Without it Esc and other keys do not come
+            property bool settled: false
+            WlrLayershell.keyboardFocus: settled && !leaving ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+            Timer { running: true; interval: 60; onTriggered: cheatsheetRoot.settled = true }
             color: "transparent"
 
-            mask: Region {
-                item: cheatsheetBackground
+            mask: leaving ? nowhere : shape
+            Region { id: nowhere }
+            Region { // Not `item`: that would count the transform of the drop
+                id: shape
+                x: cheatsheetBackground.x; y: cheatsheetBackground.y
+                width: cheatsheetBackground.width; height: cheatsheetBackground.height
             }
 
             Component.onCompleted: {
@@ -59,6 +66,11 @@ Scope { // Scope
             }
             Component.onDestruction: {
                 GlobalFocusGrab.removeDismissable(cheatsheetRoot);
+                root.lingers = false;
+            }
+            onLeavingChanged: {
+                if (leaving) GlobalFocusGrab.removeDismissable(cheatsheetRoot);
+                else if (root.open) GlobalFocusGrab.addDismissable(cheatsheetRoot);
             }
             Connections {
                 target: GlobalFocusGrab
@@ -70,125 +82,86 @@ Scope { // Scope
             // Background
             StyledRectangularShadow {
                 target: cheatsheetBackground
+                visible: !flow.on
+            }
+            PanelFlow {
+                id: flow
+                target: cheatsheetBackground
+                kind: "sheet"
+                shown: root.open
+                color: Appearance.glass.cheatsheet.color
+                edge: "middle"
+                depth: Appearance.sizes.elevationMargin / 2 // As StyledRectangularShadow
+                onHeldChanged: root.lingers = held
             }
             Rectangle {
                 id: cheatsheetBackground
+                readonly property real padding: 20
+                readonly property real gap: 15
+                // The sizes of the table are known before it is built, so the window does not jump when it comes
+                readonly property int columns: PTable.elements[0].length
+                readonly property int rows: PTable.elements.length + PTable.series.length
+                readonly property real tileSide: Math.min(70, (cheatsheetRoot.screen.width * 0.94 - padding * 2) / columns - 6, (cheatsheetRoot.screen.height * 0.86 - padding * 2 - tabBar.height - gap - 32) / rows - 6)
+
                 anchors.centerIn: parent
-                color: Appearance.glass.cheatsheet.color
-                border.width: 1
+                focus: true
+                color: flow.on ? "transparent" : Appearance.glass.cheatsheet.color
+                layer.enabled: flow.moving
+                layer.smooth: true
+                opacity: flow.contentOpacity
+                transform: flow.contentTransform
+                border.width: flow.on ? 0 : 1
                 border.color: Appearance.colors.colLayer0Border
-                radius: Appearance.apple ? Appearance.rounding.verylarge : Appearance.rounding.windowRounding
-                property real padding: 20
+                radius: Appearance.rounding.verylarge
+                implicitWidth: Math.max(keybindsPage.implicitWidth, columns * (tileSide + 6) - 6) + padding * 2
+                implicitHeight: Math.max(keybindsPage.implicitHeight, rows * (tileSide + 6) - 12 + 32) + tabBar.height + gap + padding * 2
 
                 GlassRim {}
 
-                implicitWidth: cheatsheetColumnLayout.implicitWidth + padding * 2
-                implicitHeight: cheatsheetColumnLayout.implicitHeight + padding * 2
-
+                function show(tab: int): void { swipeView.currentIndex = (tab + root.tabButtonList.length) % root.tabButtonList.length; }
                 Keys.onPressed: event => { // Esc to close
-                    if (event.key === Qt.Key_Escape) {
-                        cheatsheetRoot.hide();
-                    }
-                    if (event.modifiers === Qt.ControlModifier) {
-                        if (event.key === Qt.Key_PageDown) {
-                            tabBar.incrementCurrentIndex();
-                            event.accepted = true;
-                        } else if (event.key === Qt.Key_PageUp) {
-                            tabBar.decrementCurrentIndex();
-                            event.accepted = true;
-                        } else if (event.key === Qt.Key_Tab) {
-                            tabBar.setCurrentIndex((tabBar.currentIndex + 1) % root.tabButtonList.length);
-                            event.accepted = true;
-                        } else if (event.key === Qt.Key_Backtab) {
-                            tabBar.setCurrentIndex((tabBar.currentIndex - 1 + root.tabButtonList.length) % root.tabButtonList.length);
-                            event.accepted = true;
-                        }
-                    }
+                    const ctrl = event.modifiers & Qt.ControlModifier, at = swipeView.currentIndex;
+                    if (event.key === Qt.Key_Escape) cheatsheetRoot.hide();
+                    else if (ctrl && event.key === Qt.Key_PageDown) show(Math.min(at + 1, root.tabButtonList.length - 1));
+                    else if (ctrl && event.key === Qt.Key_PageUp) show(Math.max(at - 1, 0));
+                    else if (ctrl && event.key === Qt.Key_Tab) show(at + 1);
+                    else if (ctrl && event.key === Qt.Key_Backtab) show(at - 1);
+                    else if (at === 0 && event.key === Qt.Key_Left) keybindsPage.scroll(-240);
+                    else if (at === 0 && event.key === Qt.Key_Right) keybindsPage.scroll(240);
+                    else return;
+                    event.accepted = true;
                 }
 
                 WindowControls {
-                    visible: Appearance.apple
-                    focus: Appearance.apple && cheatsheetRoot.visible
                     closeOnly: true
-                    anchors {
-                        top: parent.top
-                        left: parent.left
-                        margins: 12
-                    }
+                    anchors { top: parent.top; left: parent.left; margins: 12 }
                     onCloseRequested: cheatsheetRoot.hide()
                 }
-
-                RippleButton { // Close button
-                    id: closeButton
-                    visible: !Appearance.apple
-                    focus: !Appearance.apple && cheatsheetRoot.visible
-                    implicitWidth: 40
-                    implicitHeight: 40
-                    buttonRadius: Appearance.rounding.full
-                    anchors {
-                        top: parent.top
-                        right: parent.right
-                        topMargin: 20
-                        rightMargin: 20
-                    }
-
-                    onClicked: {
-                        cheatsheetRoot.hide();
-                    }
-
-                    contentItem: MaterialSymbol {
-                        anchors.centerIn: parent
-                        horizontalAlignment: Text.AlignHCenter
-                        font.pixelSize: Appearance.font.pixelSize.title
-                        text: "close"
-                    }
+                STabBar {
+                    id: tabBar
+                    anchors { top: parent.top; topMargin: cheatsheetBackground.padding; horizontalCenter: parent.horizontalCenter }
+                    controlSize: "large"
+                    label: Translation.tr("Tabs")
+                    tabs: root.tabButtonList.map((tab, i) => ({ title: tab.name, icon: tab.icon, value: i }))
+                    selection: swipeView.currentIndex
+                    onPicked: value => cheatsheetBackground.show(value)
                 }
-
-                ColumnLayout { // Real content
-                    id: cheatsheetColumnLayout
-                    anchors.centerIn: parent
+                SwipeView { // Content pages
+                    id: swipeView
+                    anchors { fill: parent; margins: cheatsheetBackground.padding; topMargin: cheatsheetBackground.padding + tabBar.height + cheatsheetBackground.gap }
                     spacing: 10
+                    currentIndex: Persistent.states.cheatsheet.tabIndex
+                    onCurrentIndexChanged: Persistent.states.cheatsheet.tabIndex = currentIndex
+                    clip: true
 
-                    Toolbar {
-                        Layout.alignment: Qt.AlignHCenter
-                        enableShadow: false
-                        colBackground: Appearance.apple ? Appearance.colors.colLayer1 : Appearance.m3colors.m3surfaceContainer
-                        ToolbarTabBar {
-                            id: tabBar
-                            tabButtonList: root.tabButtonList
-
-                            Synchronizer on currentIndex {
-                                property alias source: swipeView.currentIndex
-                            }
-                        }
-                    }
-
-                    SwipeView { // Content pages
-                        id: swipeView
-                        Layout.topMargin: 5
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        spacing: 10
-                        currentIndex: Persistent.states.cheatsheet.tabIndex
-                        onCurrentIndexChanged: {
-                            Persistent.states.cheatsheet.tabIndex = currentIndex;
-                        }
-
-                        implicitWidth: Math.max.apply(null, contentChildren.map(child => child.implicitWidth || 0))
-                        implicitHeight: Math.max.apply(null, contentChildren.map(child => child.implicitHeight || 0))
-
-                        clip: true
-                        layer.enabled: !Appearance.apple
-                        layer.effect: OpacityMask {
-                            maskSource: Rectangle {
-                                width: swipeView.width
-                                height: swipeView.height
-                                radius: Appearance.rounding.small
-                            }
-                        }
-
-                        CheatsheetKeybinds {}
-                        CheatsheetPeriodicTable {}
+                    CheatsheetKeybinds { id: keybindsPage }
+                    Loader { // 126 tiles, only for those who look at them
+                        property bool wanted: false
+                        readonly property bool near: SwipeView.isCurrentItem || swipeView.contentItem.moving
+                        onNearChanged: if (near) wanted = true
+                        Component.onCompleted: if (near) wanted = true
+                        active: wanted
+                        sourceComponent: CheatsheetPeriodicTable { side: cheatsheetBackground.tileSide }
                     }
                 }
             }
@@ -199,15 +172,15 @@ Scope { // Scope
         target: "cheatsheet"
 
         function toggle(): void {
-            cheatsheetLoader.active = !cheatsheetLoader.active;
+            root.open = !root.open;
         }
 
         function close(): void {
-            cheatsheetLoader.active = false;
+            root.open = false;
         }
 
         function open(): void {
-            cheatsheetLoader.active = true;
+            root.open = true;
         }
     }
 
@@ -216,7 +189,7 @@ Scope { // Scope
         description: "Toggles cheatsheet on press"
 
         onPressed: {
-            cheatsheetLoader.active = !cheatsheetLoader.active;
+            root.open = !root.open;
         }
     }
 
@@ -225,7 +198,7 @@ Scope { // Scope
         description: "Opens cheatsheet on press"
 
         onPressed: {
-            cheatsheetLoader.active = true;
+            root.open = true;
         }
     }
 
@@ -234,7 +207,7 @@ Scope { // Scope
         description: "Closes cheatsheet on press"
 
         onPressed: {
-            cheatsheetLoader.active = false;
+            root.open = false;
         }
     }
 }

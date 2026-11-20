@@ -1,12 +1,11 @@
 pragma ComponentBehavior: Bound
 import qs
+import qs.kit
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
-import Qt5Compat.GraphicalEffects
 import QtQuick
-import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
@@ -23,7 +22,6 @@ Item {
     property bool monitorIsFocused: (Hyprland.focusedMonitor?.name == monitor.name)
     property var windows: HyprlandData.windowList
     property var windowByAddress: HyprlandData.windowByAddress
-    property var windowAddresses: HyprlandData.addresses
     property var monitorData: HyprlandData.monitors.find(m => m.id === root.monitor?.id)
     property real scale: Config.options.overview.scale
     property color activeBorderColor: Appearance.colors.colSecondary
@@ -34,10 +32,9 @@ Item {
     property real workspaceImplicitHeight: (monitorData?.transform % 2 === 1) ? 
         ((monitor.width - monitorData?.reserved[1] - monitorData?.reserved[3]) * root.scale / monitor.scale) :
         ((monitor.height - monitorData?.reserved[1] - monitorData?.reserved[3]) * root.scale / monitor.scale)
-    property real largeWorkspaceRadius: Appearance.apple ? Appearance.rounding.verylarge - 10 : Appearance.rounding.large
+    property real largeWorkspaceRadius: Appearance.rounding.verylarge - 10
     property real smallWorkspaceRadius: Appearance.rounding.verysmall
 
-    property real workspaceNumberMargin: 80
     property real workspaceNumberSize: 250 * monitor.scale
     property int workspaceZ: 0
     property int windowZ: 1
@@ -49,9 +46,6 @@ Item {
 
     implicitWidth: overviewBackground.implicitWidth + Appearance.sizes.elevationMargin * 2
     implicitHeight: overviewBackground.implicitHeight + Appearance.sizes.elevationMargin * 2
-
-    property Component windowComponent: OverviewWindow {}
-    property list<OverviewWindow> windowWidgets: []
     
     function getWsRow(ws) {
         // 1-indexed workspace, 0-indexed row
@@ -68,8 +62,23 @@ Item {
         return (Config.options.overview.orderBottomUp ? Config.options.overview.rows - ri - 1 : ri) * Config.options.overview.columns + (Config.options.overview.orderRightLeft ? Config.options.overview.columns - ci - 1 : ci) + 1
     }
 
+    property bool fieldReady: true
+    property real fieldEnd: 0 // The lower edge of the search field, from here. The drop hangs from it
     StyledRectangularShadow {
         target: overviewBackground
+        visible: !flow.on
+    }
+    readonly property alias flow: flow
+    PanelFlow {
+        id: flow
+        target: overviewBackground
+        kind: "search"
+        shown: GlobalStates.overviewOpen && root.fieldReady
+        color: Appearance.glass.search.color
+        edge: "top"
+        button: Qt.size(120, 2) // Only a line: the field is glass, a drop behind it would be seen
+        buttonRadius: 12 // Of the drop as it grows, it cannot be rounder than half of its height
+        gap: overviewBackground.y - root.fieldEnd
     }
     Rectangle { // Background
         id: overviewBackground
@@ -80,8 +89,12 @@ Item {
         implicitWidth: workspaceColumnLayout.implicitWidth + padding * 2
         implicitHeight: workspaceColumnLayout.implicitHeight + padding * 2
         radius: root.largeWorkspaceRadius + padding
-        color: Appearance.apple ? Appearance.glass.search.color : Appearance.colors.colBackgroundSurfaceContainer
-        border.width: Appearance.apple ? 1 : 0
+        color: flow.on ? "transparent" : Appearance.glass.search.color
+        layer.enabled: flow.moving
+        layer.smooth: true
+        opacity: flow.contentOpacity
+        transform: flow.contentTransform
+        border.width: flow.on ? 0 : 1
         border.color: Appearance.colors.colLayer0Border
 
         GlassRim {}
@@ -114,7 +127,8 @@ Item {
 
                             implicitWidth: root.workspaceImplicitWidth
                             implicitHeight: root.workspaceImplicitHeight
-                            color: hoveredWhileDragging ? hoveredWorkspaceColor : defaultWorkspaceColor
+                            color: hoveredWhileDragging || workspaceArea.containsMouse ? hoveredWorkspaceColor : defaultWorkspaceColor
+                            Behavior on color { SFade {} }
                             property bool workspaceAtLeft: colIndex === 0
                             property bool workspaceAtRight: colIndex === Config.options.overview.columns - 1
                             property bool workspaceAtTop: row.index === 0
@@ -126,23 +140,23 @@ Item {
                             border.width: 2
                             border.color: hoveredWhileDragging ? hoveredBorderColor : "transparent"
 
-                            StyledText {
+                            SText {
                                 anchors.centerIn: parent
                                 text: workspace.workspaceValue
-                                font {
-                                    pixelSize: root.workspaceNumberSize * root.scale
-                                    weight: Font.DemiBold
-                                    family: Appearance.apple ? Appearance.font.family.main : Appearance.font.family.expressive
-                                }
-                                color: ColorUtils.transparentize(Appearance.colors.colOnLayer1, 0.8)
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
+                                font.pixelSize: root.workspaceNumberSize * root.scale
+                                weight: 600
+                                color: Theme.label4
                             }
 
                             MouseArea {
                                 id: workspaceArea
                                 anchors.fill: parent
+                                hoverEnabled: true
+                                Accessible.role: Accessible.Button
+                                Accessible.name: Translation.tr("Workspace %1").arg(workspace.workspaceValue)
+                                Accessible.onPressAction: pressed(null)
                                 acceptedButtons: Qt.LeftButton
+                                cursorShape: Qt.PointingHandCursor
                                 onPressed: {
                                     if (root.draggingTargetWorkspace === -1) {
                                         GlobalStates.overviewOpen = false
@@ -179,7 +193,6 @@ Item {
             Repeater { // Window repeater
                 model: ScriptModel {
                     values: {
-                        // console.log(JSON.stringify(ToplevelManager.toplevels.values.map(t => t), null, 2))
                         return ToplevelManager.toplevels.values.filter((toplevel) => {
                             const address = `0x${toplevel.HyprlandToplevel?.address}`
                             var win = windowByAddress[address]
@@ -199,8 +212,6 @@ Item {
                     scale: root.scale
                     widgetMonitor: HyprlandData.monitors.find(m => m.id == root.monitor.id)
                     windowData: windowByAddress[address]
-
-                    property bool atInitPosition: (initX == x && initY == y)
 
                     // Offset on the canvas
                     property int workspaceColIndex: getWsColumn(windowData?.workspace.id)
@@ -254,6 +265,7 @@ Item {
                         onEntered: hovered = true // For hover color change
                         onExited: hovered = false // For hover color change
                         acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                        cursorShape: drag.active ? Qt.ClosedHandCursor : Qt.PointingHandCursor
                         drag.target: parent
                         onPressed: (mouse) => {
                             root.draggingFromWorkspace = windowData?.workspace.id
@@ -262,7 +274,6 @@ Item {
                             window.Drag.source = window
                             window.Drag.hotSpot.x = mouse.x
                             window.Drag.hotSpot.y = mouse.y
-                            // console.log(`[OverviewWindow] Dragging window ${windowData?.address} from position (${window.x}, ${window.y})`)
                         }
                         onReleased: {
                             const targetWorkspace = root.draggingTargetWorkspace
@@ -296,11 +307,7 @@ Item {
                             }
                         }
 
-                        StyledToolTip {
-                            extraVisibleCondition: false
-                            alternativeVisibleCondition: dragArea.containsMouse && !window.Drag.active
-                            text: `${windowData?.title}\n[${windowData?.class}] ${windowData?.xwayland ? "[XWayland] " : ""}`
-                        }
+                        SHelpTag { text: `${window.windowData?.title}\n[${window.windowData?.class}]${window.windowData?.xwayland ? " [XWayland]" : ""}` }
                     }
                 }
             }
@@ -325,24 +332,12 @@ Item {
                 bottomRightRadius: (workspaceAtRight && workspaceAtBottom) ? root.largeWorkspaceRadius : root.smallWorkspaceRadius
                 border.width: 2
                 border.color: root.activeBorderColor
-                Behavior on x {
-                    animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-                }
-                Behavior on y {
-                    animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-                }
-                Behavior on topLeftRadius {
-                    animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
-                }
-                Behavior on topRightRadius {
-                    animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
-                }
-                Behavior on bottomLeftRadius {
-                    animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
-                }
-                Behavior on bottomRightRadius {
-                    animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
-                }
+                Behavior on x { SSpring { response: 0.35; epsilon: 0.5 } }
+                Behavior on y { SSpring { response: 0.35; epsilon: 0.5 } }
+                Behavior on topLeftRadius { NumberAnimation { duration: Theme.duration(200) } }
+                Behavior on topRightRadius { NumberAnimation { duration: Theme.duration(200) } }
+                Behavior on bottomLeftRadius { NumberAnimation { duration: Theme.duration(200) } }
+                Behavior on bottomRightRadius { NumberAnimation { duration: Theme.duration(200) } }
             }
         }
     }

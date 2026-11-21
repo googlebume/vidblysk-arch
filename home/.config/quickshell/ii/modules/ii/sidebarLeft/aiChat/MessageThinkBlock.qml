@@ -1,16 +1,13 @@
 pragma ComponentBehavior: Bound
-
+import qs.kit
 import qs.services
-import qs.modules.common
-import qs.modules.common.widgets
-import qs.modules.common.functions
 import QtQuick
 import QtQuick.Layouts
-import Qt5Compat.GraphicalEffects
 
-Item {
+/** What the model thought before the answer, folded. */
+Rectangle {
     id: root
-    // These are needed on the parent loader
+    readonly property string segmentType: "think"
     property bool editing: false
     property bool renderMarkdown: true
     property bool enableMouseSelection: false
@@ -18,163 +15,61 @@ Item {
     property var messageData: {}
     property bool done: true
     property bool completed: false
-
-    property real thinkBlockBackgroundRounding: Appearance.rounding.small
-    property real thinkBlockHeaderPaddingVertical: 3
-    property real thinkBlockHeaderPaddingHorizontal: 10
-    property real thinkBlockComponentSpacing: 2
-
-    property var collapseAnimation: messageTextBlock.implicitHeight > 40 ? Appearance.animation.elementMoveEnter : Appearance.animation.elementMoveFast
-    property bool collapsed: true /* should be root.completed but its kinda buggy rn so nope */
+    property bool collapsed: true
 
     Layout.fillWidth: true
-    implicitHeight: collapsed ? header.implicitHeight : columnLayout.implicitHeight
-    clip: Appearance.apple // The parts round their own corners
-    layer.enabled: !Appearance.apple
-    layer.effect: OpacityMask {
-        maskSource: Rectangle {
-            width: root.width
-            height: root.height
-            radius: thinkBlockBackgroundRounding
+    implicitHeight: 32 + (collapsed ? 0 : (words.item?.implicitHeight ?? 0) + 12)
+    radius: Theme.radius.control
+    color: Theme.fill2
+    border { width: Theme.increaseContrast ? 1 : 0; color: Theme.controlBorder }
+    clip: true
+    Behavior on implicitHeight { enabled: root.completed; SSpring { response: 0.35; epsilon: 0.5 } }
+
+    SControl {
+        id: head
+        width: parent.width
+        height: 32
+        enabled: root.completed
+        label: title.text
+        Accessible.expandable: true
+        Accessible.expanded: !root.collapsed
+        onClicked: root.collapsed = !root.collapsed
+        plate: Rectangle {
+            parent: head
+            anchors.fill: parent
+            radius: root.radius
+            color: head.down ? Theme.fillPressed : head.hovered ? Theme.fill2 : Qt.alpha(Theme.fill2, 0)
+            Behavior on color { enabled: !head.down; SFade {} }
+            SFocusRing { shown: head.focusVisible; gap: -2 }
+        }
+        SIcon { x: 10; anchors.verticalCenter: parent.verticalCenter; name: "linked_services"; size: 16; color: Theme.label2 }
+        SText { id: title; x: 34; anchors.verticalCenter: parent.verticalCenter; text: root.completed ? Translation.tr("Thought process") : Translation.tr("Thinking…") + "…" }
+        SIcon {
+            visible: root.completed
+            anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
+            name: "keyboard_arrow_down"
+            size: 16
+            color: Theme.label2
+            rotation: root.collapsed ? 0 : 180
+            Behavior on rotation { SSpring { response: 0.35; epsilon: 0.5 } }
         }
     }
-
-    Behavior on implicitHeight {
-        enabled: root.completed ?? false
-        NumberAnimation {
-            duration: collapseAnimation.duration
-            easing.type: collapseAnimation.type
-            easing.bezierCurve: collapseAnimation.bezierCurve
-        }
-    }
-
-    ColumnLayout {
-        id: columnLayout
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        spacing: 0
-
-        Rectangle { // Header background
-            id: header
-            readonly property real cornerRadius: Appearance.apple ? root.thinkBlockBackgroundRounding : 0
-            topLeftRadius: cornerRadius
-            topRightRadius: cornerRadius
-            bottomLeftRadius: root.collapsed ? cornerRadius : 0
-            bottomRightRadius: bottomLeftRadius
-            color: Appearance.colors.colSurfaceContainerHighest
-            Layout.fillWidth: true
-            implicitHeight: thinkBlockTitleBarRowLayout.implicitHeight + thinkBlockHeaderPaddingVertical * 2
-
-            MouseArea { // Click to reveal
-                id: headerMouseArea
-                enabled: root.completed
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                hoverEnabled: true
-                onClicked: {
-                    root.collapsed = !root.collapsed
-                }
-            }
-
-            RowLayout { // Header content
-                id: thinkBlockTitleBarRowLayout
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.leftMargin: thinkBlockHeaderPaddingHorizontal
-                anchors.rightMargin: thinkBlockHeaderPaddingHorizontal
-                spacing: 10
-
-                MaterialSymbol {
-                    Layout.fillWidth: false
-                    Layout.topMargin: 7
-                    Layout.bottomMargin: 7
-                    Layout.leftMargin: 3
-                    text: "linked_services"
-                }
-                StyledText {
-                    id: thinkBlockLanguage
-                    Layout.fillWidth: false
-                    Layout.alignment: Qt.AlignLeft
-                    text: root.completed ? Translation.tr("Thought") : (Translation.tr("Thinking") + ".".repeat(Math.random() * 4))
-                }
-                Item { Layout.fillWidth: true }
-                RippleButton { // Expand button
-                    id: expandButton
-                    visible: root.completed
-                    implicitWidth: 22
-                    implicitHeight: 22
-                    colBackground: headerMouseArea.containsMouse ? Appearance.colors.colLayer2Hover
-                        : ColorUtils.transparentize(Appearance.colors.colLayer2, 1)
-                    colBackgroundHover: Appearance.colors.colLayer2Hover
-                    colRipple: Appearance.colors.colLayer2Active
-
-                    onClicked: { root.collapsed = !root.collapsed }
-                    
-                    contentItem: MaterialSymbol {
-                        anchors.centerIn: parent
-                        text: "keyboard_arrow_down"
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                        iconSize: Appearance.font.pixelSize.normal
-                        color: Appearance.colors.colOnLayer2
-                        rotation: root.collapsed ? 0 : 180
-                        Behavior on rotation {
-                            NumberAnimation {
-                                duration: Appearance.animation.elementMoveFast.duration
-                                easing.type: Appearance.animation.elementMoveFast.type
-                                easing.bezierCurve: Appearance.animation.elementMoveFast.bezierCurve
-                            }
-                        }
-                    }
-
-                }
-                
-            }
-
-        }
-
-        Item {
-            id: content
-            Layout.fillWidth: true
-            implicitHeight: collapsed ? 0 : contentBackground.implicitHeight + thinkBlockComponentSpacing
-            clip: true
-
-            Behavior on implicitHeight {
-                enabled: root.completed ?? false
-                NumberAnimation {
-                    duration: collapseAnimation.duration
-                    easing.type: collapseAnimation.type
-                    easing.bezierCurve: collapseAnimation.bezierCurve
-                }
-            }
-
-            Rectangle {
-                id: contentBackground
-                bottomLeftRadius: header.cornerRadius
-                bottomRightRadius: header.cornerRadius
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                implicitHeight: messageTextBlock.implicitHeight
-                color: Appearance.colors.colLayer2
-
-                // Load data for the message at the correct scope
-                property bool editing: root.editing
-                property bool renderMarkdown: root.renderMarkdown
-                property bool enableMouseSelection: root.enableMouseSelection
-                property var messageData: root.messageData
-                property bool done: root.done
-
-                MessageTextBlock {
-                    id: messageTextBlock
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-                    segmentContent: root.segmentContent
-                }
-            }
+    Loader {
+        id: words
+        x: 10
+        y: 34
+        width: parent.width - 20
+        active: !root.collapsed || root.implicitHeight > 33 || root.editing
+        opacity: root.collapsed ? 0 : 1
+        Behavior on opacity { NumberAnimation { duration: Theme.duration(160) } }
+        sourceComponent: MessageTextBlock {
+            editing: root.editing
+            renderMarkdown: root.renderMarkdown
+            enableMouseSelection: root.enableMouseSelection
+            messageData: root.messageData
+            done: root.done
+            segmentContent: root.segmentContent
+            onEdited: text => root.segmentContent = text
         }
     }
 }

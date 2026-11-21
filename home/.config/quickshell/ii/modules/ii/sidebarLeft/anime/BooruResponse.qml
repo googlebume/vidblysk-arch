@@ -1,234 +1,168 @@
+pragma ComponentBehavior: Bound
 import qs
+import qs.kit
 import qs.services
-import qs.modules.common
 import qs.modules.common.widgets
-import qs.modules.common.functions
-import qs.modules.ii.sidebarLeft
 import QtQuick
-import QtQuick.Controls
-import QtQuick.Layouts
 import Quickshell
-import Quickshell.Hyprland
-import Qt5Compat.GraphicalEffects
 
+/** One answer of an image board: its tags, its pictures in even rows, the way to the next page. */
 Rectangle {
     id: root
     property var responseData
     property var tagInputField
-
     property string previewDownloadPath
     property string downloadPath
     property string nsfwPath
 
-    property real availableWidth: parent.width
+    property real availableWidth: parent?.width ?? 0
     property real rowTooShortThreshold: 190
     property real imageSpacing: 5
     property real responsePadding: 5
+    readonly property bool paged: responseData.page != "" && responseData.page > 0
 
     anchors.left: parent?.left
     anchors.right: parent?.right
-    implicitHeight: columnLayout.implicitHeight + root.responsePadding * 2
+    implicitHeight: column.implicitHeight + responsePadding * 2
+    radius: Theme.radius.card
+    color: Theme.fill2
+    border { width: Theme.increaseContrast ? 1 : 0; color: Theme.controlBorder }
 
-    Component.onCompleted: {
-        // Break property bind to prevent aggressive updates
-        availableWidth = parent.width
-    }
-
-    Connections {
-        target: parent
-        function onWidthChanged() {
-            updateWidthTimer.restart()
-        }
-    }
-
+    Component.onCompleted: availableWidth = width // Not a binding: the rows are not laid out on every frame of a resize
+    onWidthChanged: updateWidthTimer.restart()
     Timer {
         id: updateWidthTimer
         interval: 100
-        onTriggered: {
-            availableWidth = parent.width
-        }
+        onTriggered: root.availableWidth = root.width
     }
 
-    radius: Appearance.rounding.normal
-    color: Appearance.colors.colLayer1
+    function layOut(): var {
+        // Greedily add images to a row as long as rowHeight >= rowTooShortThreshold
+        let i = 0;
+        let rows = [];
+        const responseList = root.responseData.images;
+        const minRowHeight = rowTooShortThreshold;
+        const availableImageWidth = availableWidth - root.imageSpacing - (responsePadding * 2);
 
-    ColumnLayout {
-        id: columnLayout
-        
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.margins: responsePadding
+        while (i < responseList.length) {
+            let row = {
+                height: 0,
+                images: [],
+            };
+            let j = i;
+            let combinedAspect = 0;
+            let rowHeight = 0;
+
+            // Try to add as many images as possible without going below minRowHeight
+            while (j < responseList.length) {
+                combinedAspect += responseList[j].aspect_ratio;
+                // Subtract imageSpacing for each gap between images in the row
+                let imagesInRow = j - i + 1;
+                let totalSpacing = root.imageSpacing * (imagesInRow - 1);
+                let rowAvailableWidth = availableImageWidth - totalSpacing;
+                rowHeight = rowAvailableWidth / combinedAspect;
+                if (rowHeight < minRowHeight) {
+                    combinedAspect -= responseList[j].aspect_ratio;
+                    imagesInRow -= 1;
+                    totalSpacing = root.imageSpacing * (imagesInRow - 1);
+                    rowAvailableWidth = availableImageWidth - totalSpacing;
+                    rowHeight = rowAvailableWidth / combinedAspect;
+                    break;
+                }
+                j++;
+            }
+
+            // If we couldn't add any image (shouldn't happen), add at least one
+            if (j === i) {
+                row.images.push(responseList[i]);
+                row.height = availableImageWidth / responseList[i].aspect_ratio;
+                rows.push(row);
+                i++;
+            } else {
+                for (let k = i; k < j; k++) {
+                    row.images.push(responseList[k]);
+                }
+                // Recalculate spacing for the final row
+                let imagesInRow = j - i;
+                let totalSpacing = root.imageSpacing * (imagesInRow - 1);
+                let rowAvailableWidth = availableImageWidth - totalSpacing;
+                row.height = rowAvailableWidth / combinedAspect;
+                rows.push(row);
+                i = j;
+            }
+        }
+        return rows;
+    }
+
+    Column {
+        id: column
+        x: root.responsePadding
+        y: root.responsePadding
+        width: parent.width - x * 2
         spacing: root.imageSpacing
 
-        RowLayout { // Header
-            Rectangle { // Provider name
-                id: providerNameWrapper
-                color: Appearance.colors.colSecondaryContainer
-                radius: Appearance.rounding.small
-                implicitWidth: providerName.implicitWidth + 10 * 2
-                implicitHeight: Math.max(providerName.implicitHeight + 5 * 2, 30)
-                Layout.alignment: Qt.AlignVCenter
-
-                StyledText {
-                    id: providerName
-                    anchors.centerIn: parent
-                    font.pixelSize: Appearance.font.pixelSize.large
-                    color: Appearance.m3colors.m3onSecondaryContainer
-                    text: Booru.providers[root.responseData.provider].name
-                }
-            }
-            Item { Layout.fillWidth: true }
-            Item { // Page number
-                visible: root.responseData.page != "" && root.responseData.page > 0
-                implicitWidth: Math.max(pageNumber.implicitWidth + 10 * 2, 30)
-                implicitHeight: pageNumber.implicitHeight + 5 * 2
-                Layout.alignment: Qt.AlignVCenter
-
-                StyledText {
-                    id: pageNumber
-                    anchors.centerIn: parent
-                    font.pixelSize: Appearance.font.pixelSize.smaller
-                    color: Appearance.colors.colOnLayer2
-                    // text: `Page ${root.responseData.page}`
-                    text: Translation.tr("Page %1").arg(root.responseData.page)
-                }
+        Item {
+            width: parent.width
+            height: 28
+            SText { x: 8; anchors.verticalCenter: parent.verticalCenter; emphasized: true; text: Booru.providers[root.responseData.provider].name }
+            SText {
+                visible: root.paged
+                anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                level: "secondary"
+                style: "subheadline"
+                text: Translation.tr("Page %1").arg(root.responseData.page)
             }
         }
-
-        StyledFlickable { // Tag strip
-            id: tagsFlickable
+        StyledFlickable {
+            width: parent.width
+            height: tags.height
             visible: root.responseData.tags.length > 0
-            Layout.alignment: Qt.AlignLeft
-            Layout.fillWidth: true
-            implicitHeight: tagRowLayout.implicitHeight
-            contentWidth: tagRowLayout.implicitWidth
-
+            contentWidth: tags.width
             clip: true
-            layer.enabled: !Appearance.apple
-            layer.effect: OpacityMask {
-                maskSource: Rectangle {
-                    width: tagsFlickable.width
-                    height: tagsFlickable.height
-                    radius: Appearance.rounding.small
-                }
-            }
-
-            Behavior on implicitHeight {
-                animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
-            }
-
-            RowLayout {
-                id: tagRowLayout
-                Layout.alignment: Qt.AlignBottom
-
+            Row {
+                id: tags
+                spacing: 4
                 Repeater {
-                    id: tagRepeater
                     model: root.responseData.tags
-
-                    ApiCommandButton {
-                        Layout.fillWidth: false
-                        buttonText: modelData
-                        onClicked: {
-                            if(root.tagInputField.text.length !== 0) root.tagInputField.text += " "
-                            root.tagInputField.text += modelData
-                        }
+                    SButton {
+                        required property var modelData
+                        controlSize: "small"
+                        height: 24
+                        borderShape: "capsule"
+                        text: modelData
+                        onTriggered: root.tagInputField.setText((root.tagInputField.text.length !== 0 ? root.tagInputField.text + " " : "") + modelData)
                     }
                 }
-                
             }
         }
-
-        StyledText { // Message
-            id: messageText
-            Layout.fillWidth: true
+        SText {
             visible: root.responseData.message.length > 0
-            font.pixelSize: Appearance.font.pixelSize.small
-            color: Appearance.colors.colOnLayer1
+            x: 8
+            width: parent.width - 16
+            bottomPadding: 6
             text: root.responseData.message
             wrapMode: Text.WordWrap
-            Layout.margins: responsePadding
             textFormat: Text.MarkdownText
-            onLinkActivated: (link) => {
-                Qt.openUrlExternally(link)
-                GlobalStates.sidebarLeftOpen = false
+            onLinkActivated: link => {
+                Qt.openUrlExternally(link);
+                GlobalStates.sidebarLeftOpen = false;
             }
-            PointingHandLinkHover {}
+            HoverHandler { cursorShape: parent.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor }
         }
-
         Repeater {
-            model: ScriptModel {
-                values: {
-                    // Greedily add images to a row as long as rowHeight >= rowTooShortThreshold
-                    let i = 0;
-                    let rows = [];
-                    const responseList = root.responseData.images;
-                    const minRowHeight = rowTooShortThreshold;
-                    const availableImageWidth = availableWidth - root.imageSpacing - (responsePadding * 2);
-
-                    while (i < responseList.length) {
-                        let row = {
-                            height: 0,
-                            images: [],
-                        };
-                        let j = i;
-                        let combinedAspect = 0;
-                        let rowHeight = 0;
-
-                        // Try to add as many images as possible without going below minRowHeight
-                        while (j < responseList.length) {
-                            combinedAspect += responseList[j].aspect_ratio;
-                            // Subtract imageSpacing for each gap between images in the row
-                            let imagesInRow = j - i + 1;
-                            let totalSpacing = root.imageSpacing * (imagesInRow - 1);
-                            let rowAvailableWidth = availableImageWidth - totalSpacing;
-                            rowHeight = rowAvailableWidth / combinedAspect;
-                            if (rowHeight < minRowHeight) {
-                                combinedAspect -= responseList[j].aspect_ratio;
-                                imagesInRow -= 1;
-                                totalSpacing = root.imageSpacing * (imagesInRow - 1);
-                                rowAvailableWidth = availableImageWidth - totalSpacing;
-                                rowHeight = rowAvailableWidth / combinedAspect;
-                                break;
-                            }
-                            j++;
-                        }
-
-                        // If we couldn't add any image (shouldn't happen), add at least one
-                        if (j === i) {
-                            row.images.push(responseList[i]);
-                            row.height = availableImageWidth / responseList[i].aspect_ratio;
-                            rows.push(row);
-                            i++;
-                        } else {
-                            for (let k = i; k < j; k++) {
-                                row.images.push(responseList[k]);
-                            }
-                            // Recalculate spacing for the final row
-                            let imagesInRow = j - i;
-                            let totalSpacing = root.imageSpacing * (imagesInRow - 1);
-                            let rowAvailableWidth = availableImageWidth - totalSpacing;
-                            row.height = rowAvailableWidth / combinedAspect;
-                            rows.push(row);
-                            i = j;
-                        }
-                    }
-                    return rows;
-                }
-            }
-            delegate: RowLayout {
+            model: ScriptModel { values: root.layOut() }
+            delegate: Row {
                 id: imageRow
                 required property var modelData
-                property var rowHeight: modelData.height
                 spacing: root.imageSpacing
-
                 Repeater {
-                    model: modelData.images
+                    model: imageRow.modelData.images
                     delegate: BooruImage {
                         required property var modelData
                         imageData: modelData
-                        rowHeight: imageRow.rowHeight
-                        imageRadius: imageRow.modelData.images.length == 1 ? 50 : Appearance.rounding.normal
+                        bounds: root
+                        rowHeight: imageRow.modelData.height
+                        imageRadius: Math.max(Theme.radius.small, Theme.concentric(root.radius, root.responsePadding))
                         // Download manually to reduce redundant requests or make sure downloading works
                         manualDownload: ["danbooru", "waifu.im", "t.alcy.cc", "konachan"].includes(root.responseData.provider)
                         previewDownloadPath: root.previewDownloadPath
@@ -238,49 +172,15 @@ Rectangle {
                 }
             }
         }
-
-        RippleButton { // Next page button
-            id: button
-            property string buttonText
-            visible: root.responseData.page != "" && root.responseData.page > 0
-
-            Layout.alignment: Qt.AlignRight
-            implicitHeight: 30
-            leftPadding: 10
-            rightPadding: 5
-
-            onClicked: {
-                tagInputField.text = `${responseData.tags.join(" ")} ${parseInt(root.responseData.page) + 1}`
-                tagInputField.accept()
-            }
-
-            buttonRadius: Appearance.rounding.small
-            colBackground: Appearance.colors.colSurfaceContainerHighest
-            colBackgroundHover: Appearance.colors.colSurfaceContainerHighestHover
-            colRipple: Appearance.colors.colSurfaceContainerHighestActive            
-
-            contentItem: Item {
-                anchors.fill: parent
-                implicitHeight: nextPageRow.implicitHeight
-                implicitWidth: nextPageRow.implicitWidth
-
-                RowLayout {
-                    id: nextPageRow
-                    anchors.centerIn: parent
-                    spacing: 0
-                    StyledText {
-                        Layout.alignment: Qt.AlignVCenter
-                        verticalAlignment: Text.AlignVCenter
-                        text: "Next page"
-                        color: Appearance.m3colors.m3onSurface
-                    }
-                    MaterialSymbol {
-                        Layout.alignment: Qt.AlignVCenter
-                        iconSize: Appearance.font.pixelSize.larger
-                        color: Appearance.m3colors.m3onSurface
-                        text: "chevron_right"
-                    }
-                }
+        SButton {
+            visible: root.paged
+            anchors.right: parent.right
+            icon: "chevron_right"
+            iconPosition: "trailing"
+            text: Translation.tr("Next page")
+            onTriggered: {
+                root.tagInputField.text = `${root.responseData.tags.join(" ")} ${parseInt(root.responseData.page) + 1}`;
+                root.tagInputField.accept();
             }
         }
     }

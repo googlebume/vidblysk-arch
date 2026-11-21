@@ -1,18 +1,16 @@
+pragma ComponentBehavior: Bound
+import qs.kit
 import qs.services
 import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.utils
-import qs.modules.common.widgets
-import QtQml
+import qs.modules.ii.wallpaperSelector
 import QtQuick
-import QtQuick.Controls
-import QtQuick.Layouts
-import Qt5Compat.GraphicalEffects
 import Quickshell
-import Quickshell.Io
 import Quickshell.Hyprland
 
-Button {
+/** A picture of a board with its menu: the button in the corner, or the right click. */
+SControl {
     id: root
     property var imageData
     property var rowHeight
@@ -22,166 +20,107 @@ Button {
     property string nsfwPath
     property string fileName: decodeURIComponent((imageData.file_url).substring((imageData.file_url).lastIndexOf('/') + 1))
     property string filePath: `${root.previewDownloadPath}/${root.fileName}`
-    property int maxTagStringLineLength: 50
-    property real imageRadius: Appearance.rounding.small
-
+    property real imageRadius: Theme.radius.control
     property bool showActions: false
+    property Item bounds: null // The panel takes clicks only over itself, a menu must not hang out of it
+    property real shownRatio: imageData.aspect_ratio
+
+    implicitWidth: rowHeight * shownRatio
+    implicitHeight: rowHeight
+    label: imageData.tags || fileName
+    acceptedButtons: Qt.LeftButton | Qt.RightButton
+    onClicked: openMenu()
+    onRightClicked: openMenu()
+
+    function openMenu(): void {
+        menu.active = true;
+        if (!bounds) { menu.item.open(button); return; }
+        const corner = button.mapToItem(bounds, 0, button.height + 4);
+        menu.item.openAt(bounds, Math.max(0, Math.min(corner.x, bounds.width - menu.item.roomNeeded)), corner.y);
+    }
+    function visit(address: string): void {
+        Hyprland.dispatch("hl.config({cursor = {no_warps = true}})");
+        Qt.openUrlExternally(address);
+        Hyprland.dispatch("hl.config({cursor = {no_warps = false}})");
+    }
+    function download(): void {
+        const quote = StringUtils.shellSingleQuoteEscape;
+        const folder = imageData.is_nsfw ? nsfwPath : downloadPath;
+        const agent = Config.options?.networking?.userAgent ?? "";
+        const header = agent ? ` -H 'User-Agent: ${quote(agent)}'` : "";
+        Quickshell.execDetached(["bash", "-c",
+            `mkdir -p '${folder}' && curl '${quote(imageData.file_url)}'${header} -o '${folder}/${quote(fileName)}' && notify-send '${quote(Translation.tr("Download complete"))}' '${folder}/${quote(fileName)}' -a '${quote(Translation.tr("Shell"))}'`
+        ]);
+    }
+
     ImageDownloaderProcess {
-        id: imageDownloader
         running: root.manualDownload
         filePath: root.filePath
         sourceUrl: root.imageData.preview_url ?? root.imageData.sample_url
         onDone: (path, width, height) => {
-            imageObject.source = ""
-            imageObject.source = path
-            if (!modelData.width || !modelData.height) {
-                modelData.width = width
-                modelData.height = height
-                modelData.aspect_ratio = width / height
-            }
+            picture.source = "";
+            picture.source = path;
+            if (root.imageData.width && root.imageData.height) return;
+            root.imageData.width = width;
+            root.imageData.height = height;
+            root.imageData.aspect_ratio = root.shownRatio = width / height;
         }
     }
-
-    StyledToolTip {
-        text: `${StringUtils.wordWrap(root.imageData.tags, root.maxTagStringLineLength)}`
+    Image {
+        id: picture
+        visible: false
+        asynchronous: true
+        source: root.imageData.preview_url ?? ""
+        sourceSize.height: Math.ceil(root.rowHeight * 1.5)
     }
-
-    padding: 0
-    implicitWidth: root.rowHeight * modelData.aspect_ratio
-    implicitHeight: root.rowHeight
-
-    background: Rectangle {
-        implicitWidth: root.rowHeight * modelData.aspect_ratio
-        implicitHeight: root.rowHeight
-        radius: imageRadius
-        color: Appearance.colors.colLayer2
-    }
-
-    contentItem: Item {
+    Rectangle {
         anchors.fill: parent
-
-        StyledImage {
-            id: imageObject
+        radius: root.imageRadius
+        color: Theme.fill2
+        visible: picture.status !== Image.Ready
+        SSpinner { anchors.centerIn: parent; visible: picture.status === Image.Loading || root.manualDownload && picture.status === Image.Null; running: visible }
+        SIcon { anchors.centerIn: parent; visible: picture.status === Image.Error && !root.manualDownload; name: "broken_image"; size: 26; color: Theme.label3 }
+    }
+    RoundedImage {
+        anchors.fill: parent
+        source: picture
+        radius: root.imageRadius
+        opacity: root.down ? 0.8 : 1
+    }
+    SFocusRing { shown: root.focusVisible; targetRadius: root.imageRadius }
+    SHelpTag { text: root.imageData.tags ?? "" }
+    Rectangle { // The picture under it may be of any color
+        x: parent.width - width - 8
+        y: 8
+        width: 28
+        height: 28
+        radius: height / 2
+        color: Qt.alpha(Theme.raisedBg, 0.8)
+        SButton {
+            id: button
             anchors.fill: parent
-            width: root.rowHeight * modelData.aspect_ratio
-            height: root.rowHeight
-            fillMode: Image.PreserveAspectFit
-            source: modelData.preview_url
-
-            layer.enabled: true
-            layer.effect: OpacityMask {
-                maskSource: Rectangle {
-                    width: root.rowHeight * modelData.aspect_ratio
-                    height: root.rowHeight
-                    radius: imageRadius
-                }
-            }
+            borderShape: "circle"
+            icon: "more_vert"
+            focusable: false // The picture opens the same menu
+            label: Translation.tr("Actions")
+            onTriggered: root.openMenu()
         }
-
-        RippleButton {
-            id: menuButton
-            anchors.top: parent.top
-            anchors.right: parent.right
-            property real buttonSize: 30
-            anchors.margins: Math.max(root.imageRadius - buttonSize / 2, 8)
-            implicitHeight: buttonSize
-            implicitWidth: buttonSize
-
-            buttonRadius: Appearance.rounding.full
-            colBackground: ColorUtils.transparentize(Appearance.m3colors.m3surface, 0.3)
-            colBackgroundHover: ColorUtils.transparentize(ColorUtils.mix(Appearance.m3colors.m3surface, Appearance.m3colors.m3onSurface, 0.8), 0.2)
-            colRipple: ColorUtils.transparentize(ColorUtils.mix(Appearance.m3colors.m3surface, Appearance.m3colors.m3onSurface, 0.6), 0.1)
-
-            contentItem: MaterialSymbol {
-                horizontalAlignment: Text.AlignHCenter
-                iconSize: Appearance.font.pixelSize.large
-                color: Appearance.m3colors.m3onSurface
-                text: "more_vert"
-            }
-
-            onClicked: {
-                root.showActions = !root.showActions
-            }
-        }
-
-        Loader {
-            id: contextMenuLoader
-            active: root.showActions
-            anchors.top: menuButton.bottom
-            anchors.right: parent.right
-            anchors.margins: 8
-
-            sourceComponent: Item {
-                width: contextMenu.width
-                height: contextMenu.height
-
-                StyledRectangularShadow {
-                    target: contextMenu
-                }
-                Rectangle {
-                    id: contextMenu
-                    anchors.centerIn: parent
-                    opacity: root.showActions ? 1 : 0
-                    visible: opacity > 0
-                    radius: Appearance.rounding.small
-                    color: Appearance.m3colors.m3surfaceContainer
-                    implicitHeight: contextMenuColumnLayout.implicitHeight + radius * 2
-                    implicitWidth: contextMenuColumnLayout.implicitWidth
-
-                    Behavior on opacity {
-                        NumberAnimation {
-                            duration: Appearance.animation.elementMoveFast.duration
-                            easing.type: Appearance.animation.elementMoveFast.type
-                            easing.bezierCurve: Appearance.animation.elementMoveFast.bezierCurve
-                        }
-                    }
-
-                    ColumnLayout {
-                        id: contextMenuColumnLayout
-                        anchors.centerIn: parent
-                        spacing: 0
-
-                        MenuButton {
-                            id: openFileLinkButton
-                            Layout.fillWidth: true
-                            buttonText: Translation.tr("Open file link")
-                            onClicked: {
-                                root.showActions = false
-                                Hyprland.dispatch("hl.config({cursor = {no_warps = true}})")
-                                Qt.openUrlExternally(root.imageData.file_url)
-                                Hyprland.dispatch("hl.config({cursor = {no_warps = false}})")
-                            }
-                        }
-                        MenuButton {
-                            id: sourceButton
-                            visible: root.imageData.source && root.imageData.source.length > 0
-                            Layout.fillWidth: true
-                            buttonText: Translation.tr("Go to source (%1)").arg(StringUtils.getDomain(root.imageData.source))
-                            enabled: root.imageData.source && root.imageData.source.length > 0
-                            onClicked: {
-                                root.showActions = false
-                                Hyprland.dispatch("hl.config({cursor = {no_warps = true}})")
-                                Qt.openUrlExternally(root.imageData.source)
-                                Hyprland.dispatch("hl.config({cursor = {no_warps = false}})")
-                            }
-                        }
-                        MenuButton {
-                            id: downloadButton
-                            Layout.fillWidth: true
-                            buttonText: Translation.tr("Download")
-                            onClicked: {
-                                root.showActions = false;
-                                const targetPath = root.imageData.is_nsfw ? root.nsfwPath : root.downloadPath;
-                                const userAgent = Config.options?.networking?.userAgent ?? ""
-                                const userAgentHeader = userAgent ? ` -H 'User-Agent: ${StringUtils.shellSingleQuoteEscape(userAgent)}'` : ""
-                                Quickshell.execDetached(["bash", "-c", 
-                                    `mkdir -p '${targetPath}' && curl '${StringUtils.shellSingleQuoteEscape(root.imageData.file_url)}'${userAgentHeader} -o '${targetPath}/${root.fileName}' && notify-send '${Translation.tr("Download complete")}' '${root.downloadPath}/${root.fileName}' -a 'Shell'`
-                                ])
-                            }
-                        }
-                    }
-                }
-            }
+    }
+    Loader { // Most pictures never open theirs
+        id: menu
+        active: false
+        sourceComponent: SMenu {
+            opaque: true // It lies over the pictures
+            label: root.fileName
+            readonly property real roomNeeded: widest.width + 72 // The width of an open menu is not public
+            readonly property TextMetrics widest: TextMetrics { font.family: Theme.fontFamily; font.pixelSize: Theme.textSize("body"); text: root.imageData.source ? Translation.tr("Open the source page (%1)").arg(StringUtils.getDomain(root.imageData.source)) : Translation.tr("Open the file link") }
+            onOpened: root.showActions = true
+            onClosed: root.showActions = false
+            items: [
+                { text: Translation.tr("Open the file link"), icon: "open_in_new", action: () => root.visit(root.imageData.file_url) },
+                { text: Translation.tr("Open the source page (%1)").arg(StringUtils.getDomain(root.imageData.source ?? "")), icon: "link", hidden: !root.imageData.source, action: () => root.visit(root.imageData.source) },
+                { text: Translation.tr("Download"), icon: "download", action: () => root.download() },
+            ]
         }
     }
 }

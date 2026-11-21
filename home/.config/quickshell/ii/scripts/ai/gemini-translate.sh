@@ -13,7 +13,8 @@ SHELL_CONFIG_FILE="${SHELL_CONFIG_DIR}/config.json"
 TRANSLATIONS_DIR="${SCRIPT_DIR}/../../translations"
 TRANSLATIONS_TARGET_DIR="${SHELL_CONFIG_DIR}/translations"
 SOURCE_LOCALE="en_US"
-NOTIFICATION_APP_NAME="Shell"
+source "$SCRIPT_DIR/../ui_text.sh"
+NOTIFICATION_APP_NAME="$(ui_text "Shell")"
 TARGET_LOCALE="$1"
 MODEL="${2:-${GEMINI_MODEL:-gemini-2.5-flash}}"
 
@@ -49,7 +50,7 @@ payload=$(jq -n \
 API_KEY=$(secret-tool lookup 'application' 'illogical-impulse' | jq -r '.apiKeys.gemini')
 
 # Notify start
-notify-send "Translation started" "Will take 2 minutes, and you'll be notified when it's done, so feel free to do something else in the meantime." -a "$NOTIFICATION_APP_NAME"
+notify-send "$(ui_text "Translation started")" "$(ui_text "This takes approximately 2 minutes. A notification appears at the end.")" -a "$NOTIFICATION_APP_NAME"
 
 # Make the request
 response=$(curl "https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent" \
@@ -62,4 +63,4 @@ response=$(curl "https://generativelanguage.googleapis.com/v1beta/models/${MODEL
 # Write the result
 echo "$response" | jq -r '.candidates[0].content.parts[0].text' > "${TRANSLATIONS_TARGET_DIR}/${TARGET_LOCALE}.json"
 jq --arg locale "$TARGET_LOCALE" '.language.ui = $locale' "$SHELL_CONFIG_FILE" > "${SHELL_CONFIG_FILE}.tmp" && mv "${SHELL_CONFIG_FILE}.tmp" "$SHELL_CONFIG_FILE"
-notify-send "Translation complete" "Enjoy! In case you wanna refine it, the file is in ${TRANSLATIONS_TARGET_DIR}/${TARGET_LOCALE}.json" -a "$NOTIFICATION_APP_NAME"
+notify-send "$(ui_text "Translation complete")" "$(ui_text "You can change the translation in this file: %1" "${TRANSLATIONS_TARGET_DIR}/${TARGET_LOCALE}.json")" -a "$NOTIFICATION_APP_NAME"

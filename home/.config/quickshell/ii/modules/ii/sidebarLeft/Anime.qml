@@ -1,19 +1,18 @@
-import qs
+pragma ComponentBehavior: Bound
+import qs.kit
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
 import qs.modules.ii.sidebarLeft.anime
 import QtQuick
-import QtQuick.Controls
-import QtQuick.Layouts
-import Qt5Compat.GraphicalEffects
 import Quickshell
 
-Item {
+/** Pictures from image boards. Pull the end of the list to get the next page. */
+FocusScope {
     id: root
     property real padding: 4
-
+    property real cardRadius: Theme.radius.card
     property var inputField: tagInputField
     readonly property var responses: Booru.responses
     property string previewDownloadPath: Directories.booruPreviews
@@ -27,7 +26,7 @@ Item {
 
     property bool pullLoading: false
     property int pullLoadingGap: 80
-    property real normalizedPullDistance: Math.max(0, (1 - Math.exp(-booruResponseListView.verticalOvershoot / 50)) * booruResponseListView.dragging)
+    readonly property real pullProgress: booruResponseListView.dragging ? Math.max(0, Math.min(1, booruResponseListView.verticalOvershoot / pullLoadingGap)) : 0
 
     Connections {
         target: Booru
@@ -45,21 +44,21 @@ Item {
     property var allCommands: [
         {
             name: "mode",
-            description: Translation.tr("Set the current API provider"),
+            description: Translation.tr("Select the image source"),
             execute: (args) => {
                 Booru.setProvider(args[0]);
             }
         },
         {
             name: "clear",
-            description: Translation.tr("Clear the current list of images"),
+            description: Translation.tr("Clear the list of images"),
             execute: () => {
                 Booru.clearResponses();
             }
         },
         {
             name: "next",
-            description: Translation.tr("Get the next page of results"),
+            description: Translation.tr("Show the next page of results"),
             execute: () => {
                 if (root.responses.length > 0) {
                     const lastResponse = root.responses[root.responses.length - 1];
@@ -71,14 +70,14 @@ Item {
         },
         {
             name: "safe",
-            description: Translation.tr("Disable NSFW content"),
+            description: Translation.tr("Hide adult content"),
             execute: () => {
                 Persistent.states.booru.allowNsfw = false;
             }
         },
         {
             name: "lewd",
-            description: Translation.tr("Allow NSFW content"),
+            description: Translation.tr("Show adult content"),
             execute: () => {
                 Persistent.states.booru.allowNsfw = true;
             }
@@ -115,456 +114,160 @@ Item {
         }
     }
 
-    onFocusChanged: (focus) => {
-        if (focus) {
-            tagInputField.forceActiveFocus()
+    function scroll(by: real): void {
+        booruResponseListView.contentY = Math.max(0, Math.min(Math.max(0, booruResponseListView.contentHeight - booruResponseListView.height), booruResponseListView.contentY + by));
+    }
+    Keys.onPressed: event => {
+        if (event.modifiers === Qt.NoModifier && (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown)) {
+            scroll(booruResponseListView.height / 2 * (event.key === Qt.Key_PageUp ? -1 : 1));
+            event.accepted = true;
+        } else if (event.modifiers === (Qt.ControlModifier | Qt.ShiftModifier) && event.key === Qt.Key_O) {
+            Booru.clearResponses();
+            event.accepted = true;
+        } else if (!(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) && event.text > " " && event.text !== "\x7f") {
+            tagInputField.focusText(event.text); // Typing anywhere goes to the field
+            event.accepted = true;
         }
     }
 
-    property real pageKeyScrollAmount: booruResponseListView.height / 2
-    Keys.onPressed: (event) => {
-        tagInputField.forceActiveFocus()
-        if (event.modifiers === Qt.NoModifier) {
-            if (event.key === Qt.Key_PageUp) {
-                if (booruResponseListView.atYBeginning) return;
-                booruResponseListView.contentY = Math.max(0, booruResponseListView.contentY - root.pageKeyScrollAmount)
-                event.accepted = true
-            } else if (event.key === Qt.Key_PageDown) {
-                if (booruResponseListView.atYEnd) return;
-                booruResponseListView.contentY = Math.min(booruResponseListView.contentHeight, booruResponseListView.contentY + root.pageKeyScrollAmount)
-                event.accepted = true
+    Timer {
+        id: searchTimer
+        interval: root.tagSuggestionDelay
+        onTriggered: Booru.triggerTagSearch(tagInputField.text.trim().split(/\s+/).pop())
+    }
+    function suggest(text: string): void {
+        searchTimer.stop();
+        if (text.length === 0) {
+            suggestionQuery = "";
+            suggestionList = [];
+        } else if (text.startsWith(`${commandPrefix}mode`)) {
+            suggestionQuery = text.split(" ")[1] ?? "";
+            const alone = text.trim().split(" ").length === 1;
+            suggestionList = Fuzzy.strings(suggestionQuery, Booru.providerList, Config.options.search.sloppy).map(provider => ({
+                name: `${alone ? commandPrefix + "mode " : ""}${provider}`,
+                displayName: Booru.providers[provider].name,
+                description: Booru.providers[provider].description,
+            }));
+        } else if (text.startsWith(commandPrefix)) {
+            suggestionQuery = text;
+            const typed = text.substring(1);
+            let commands = allCommands.filter(cmd => cmd.name.startsWith(typed));
+            if (commands.length === 0 && Config.options.search.sloppy) commands = Levendist.search(allCommands, typed, cmd => cmd.name);
+            suggestionList = commands.map(cmd => ({ name: `${commandPrefix}${cmd.name}`, description: cmd.description }));
+        } else searchTimer.restart();
+    }
+
+    Item {
+        anchors { fill: parent; margins: root.padding; bottomMargin: tagInputField.height + root.padding * 2 }
+        clip: true
+
+        ScrollEdgeFade {
+            z: 1
+            transparency: Appearance.glass.leftSidebar.transparency
+            target: booruResponseListView
+            vertical: true
+        }
+        StyledListView {
+            id: booruResponseListView
+            anchors.fill: parent
+            spacing: 10
+            touchpadScrollFactor: Config.options.interactions.scrolling.touchpadScrollFactor * 1.4
+            mouseScrollFactor: Config.options.interactions.scrolling.mouseScrollFactor * 1.4
+
+            property int lastResponseLength: 0
+            Connections {
+                target: root
+                function onResponsesChanged() {
+                    const last = booruResponseListView.lastResponseLength;
+                    if (root.responses.length > last && last > 0 && root.responses[last].provider !== "system")
+                        booruResponseListView.contentY += root.scrollOnNewResponse;
+                    booruResponseListView.lastResponseLength = root.responses.length;
+                }
+            }
+            model: ScriptModel { values: root.responses }
+            delegate: BooruResponse {
+                required property var modelData
+                responseData: modelData
+                radius: root.cardRadius
+                tagInputField: root.inputField
+                previewDownloadPath: root.previewDownloadPath
+                downloadPath: root.downloadPath
+                nsfwPath: root.nsfwPath
+            }
+            onDragEnded: { // Pull to load more
+                if (verticalOvershoot <= root.pullLoadingGap) return;
+                root.pullLoading = true;
+                root.handleInput(`${root.commandPrefix}next`);
             }
         }
-        if ((event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier) && event.key === Qt.Key_O) {
-            Booru.clearResponses()
+        SContentUnavailable {
+            anchors.fill: parent
+            visible: root.responses.length === 0 && Booru.runningRequests === 0
+            icon: "bookmark_heart"
+            title: Translation.tr("Anime images")
+        }
+        ScrollToBottomButton {
+            z: 3
+            target: booruResponseListView
+        }
+        Rectangle { // Comes with the pulled end of the list and stays while it loads
+            z: 4
+            readonly property bool loading: root.pullLoading || Booru.runningRequests > 0
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: parent.height - height - 20 - (loading ? 0 : root.pullProgress * 20)
+            width: 36
+            height: 36
+            radius: height / 2
+            color: Theme.raisedBg
+            border { width: 1; color: Theme.separator }
+            opacity: loading ? 1 : root.pullProgress
+            visible: opacity > 0
+            scale: loading || Theme.reduceMotion ? 1 : 0.5 + root.pullProgress / 2
+            Behavior on scale { SSpring { response: 0.3; epsilon: 0.001 } }
+            SSpinner { anchors.centerIn: parent; visible: parent.loading; running: visible }
+            SIcon { anchors.centerIn: parent; visible: !parent.loading; name: "arrow_upward"; color: root.pullProgress >= 1 ? Theme.accent : Theme.label2 }
         }
     }
 
-
-    ColumnLayout {
-        id: columnLayout
-        anchors {
-            fill: parent
-            margins: root.padding
-        }
-        spacing: root.padding
-
-        Item {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-
-            clip: Appearance.apple // Cheaper than an offscreen texture
-            layer.enabled: !Appearance.apple
-            layer.effect: OpacityMask {
-                maskSource: Rectangle {
-                    width: swipeView.width
-                    height: swipeView.height
-                    radius: Appearance.rounding.small
+    CommandInput {
+        id: tagInputField
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: root.padding }
+        focus: true
+        radius: root.cardRadius
+        prompt: Translation.tr('Enter tags. Enter “%1” for commands.').arg(root.commandPrefix)
+        suggestions: root.suggestionList
+        onTextChanged: root.suggest(text)
+        onAccepted: text => root.handleInput(text)
+        tools: [
+            SPopUpButton {
+                opaque: true // It opens over the panel itself
+                controlSize: "small"
+                height: 24
+                buttonStyle: "borderless"
+                hugs: true
+                title: Translation.tr("Source")
+                options: Booru.providerList.map(id => ({ text: Booru.providers[id].name, value: id }))
+                selection: Booru.currentProvider
+                onActivated: value => Booru.setProvider(value)
+                SHelpTag {
+                    text: Translation.tr("Source: %1\nTo change it, enter %2mode SOURCE").arg(Booru.providers[Booru.currentProvider].url).arg(root.commandPrefix)
+                }
+            },
+            SToggle {
+                anchors.verticalCenter: parent.verticalCenter
+                controlSize: "small"
+                enabled: Booru.currentProvider !== "zerochan"
+                text: Translation.tr("Adult content")
+                isOn: Persistent.states.booru.allowNsfw && Booru.currentProvider !== "zerochan"
+                onToggled: on => {
+                    Persistent.states.booru.allowNsfw = on;
+                    isOn = Qt.binding(() => Persistent.states.booru.allowNsfw && Booru.currentProvider !== "zerochan");
                 }
             }
-
-            ScrollEdgeFade {
-                z: 1
-                transparency: Appearance.glass.leftSidebar.transparency
-                target: booruResponseListView
-                vertical: true
-            }
-
-            StyledListView { // Booru responses
-                id: booruResponseListView
-                z: 0
-                anchors.fill: parent
-                spacing: 10
-                
-                touchpadScrollFactor: Config.options.interactions.scrolling.touchpadScrollFactor * 1.4
-                mouseScrollFactor: Config.options.interactions.scrolling.mouseScrollFactor * 1.4
-
-                property int lastResponseLength: 0
-                Connections {
-                    target: root
-                    function onResponsesChanged() {
-                        if (root.responses.length > booruResponseListView.lastResponseLength) {
-                            if (booruResponseListView.lastResponseLength > 0 && root.responses[booruResponseListView.lastResponseLength].provider != "system")
-                                booruResponseListView.contentY = booruResponseListView.contentY + root.scrollOnNewResponse
-                            booruResponseListView.lastResponseLength = root.responses.length
-                        }
-                    }
-                }
-
-                model: ScriptModel {
-                    values: root.responses
-                }
-                delegate: BooruResponse {
-                    responseData: modelData
-                    tagInputField: root.inputField
-                    previewDownloadPath: root.previewDownloadPath
-                    downloadPath: root.downloadPath
-                    nsfwPath: root.nsfwPath
-                }
-
-                onDragEnded: { // Pull to load more
-                    const gap = booruResponseListView.verticalOvershoot
-                    if (gap > root.pullLoadingGap) {
-                        root.pullLoading = true
-                        root.handleInput(`${root.commandPrefix}next`)
-                    }
-                }
-            }
-
-            PagePlaceholder {
-                id: placeholderItem
-                z: 2
-                shown: root.responses.length === 0
-                icon: "bookmark_heart"
-                title: Translation.tr("Anime boorus")
-                description: ""
-                shape: MaterialShape.Shape.Bun
-            }
-
-            ScrollToBottomButton {
-                z: 3
-                target: booruResponseListView
-            }
-
-            MaterialLoadingIndicator {
-                id: loadingIndicator
-                z: 4
-                anchors {
-                    horizontalCenter: parent.horizontalCenter
-                    bottom: parent.bottom
-                    bottomMargin: 20 + (root.pullLoading ? 0 : Math.max(0, (root.normalizedPullDistance - 0.5) * 50))
-                    Behavior on bottomMargin {
-                        NumberAnimation {
-                            duration: Appearance.duration(200)
-                            easing.type: Easing.BezierSpline
-                            easing.bezierCurve: Appearance.animationCurves.expressiveFastSpatial
-                        }
-                    }
-                }
-                loading: root.pullLoading || Booru.runningRequests > 0
-                pullProgress: Math.min(1, booruResponseListView.verticalOvershoot / root.pullLoadingGap * booruResponseListView.dragging)
-                scale: root.pullLoading ? 1 : Math.min(1, root.normalizedPullDistance * 2)
-            }
-        }
-
-        DescriptionBox { // Tag suggestion description
-            text: root.suggestionList[tagSuggestions.selectedIndex]?.description ?? ""
-            showArrows: root.suggestionList.length > 1
-        }
-
-        FlowButtonGroup { // Tag suggestions
-            id: tagSuggestions
-            visible: root.suggestionList.length > 0 && tagInputField.text.length > 0
-            property int selectedIndex: 0
-            Layout.fillWidth: true
-            spacing: 5
-
-            Repeater {
-                id: tagSuggestionRepeater
-                model: {
-                    tagSuggestions.selectedIndex = 0
-                    return root.suggestionList.slice(0, 10)
-                }
-                delegate: ApiCommandButton {
-                    id: tagButton
-                    colBackground: tagSuggestions.selectedIndex === index ? Appearance.colors.colSecondaryContainerHover : Appearance.colors.colSecondaryContainer
-                    bounce: false
-                    contentItem: RowLayout {
-                        anchors.centerIn: parent
-                        spacing: 5
-                        StyledText {
-                            Layout.fillWidth: false
-                            font.pixelSize: Appearance.font.pixelSize.small
-                            color: Appearance.colors.colOnSecondaryContainer
-                            horizontalAlignment: Text.AlignRight
-                            text: modelData.displayName ?? modelData.name
-                        }
-                        StyledText {
-                            Layout.fillWidth: false
-                            visible: modelData.count !== undefined
-                            font.pixelSize: Appearance.font.pixelSize.smaller
-                            color: Appearance.colors.colOnSecondaryContainer
-                            horizontalAlignment: Text.AlignLeft
-                            text: modelData.count ?? ""
-                        }
-                    }
-
-                    onHoveredChanged: {
-                        if (tagButton.hovered) {
-                            tagSuggestions.selectedIndex = index;
-                        }
-                    }
-                    onClicked: {
-                        tagSuggestions.acceptTag(modelData.name)
-                    }
-                }
-            }
-
-            function acceptTag(tag) {
-                const words = tagInputField.text.trim().split(/\s+/);
-                if (words.length > 0) {
-                    words[words.length - 1] = tag;
-                } else {
-                    words.push(tag);
-                }
-                const updatedText = words.join(" ") + " ";
-                tagInputField.text = updatedText;
-                tagInputField.cursorPosition = tagInputField.text.length;
-                tagInputField.forceActiveFocus();
-            }
-
-            function acceptSelectedTag() {
-                if (tagSuggestions.selectedIndex >= 0 && tagSuggestions.selectedIndex < tagSuggestionRepeater.count) {
-                    const tag = root.suggestionList[tagSuggestions.selectedIndex].name;
-                    tagSuggestions.acceptTag(tag);
-                }
-            }
-        }
-
-        Rectangle { // Tag input area
-            id: tagInputContainer
-            property real columnSpacing: 5
-            Layout.fillWidth: true
-            radius: Appearance.apple ? Appearance.rounding.normal : Appearance.rounding.normal - root.padding
-            color: Appearance.apple ? Appearance.colors.colLayer1 : Appearance.colors.colLayer2
-            implicitWidth: tagInputField.implicitWidth
-            implicitHeight: Math.max(inputFieldRowLayout.implicitHeight + inputFieldRowLayout.anchors.topMargin 
-                + commandButtonsRow.implicitHeight + commandButtonsRow.anchors.bottomMargin + columnSpacing, 45)
-            border.width: Appearance.apple ? 1 : 0
-            border.color: Appearance.colors.colSeparator
-            clip: true
-
-            Behavior on implicitHeight {
-                animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
-            }
-
-            RowLayout { // Input field and send button
-                id: inputFieldRowLayout
-                anchors.top: parent.top
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.topMargin: 5
-                spacing: 0
-
-                StyledTextArea { // The actual TextArea
-                    id: tagInputField
-                    wrapMode: TextArea.Wrap
-                    Layout.fillWidth: true
-                    padding: 10
-                    color: activeFocus ? Appearance.m3colors.m3onSurface : Appearance.m3colors.m3onSurfaceVariant
-                    renderType: Text.NativeRendering
-                    placeholderText: Translation.tr('Enter tags, or "%1" for commands').arg(root.commandPrefix)
-
-                    background: null
-
-                    property Timer searchTimer: Timer { // Timer for tag suggestions
-                        interval: root.tagSuggestionDelay
-                        repeat: false
-                        onTriggered: {
-                            const inputText = tagInputField.text
-                            const words = inputText.trim().split(/\s+/);
-                            if (words.length > 0) {
-                                Booru.triggerTagSearch(words[words.length - 1]);
-                            }
-                        }
-                    }
-
-                    onTextChanged: { // Handle tag suggestions
-                        if(tagInputField.text.length === 0) {
-                            root.suggestionQuery = ""
-                            root.suggestionList = []
-                            searchTimer.stop();
-                            return
-                        }
-                        if(tagInputField.text.startsWith(`${root.commandPrefix}mode`)) {
-                            root.suggestionQuery = tagInputField.text.split(" ")[1] ?? ""
-                            const providerResults = Fuzzy.strings(root.suggestionQuery, Booru.providerList, Config.options.search.sloppy)
-                            root.suggestionList = providerResults.map(provider => {
-                                return {
-                                    name: `${tagInputField.text.trim().split(" ").length == 1 ? (root.commandPrefix + "mode ") : ""}${provider}`,
-                                    displayName: `${Booru.providers[provider].name}`,
-                                    description: `${Booru.providers[provider].description}`,
-                                }
-                            })
-                            searchTimer.stop();
-                            return
-                        }
-                        if(tagInputField.text.startsWith(root.commandPrefix)) {
-                            root.suggestionQuery = tagInputField.text
-                            const typedCommand = tagInputField.text.substring(1);
-                            let commands = root.allCommands.filter(cmd => cmd.name.startsWith(typedCommand));
-                            if (commands.length === 0 && Config.options.search.sloppy) commands = Levendist.search(root.allCommands, typedCommand, cmd => cmd.name);
-                            root.suggestionList = commands.map(cmd => {
-                                return {
-                                    name: `${root.commandPrefix}${cmd.name}`,
-                                    description: `${cmd.description}`,
-                                }
-                            })
-                            searchTimer.stop();
-                            return
-                        }
-                        searchTimer.restart();
-                    }
-
-                    function accept() {
-                        root.handleInput(text)
-                        text = ""
-                    }
-
-                    Keys.onPressed: (event) => {
-                        if (event.key === Qt.Key_Tab) {
-                            tagSuggestions.acceptSelectedTag();
-                            event.accepted = true;
-                        } else if (event.key === Qt.Key_Up) {
-                            tagSuggestions.selectedIndex = Math.max(0, tagSuggestions.selectedIndex - 1);
-                            event.accepted = true;
-                        } else if (event.key === Qt.Key_Down) {
-                            tagSuggestions.selectedIndex = Math.min(root.suggestionList.length - 1, tagSuggestions.selectedIndex + 1);
-                            event.accepted = true;
-                        } else if ((event.key === Qt.Key_Enter || event.key === Qt.Key_Return)) {
-                            if (event.modifiers & Qt.ShiftModifier) {
-                                // Insert newline
-                                tagInputField.insert(tagInputField.cursorPosition, "\n")
-                                event.accepted = true
-                            } else { // Accept text
-                                const inputText = tagInputField.text
-                                root.handleInput(inputText)
-                                tagInputField.clear()
-                                event.accepted = true
-                            }
-                        }
-                    }
-                }
-
-                RippleButton { // Send button
-                    id: sendButton
-                    Layout.alignment: Qt.AlignTop
-                    Layout.rightMargin: Appearance.apple ? 8 : 5
-                    Layout.topMargin: Appearance.apple ? 5 : 0
-                    implicitWidth: Appearance.apple ? Appearance.sizes.controlHeight : 40
-                    implicitHeight: implicitWidth
-                    buttonRadius: Appearance.apple ? height / 2 : Appearance.rounding.small
-                    enabled: tagInputField.text.length > 0
-                    toggled: enabled
-
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: sendButton.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                        onClicked: {
-                            const inputText = tagInputField.text
-                            root.handleInput(inputText)
-                            tagInputField.clear()
-                        }
-                    }
-
-                    contentItem: MaterialSymbol {
-                        anchors.centerIn: parent
-                        horizontalAlignment: Text.AlignHCenter
-                        iconSize: Appearance.apple ? 18 : 22
-                        color: sendButton.enabled ? Appearance.m3colors.m3onPrimary : Appearance.apple ? Appearance.colors.colOnLayer2 : Appearance.colors.colOnLayer2Disabled
-                        text: "arrow_upward"
-                    }
-                }
-            }
-
-            RowLayout { // Controls
-                id: commandButtonsRow
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: 5
-                anchors.leftMargin: 5
-                anchors.rightMargin: 5
-                spacing: 5
-
-                property var commandsShown: [
-                    {
-                        name: "mode",
-                        sendDirectly: false,
-                    },
-                    {
-                        name: "clear",
-                        sendDirectly: true,
-                    }, 
-                ]
-
-                ApiInputBoxIndicator { // Tool indicator
-                    icon: "api"
-                    text: Booru.providers[Booru.currentProvider].name
-                    tooltipText: Translation.tr("Current API endpoint: %1\nSet it with %2mode PROVIDER")
-                        .arg(Booru.providers[Booru.currentProvider].url)
-                        .arg(root.commandPrefix)
-                }
-
-                StyledText {
-                    font.pixelSize: Appearance.font.pixelSize.large
-                    color: Appearance.colors.colOnLayer1
-                    text: "•"
-                }
-
-                MouseArea { // NSFW toggle
-                    visible: width > 0
-                    implicitWidth: switchesRow.implicitWidth
-                    Layout.fillHeight: true
-
-                    hoverEnabled: true
-                    PointingHandInteraction {}
-                    onClicked: nsfwSwitch.click()
-
-                    RowLayout {
-                        id: switchesRow
-                        spacing: 5
-                        anchors.centerIn: parent
-
-                        StyledText {
-                            Layout.fillHeight: true
-                            Layout.leftMargin: 10
-                            Layout.alignment: Qt.AlignVCenter
-                            font.pixelSize: Appearance.font.pixelSize.smaller
-                            color: nsfwSwitch.enabled ? Appearance.colors.colOnLayer1 : Appearance.m3colors.m3outline
-                            text: Translation.tr("Allow NSFW")
-                        }
-                        StyledSwitch {
-                            id: nsfwSwitch
-                            enabled: Booru.currentProvider !== "zerochan"
-                            scale: 0.6
-                            Layout.alignment: Qt.AlignVCenter
-                            checked: (Persistent.states.booru.allowNsfw && Booru.currentProvider !== "zerochan")
-                            onToggled: Persistent.states.booru.allowNsfw = checked
-                        }
-                    }
-
-                }
-
-                Item { Layout.fillWidth: true }
-
-                ButtonGroup {
-                    padding: 0
-                    Repeater { // Command buttons
-                        id: commandRepeater
-                        model: commandButtonsRow.commandsShown
-                        delegate: ApiCommandButton {
-                            property string commandRepresentation: `${root.commandPrefix}${modelData.name}`
-                            buttonText: commandRepresentation
-                            colBackground: Appearance.apple ? Appearance.colors.colFill : Appearance.colors.colLayer2
-
-                            downAction: () => {
-                                if (modelData.sendDirectly) {
-                                    root.handleInput(commandRepresentation)
-                                } else {
-                                    tagInputField.text = commandRepresentation + " "
-                                    tagInputField.cursorPosition = tagInputField.text.length
-                                    tagInputField.forceActiveFocus()
-                                }
-                                if (modelData.name === "clear") {
-                                    tagInputField.text = ""
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-        }
+        ]
+        shortcuts: [
+            { text: `${root.commandPrefix}mode`, action: () => tagInputField.setText(`${root.commandPrefix}mode `) },
+            { text: `${root.commandPrefix}clear`, intent: "destructive", action: () => { root.handleInput(`${root.commandPrefix}clear`); tagInputField.text = ""; } },
+        ]
     }
 }

@@ -1,18 +1,21 @@
+pragma ComponentBehavior: Bound
+import qs.kit
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
+import qs.modules.ii.sidebarLeft.aiChat
 import qs.modules.ii.sidebarLeft.translator
 import QtQuick
-import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 
 /**
  * Translator widget with the `trans` commandline tool.
  */
-Item {
+FocusScope {
     id: root
+    property real cardRadius: Theme.radius.card
 
     // Sizes
     property real padding: 4
@@ -21,29 +24,12 @@ Item {
     property var inputField: inputCanvas.inputTextArea
 
     // Widget variables
-    property bool translationFor: false // Indicates if the translation is for an autocorrected text
     property string translatedText: ""
     property list<string> languages: []
 
     // Options
     property string targetLanguage: Config.options.language.translator.targetLanguage
     property string sourceLanguage: Config.options.language.translator.sourceLanguage
-    property string hostLanguage: targetLanguage
-
-    // States
-    property bool showLanguageSelector: false
-    property bool languageSelectorTarget: false // true for target language, false for source language
-
-    function showLanguageSelectorDialog(isTargetLang: bool) {
-        root.languageSelectorTarget = isTargetLang;
-        root.showLanguageSelector = true
-    }
-
-    onFocusChanged: (focus) => {
-        if (focus) {
-            root.inputField.forceActiveFocus()
-        }
-    }
 
     Timer {
         id: translateTimer
@@ -51,7 +37,6 @@ Item {
         repeat: false
         onTriggered: () => {
             if (root.inputField.text.trim().length > 0) {
-                // console.log("Translating with command:", translateProc.command);
                 translateProc.running = false;
                 translateProc.buffer = ""; // Clear the buffer
                 translateProc.running = true; // Restart the process
@@ -100,152 +85,89 @@ Item {
         }
     }
 
-    ColumnLayout {
-        anchors {
-            fill: parent
-            margins: root.padding
-        }
+    component Action: SButton {
+        width: 28
+        height: 28
+        buttonStyle: "borderless"
+        borderShape: "circle"
+        SHelpTag { text: parent?.label ?? "" }
+    }
 
-        StyledFlickable {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            contentHeight: contentColumn.implicitHeight
-
-            ColumnLayout {
-                id: contentColumn
-                anchors.fill: parent
-
-                LanguageSelectorButton { // Target language button
-                    id: targetLanguageButton
-                    displayText: root.targetLanguage
-                    onClicked: {
-                        root.showLanguageSelectorDialog(true);
-                    }
-                }
-
-                TextCanvas { // Content translation
-                    id: outputCanvas
-                    isInput: false
-                    placeholderText: Translation.tr("Translation goes here...")
-                    property bool hasTranslation: (root.translatedText.trim().length > 0)
-                    text: hasTranslation ? root.translatedText : ""
-                    GroupButton {
-                        id: copyButton
-                        baseWidth: height
-                        buttonRadius: Appearance.rounding.small
-                        enabled: outputCanvas.displayedText.trim().length > 0
-                        contentItem: MaterialSymbol {
-                            anchors.centerIn: parent
-                            horizontalAlignment: Text.AlignHCenter
-                            iconSize: Appearance.font.pixelSize.larger
-                            text: "content_copy"
-                            color: copyButton.enabled ? Appearance.colors.colOnLayer1 : Appearance.colors.colSubtext
-                        }
-                        onClicked: {
-                            Quickshell.clipboardText = outputCanvas.displayedText
-                        }
-                    }
-                    GroupButton {
-                        id: searchButton
-                        baseWidth: height
-                        buttonRadius: Appearance.rounding.small
-                        enabled: outputCanvas.displayedText.trim().length > 0
-                        contentItem: MaterialSymbol {
-                            anchors.centerIn: parent
-                            horizontalAlignment: Text.AlignHCenter
-                            iconSize: Appearance.font.pixelSize.larger
-                            text: "travel_explore"
-                            color: searchButton.enabled ? Appearance.colors.colOnLayer1 : Appearance.colors.colSubtext
-                        }
-                        onClicked: {
-                            let url = Config.options.search.engineBaseUrl + outputCanvas.displayedText;
-                            for (let site of Config.options.search.excludedSites) {
-                                url += ` -site:${site}`;
-                            }
-                            Qt.openUrlExternally(url);
-                        }
-                    }
-                }
-
-            }    
-        }
-
-        LanguageSelectorButton { // Source language button
-            id: sourceLanguageButton
-            displayText: root.sourceLanguage
-            onClicked: {
-                root.showLanguageSelectorDialog(false);
-            }
-        }
-
-        TextCanvas { // Content input
-            id: inputCanvas
-            isInput: true
-            placeholderText: Translation.tr("Enter text to translate...")
-            onInputTextChanged: {
+    component LanguagePicker: SComboBox { // Letters find the language, there are more than a hundred
+        id: picker
+        required property string language
+        signal picked(string language)
+        x: 4 // Room for the focus ring
+        width: 190
+        title: Translation.tr("Select a language")
+        text: language
+        options: [...root.languages]
+        onSubmitted: finish()
+        onChosen: finish()
+        onActiveFocusChanged: activeFocus ? Qt.callLater(input.selectAll) : finish()
+        function finish(): void { // Only a language from the list
+            if (selection >= 0 && text !== language) {
+                picked(text);
                 translateTimer.restart();
             }
-            GroupButton {
-                id: pasteButton
-                baseWidth: height
-                buttonRadius: Appearance.rounding.small
-                contentItem: MaterialSymbol {
-                    anchors.centerIn: parent
-                    horizontalAlignment: Text.AlignHCenter
-                    iconSize: Appearance.font.pixelSize.larger
-                    text: "content_paste"
-                    color: deleteButton.enabled ? Appearance.colors.colOnLayer1 : Appearance.colors.colSubtext
-                }
-                onClicked: {
-                    root.inputField.text = Quickshell.clipboardText
+            text = Qt.binding(() => language);
+        }
+    }
+
+    StyledFlickable {
+        anchors { left: parent.left; right: parent.right; top: parent.top; bottom: source.top; margins: root.padding; bottomMargin: 10 }
+        contentHeight: result.height
+        clip: true
+        Column {
+            id: result
+            width: parent.width
+            spacing: 8
+            LanguagePicker {
+                language: root.targetLanguage
+                onPicked: language => {
+                    root.targetLanguage = language;
+                    Config.options.language.translator.targetLanguage = language;
                 }
             }
-            GroupButton {
-                id: deleteButton
-                baseWidth: height
-                buttonRadius: Appearance.rounding.small
-                enabled: inputCanvas.inputTextArea.text.length > 0
-                contentItem: MaterialSymbol {
-                    anchors.centerIn: parent
-                    horizontalAlignment: Text.AlignHCenter
-                    iconSize: Appearance.font.pixelSize.larger
-                    text: "close"
-                    color: deleteButton.enabled ? Appearance.colors.colOnLayer1 : Appearance.colors.colSubtext
-                }
-                onClicked: {
-                    root.inputField.text = ""
+            TextCanvas {
+                id: outputCanvas
+                width: parent.width
+                radius: root.cardRadius
+                isInput: false
+                placeholderText: Translation.tr("The translation appears here")
+                text: root.translatedText.trim().length > 0 ? root.translatedText : ""
+                CopyControlButton { width: 28; height: 28; controlSize: "regular"; value: outputCanvas.displayedText }
+                Action {
+                    icon: "travel_explore"
+                    label: Translation.tr("Search the web")
+                    enabled: outputCanvas.displayedText.trim().length > 0
+                    onTriggered: Qt.openUrlExternally(Config.options.search.engineBaseUrl + outputCanvas.displayedText + Config.options.search.excludedSites.map(site => ` -site:${site}`).join(""))
                 }
             }
         }
     }
-
-    Loader {
-        anchors.fill: parent
-        active: root.showLanguageSelector
-        visible: root.showLanguageSelector
-        z: 9999
-        sourceComponent: SelectionDialog {
-            id: languageSelectorDialog
-            titleText: Translation.tr("Select Language")
-            items: root.languages
-            defaultChoice: root.languageSelectorTarget ? root.targetLanguage : root.sourceLanguage
-            onCanceled: () => {
-                root.showLanguageSelector = false;
+    Column {
+        id: source
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: root.padding }
+        spacing: 8
+        LanguagePicker {
+            language: root.sourceLanguage
+            onPicked: language => {
+                root.sourceLanguage = language;
+                Config.options.language.translator.sourceLanguage = language;
             }
-            onSelected: (result) => {
-                root.showLanguageSelector = false;
-                if (!result || result.length === 0) return; // No selection made
-
-                if (root.languageSelectorTarget) {
-                    root.targetLanguage = result;
-                    Config.options.language.translator.targetLanguage = result; // Save to config
-                } else {
-                    root.sourceLanguage = result;
-                    Config.options.language.translator.sourceLanguage = result; // Save to config
-                }
-
-                translateTimer.restart(); // Restart translation after language change
-            }
+        }
+        TextCanvas {
+            id: inputCanvas
+            width: parent.width
+            height: implicitHeight
+            radius: root.cardRadius
+            focus: true
+            isInput: true
+            placeholderText: Translation.tr("Enter the text to translate")
+            onInputTextChanged: translateTimer.restart()
+            Action { icon: "content_paste"; label: Translation.tr("Paste"); onTriggered: root.inputField.text = Quickshell.clipboardText }
+            Action { icon: "close"; intent: "destructive"; label: Translation.tr("Clear"); enabled: inputCanvas.displayedText.length > 0; onTriggered: root.inputField.text = "" }
         }
     }
 }

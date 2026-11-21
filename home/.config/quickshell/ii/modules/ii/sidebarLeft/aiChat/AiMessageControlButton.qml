@@ -1,29 +1,19 @@
-import qs.modules.common
-import qs.modules.common.widgets
-import qs.services
+import qs.kit
 import QtQuick
 
-GroupButton {
+/** A small button in the header of a message or of a code block. */
+SButton {
     id: button
     property string buttonIcon
+    property string toolTip
     property bool activated: false
+    width: 24
+    height: 24
+    controlSize: "small"
+    buttonStyle: "borderless"
+    borderShape: "circle"
+    icon: buttonIcon
+    label: toolTip
     toggled: activated
-    baseWidth: height
-    buttonRadius: Appearance.apple ? height / 2 : Appearance.rounding.small
-    bounce: !Appearance.apple
-    colBackgroundHover: Appearance.apple ? Appearance.colors.colFillHover : Appearance.colors.colSecondaryContainerHover
-    colBackgroundActive: Appearance.apple ? Appearance.colors.colFillActive : Appearance.colors.colSecondaryContainerActive
-
-    contentItem: MaterialSymbol {
-        horizontalAlignment: Text.AlignHCenter
-        iconSize: Appearance.apple ? 16 : Appearance.font.pixelSize.larger
-        text: buttonIcon
-        color: button.activated ? Appearance.m3colors.m3onPrimary :
-            button.enabled ? Appearance.m3colors.m3onSurface :
-            Appearance.colors.colOnLayer1Inactive
-
-        Behavior on color {
-            animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
-        }
-    }
+    SHelpTag { text: button.toolTip }
 }

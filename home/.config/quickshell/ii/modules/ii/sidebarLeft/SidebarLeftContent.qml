@@ -1,122 +1,89 @@
+pragma ComponentBehavior: Bound
+import qs.kit
 import qs.services
 import qs.modules.common
-import qs.modules.common.widgets
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Layouts
-import Qt5Compat.GraphicalEffects
-import Qt.labs.synchronizer
 
-Item {
+FocusScope {
     id: root
     required property var scopeRoot
     property int sidebarPadding: 10
+    property real outerRadius: Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 1
     anchors.fill: parent
+    focus: true
     property bool aiChatEnabled: Config.options.policies.ai !== 0
     property bool translatorEnabled: Config.options.sidebar.translator.enable
     property bool animeEnabled: Config.options.policies.weeb !== 0
     property bool animeCloset: Config.options.policies.weeb === 2
-    property var tabButtonList: [
-        ...(root.aiChatEnabled ? [{"icon": "neurology", "name": Translation.tr("Intelligence")}] : []),
-        ...(root.translatorEnabled ? [{"icon": "translate", "name": Translation.tr("Translator")}] : []),
-        ...((root.animeEnabled && !root.animeCloset) ? [{"icon": "bookmark_heart", "name": Translation.tr("Anime")}] : [])
+    readonly property var pageList: [ // The closet one has a page, but no tab
+        ...(aiChatEnabled ? [{ icon: "neurology", name: Translation.tr("Assistant"), page: aiChat }] : []),
+        ...(translatorEnabled ? [{ icon: "translate", name: Translation.tr("Translator"), page: translator }] : []),
+        ...(!aiChatEnabled && !translatorEnabled && (animeCloset || !animeEnabled) ? [{ name: "", page: placeholder }] : []),
+        ...(animeEnabled ? [{ icon: "bookmark_heart", name: animeCloset ? "" : Translation.tr("Anime"), page: anime }] : []),
     ]
+    property var tabButtonList: pageList.filter(page => page.name !== "")
     property int tabCount: swipeView.count
 
-    function focusActiveItem() {
-        swipeView.currentItem.forceActiveFocus()
+    function focusActiveItem(): void { swipeView.currentItem?.item?.forceActiveFocus(); }
+    function step(by: int): void { swipeView.currentIndex = Math.max(0, Math.min(tabCount - 1, swipeView.currentIndex + by)); }
+
+    Keys.onPressed: event => {
+        const by = event.key === Qt.Key_PageDown ? 1 : event.key === Qt.Key_PageUp ? -1 : 0;
+        if (!by || event.modifiers !== Qt.ControlModifier) return;
+        step(by);
+        event.accepted = true;
     }
 
-    Keys.onPressed: (event) => {
-        if (event.modifiers === Qt.ControlModifier) {
-            if (event.key === Qt.Key_PageDown) {
-                swipeView.incrementCurrentIndex()
-                event.accepted = true;
-            }
-            else if (event.key === Qt.Key_PageUp) {
-                swipeView.decrementCurrentIndex()
-                event.accepted = true;
+    STabBar {
+        id: tabBar
+        visible: root.tabButtonList.length > 0
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: root.sidebarPadding
+        maximumWidth: parent.width - root.sidebarPadding * 2
+        label: Translation.tr("Tabs")
+        tabs: root.tabButtonList.map((tab, i) => ({ title: tab.name, icon: tab.icon, value: i }))
+        selection: swipeView.currentIndex
+        onPicked: value => {
+            swipeView.currentIndex = value;
+            if (!focusVisible) Qt.callLater(root.focusActiveItem); // With the keyboard the focus stays on the tabs
+        }
+        WheelHandler {
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            onWheel: event => root.step(-Math.sign(event.angleDelta.y))
+        }
+    }
+    SwipeView {
+        id: swipeView
+        anchors { fill: parent; margins: root.sidebarPadding; topMargin: tabBar.visible ? tabBar.height + root.sidebarPadding * 2 : root.sidebarPadding }
+        spacing: 10
+        clip: true
+        focus: true
+        activeFocusOnTab: false
+        onCurrentIndexChanged: if (activeFocus) Qt.callLater(root.focusActiveItem)
+        Repeater {
+            model: root.pageList
+            Loader { // Built when it comes into view for the first time
+                id: page
+                required property var modelData
+                property bool wanted: false
+                readonly property bool near: SwipeView.isCurrentItem || swipeView.contentItem.moving
+                onNearChanged: if (near) wanted = true
+                Component.onCompleted: if (near) wanted = true
+                active: wanted
+                focus: SwipeView.isCurrentItem
+                enabled: SwipeView.isCurrentItem // Tab does not go to the hidden page
+                sourceComponent: modelData.page
             }
         }
     }
 
-    ColumnLayout {
-        anchors {
-            fill: parent
-            margins: sidebarPadding
-        }
-        spacing: sidebarPadding
-
-        Rectangle { // Not a Toolbar: that one is glass in the Apple mode, and the sidebar already is
-            visible: tabButtonList.length > 0
-            Layout.alignment: Qt.AlignHCenter
-            readonly property real padding: Appearance.apple ? 2 : 8
-            implicitWidth: tabBar.implicitWidth + padding * 2
-            implicitHeight: tabBar.implicitHeight + padding * 2
-            radius: height / 2
-            color: Appearance.apple ? Appearance.colors.colFill : Appearance.m3colors.m3surfaceContainer
-            ToolbarTabBar {
-                id: tabBar
-                anchors.centerIn: parent
-                tabButtonList: root.tabButtonList
-                currentIndex: swipeView.currentIndex
-            }
-        }
-
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            implicitWidth: swipeView.implicitWidth
-            implicitHeight: swipeView.implicitHeight
-            radius: Appearance.rounding.normal
-            color: Appearance.apple ? "transparent" : Appearance.colors.colLayer1 // Apple: the cards sit right on the glass
-
-            SwipeView { // Content pages
-                id: swipeView
-                anchors.fill: parent
-                spacing: 10
-                currentIndex: tabBar.currentIndex
-
-                clip: true
-                layer.enabled: !Appearance.apple // Clipping is enough there, no need for an offscreen texture
-                layer.effect: OpacityMask {
-                    maskSource: Rectangle {
-                        width: swipeView.width
-                        height: swipeView.height
-                        radius: Appearance.rounding.small
-                    }
-                }
-
-                contentChildren: [
-                    ...(root.aiChatEnabled ? [aiChat.createObject()] : []),
-                    ...(root.translatorEnabled ? [translator.createObject()] : []),
-                    ...((root.tabButtonList.length === 0 || (!root.aiChatEnabled && !root.translatorEnabled && root.animeCloset)) ? [placeholder.createObject()] : []),
-                    ...(root.animeEnabled ? [anime.createObject()] : []),
-                ]
-            }
-        }
-
-        Component {
-            id: aiChat
-            AiChat {}
-        }
-        Component {
-            id: translator
-            Translator {}
-        }
-        Component {
-            id: anime
-            Anime {}
-        }
-        Component {
-            id: placeholder
-            Item {
-                StyledText {
-                    anchors.centerIn: parent
-                    text: root.animeCloset ? Translation.tr("Nothing") : Translation.tr("Enjoy your empty sidebar...")
-                    color: Appearance.colors.colSubtext
-                }
-            }
-        }
+    readonly property real cardRadius: Math.max(Theme.radius.small, Theme.concentric(outerRadius, sidebarPadding))
+    Component { id: aiChat; AiChat { cardRadius: root.cardRadius } }
+    Component { id: translator; Translator { cardRadius: root.cardRadius } }
+    Component { id: anime; Anime { cardRadius: root.cardRadius } }
+    Component {
+        id: placeholder
+        Item { SText { anchors.centerIn: parent; level: "secondary"; text: root.animeCloset ? Translation.tr("The sidebar is empty") : Translation.tr("Turn on its tabs in the settings") } }
     }
 }

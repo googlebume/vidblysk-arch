@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import qs
+import qs.kit
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -7,6 +8,12 @@ import Quickshell.Hyprland
 
 Scope {
     id: root
+    Binding { // The menus of text fields lie over the content of the same window, and Hyprland does not blur that
+        target: Theme
+        property: "glassFill"
+        value: 1
+        when: GlobalStates.screenTranslatorOpen
+    }
 
     function dismiss() {
         GlobalStates.screenTranslatorOpen = false

@@ -1,267 +1,120 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Effects
-import Qt5Compat.GraphicalEffects
 import Quickshell
 
-import qs
-import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.models.gCloud
 import qs.modules.common.utils
 import qs.modules.common.widgets
 import qs.services
+import qs.kit
 
+/** The translated text over the picture of the screen. What it is doing is in `phase` and `statusText`, the panel shows them. */
 Item {
     id: root
 
+    enum Phase { Loading, Error, Empty, Done }
+
     property double scaleFactor: 1
-    property color overlayColor: "#BB000000"
-    property color textColor: "white"
     required property string screenshotPath
+    required property Item picture // The frozen screen, not scaled
 
     readonly property string wikiLink: "https://ii.clsty.link/en/ii-qs/02usage/#setting-it-up" // TODO: write a page for this
     readonly property string textColorDetectionScriptPath: Quickshell.shellPath("scripts/images/text-color-venv.sh")
 
-    property bool loading: true
+    property int phase: ScreenTextOverlay.Phase.Loading
+    property string errorMessage: ""
+    readonly property string statusText: cloudVision.state === GCloudApi.State.Preparing ? Translation.tr("Sending the image")
+        : cloudVision.state === GCloudApi.State.Processing ? Translation.tr("Reading the text")
+        : cloudTrans.state === GCloudApi.State.Preparing ? Translation.tr("Preparing the translation")
+        : cloudTrans.state === GCloudApi.State.Processing ? Translation.tr("Translating")
+        : Translation.tr("Loading…")
+
     property var visionParagraphs: []
     property list<string> translationKeys: []
     property var translation: ({})
-
     function translate(s: string): string {
         return translation[s] ?? s;
     }
 
-    property bool error: false
-    property string errorMessage: ""
-    function showError() {
-        error = true;
-    }
-
-    Component.onCompleted: {
-        if (GoogleCloud.tokenReady && GoogleCloud.tokenError) {
-            root.showError();
-        }
+    function start(): void {
+        phase = ScreenTextOverlay.Phase.Loading;
         cloudVision.annotateImage(screenshotPath);
     }
-
-    function reattemptAsNeeded() {
-        if (root.visionParagraphs == [] && GoogleCloud.tokenReady && !GoogleCloud.tokenError) {
-            root.error = false;
-            cloudVision.annotateImage(root.screenshotPath);
-        }
+    function handleError(message): void {
+        errorMessage = message?.length > 0 ? message : Translation.tr("Add the key of a Google Cloud service account");
+        phase = ScreenTextOverlay.Phase.Error;
+    }
+    Component.onCompleted: {
+        start();
+        if (GoogleCloud.tokenReady && GoogleCloud.tokenError) handleError("");
     }
 
-    Connections {
+    Connections { // A new key
         target: GoogleCloud
         function onTokenReadyChanged() {
-            root.reattemptAsNeeded();
-        }
-    }
-
-    Rectangle {
-        id: loadingOverlay
-        anchors.fill: parent
-        opacity: root.loading ? 1 : 0
-        Behavior on opacity {
-            animation: Appearance.animation.elementMoveSmall.numberAnimation.createObject(this)
-        }
-        color: root.overlayColor
-
-        Column {
-            visible: !root.error
-            anchors.centerIn: parent
-            spacing: 10 * root.scaleFactor
-            MaterialLoadingIndicator {
-                anchors.horizontalCenter: parent.horizontalCenter
-                implicitSize: 100 * root.scaleFactor
-                scale: 1 + ((1 - loadingOverlay.opacity) * 0.5) * root.scaleFactor
-            }
-            StyledText {
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: {
-                    if (cloudVision.state == GCloudApi.State.Preparing)
-                        return Translation.tr("Uploading image");
-                    else if (cloudVision.state == GCloudApi.State.Processing)
-                        return Translation.tr("Reading image");
-                    else if (cloudVision.state == GCloudApi.State.Error)
-                        return Translation.tr("Error");
-                    else if (cloudTrans.state == GCloudApi.State.Preparing)
-                        return Translation.tr("Getting ready to translate");
-                    else if (cloudTrans.state == GCloudApi.State.Processing)
-                        return Translation.tr("Translating");
-                    else
-                        return " ";
-                }
-                font.pixelSize: Appearance.font.pixelSize.small * root.scaleFactor
-                animateChange: true
-                color: root.textColor
-            }
-        }
-
-        Column {
-            visible: root.error
-            anchors.centerIn: parent
-            spacing: 10 * root.scaleFactor
-
-            MaterialShapeWrappedMaterialSymbol {
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: "exclamation"
-                iconSize: 80 * root.scaleFactor
-                padding: 6 * root.scaleFactor
-                color: Appearance.colors.colError
-                colSymbol: Appearance.colors.colOnError
-                shape: Appearance.apple ? MaterialShape.Shape.Circle : MaterialShape.Shape.Sunny
-            }
-            StyledText {
-                anchors.horizontalCenter: parent.horizontalCenter
-                width: Math.min(root.windowWidth / 2, 800) * root.scaleFactor
-                horizontalAlignment: Text.AlignHCenter
-                textFormat: Text.MarkdownText
-                wrapMode: Text.Wrap
-                text: `**${Translation.tr("Screen Translator")}**\n\n${root.errorMessage}\n\n__[${Translation.tr("See setup instructions on the wiki")}](${root.wikiLink})__`
-                font.pixelSize: Appearance.font.pixelSize.small * root.scaleFactor
-                color: root.textColor
-                onLinkActivated: (link) => {
-                    Qt.openUrlExternally(link)
-                    GlobalStates.screenTranslatorOpen = false
-                }
-
-                PointingHandLinkHover {}
-            }
+            if (root.phase === ScreenTextOverlay.Phase.Error && GoogleCloud.tokenReady && !GoogleCloud.tokenError) root.start();
         }
     }
 
     GCloudVisionResult {
         id: gcr
     }
-
-    function handleError(msg) {
-        if (msg?.length > 0) root.errorMessage = msg;
-        else root.errorMessage = Translation.tr("Set your Google Cloud service account key");
-        root.showError();
-    }
-
     GCloudVision {
         id: cloudVision
-        onError: (msg) => {
-            root.handleError(msg);
-        }
+        onError: message => root.handleError(message)
         onFinished: {
             gcr.initializeWithData(outputData);
             root.visionParagraphs = gcr.coherentParagraphs;
-            // print(gcr.coherentParagraphs)
             root.translationKeys = gcr.coherentParagraphs.map(p => p.text);
-            // print("TRANSLATION KEYS:", JSON.stringify(root.translationKeys));
-            cloudTrans.translateStrings(root.translationKeys);
+            if (root.translationKeys.length) cloudTrans.translateStrings(root.translationKeys);
+            else root.phase = ScreenTextOverlay.Phase.Empty;
         }
     }
-
     GCloudTranslate {
         id: cloudTrans
-        onError: (msg) => {
-            root.handleError(msg);
-        }
+        onError: message => root.handleError(message)
         onFinished: {
-            var values = outputData.translations.map(translation => translation.translatedText);
-            const keys = root.translationKeys;
-            root.translation = ({});
-            for (var i = 0; i < keys.length; i++) {
-                Object.assign(root.translation, {
-                    [keys[i]]: values[i]
-                });
-            }
-            // print("TRANSLATION:", JSON.stringify(root.translation));
-            root.loading = false;
+            const translation = {};
+            outputData.translations.forEach((t, i) => translation[root.translationKeys[i]] = t.translatedText);
+            root.translation = translation;
+            root.phase = ScreenTextOverlay.Phase.Done;
         }
     }
 
-    property real windowWidth: QsWindow.window.screen.width
-    property real windowHeight: QsWindow.window.screen.height
-
-    StyledImage {
-        id: screenshotImage
-        z: 1
-        asynchronous: false
-        width: root.windowWidth
-        height: root.windowHeight
-        source: Qt.resolvedUrl(root.screenshotPath)
-        visible: false
-    }
-
-    Item {
-        id: blurMaskItem
-        z: 2
-        width: root.windowWidth
-        height: root.windowHeight
-        layer.enabled: true
-        visible: false
-        Repeater {
-            model: root.loading ? [] : root.visionParagraphs
-            delegate: VisionBoundingBoxRect {
-                readonly property string text: modelData.text
-                readonly property string translatedText: root.translate(text)
-                visible: translatedText != text
-                scaleFactor: 1
+    Loader { // Three textures of the whole screen: only when there is something to cover
+        active: root.phase === ScreenTextOverlay.Phase.Done
+        anchors.fill: parent
+        sourceComponent: Item {
+            Item {
+                id: blurMaskItem
+                width: root.picture.width
+                height: root.picture.height
+                layer.enabled: true
+                visible: false
+                Repeater {
+                    model: root.visionParagraphs
+                    delegate: VisionBoundingBoxRect {
+                        visible: root.translate(modelData.text) !== modelData.text
+                        scaleFactor: 1
+                    }
+                }
             }
-        }
-    }
-
-    // I no longer need these but they were a fucking pain in the ass to figure out so they're staying
-    // GaussianBlur {
-    //     id: blurredImage
-    //     z: 3
-    //     width: root.windowWidth
-    //     height: root.windowHeight
-    //     transformOrigin: Item.TopLeft
-    //     scale: root.scaleFactor
-    //     source: screenshotImage
-    //     radius: 10
-    //     samples: radius * 2 + 1
-    //     visible: false
-    // }
-    // MultiEffect {
-    //     id: blurredImage
-    //     z: 3
-    //     source: screenshotImage
-    //     width: root.windowWidth
-    //     height: root.windowHeight
-    //     transformOrigin: Item.TopLeft
-    //     scale: root.scaleFactor
-
-    //     blurEnabled: true
-    //     blur: 1
-    //     blurMax: 64
-    //     visible: false
-    // }
-
-    MaskMultiEffect {
-        z: 4
-        implicitWidth: parent.width
-        implicitHeight: parent.height
-        width: parent.width
-        height: parent.height
-
-        // Mask
-        source: screenshotImage
-        maskSource: blurMaskItem
-
-        // Blur
-        blurEnabled: true
-        blur: 1
-        blurMax: 50
-        blurMultiplier: root.scaleFactor
-        autoPaddingEnabled: false
-    }
-
-    Item {
-        id: textItems
-        z: 999
-        Repeater {
-            model: root.loading ? [] : root.visionParagraphs
-            // An entry looks like this:
-            delegate: TextItem {}
+            MaskMultiEffect {
+                anchors.fill: parent
+                source: root.picture
+                maskSource: blurMaskItem
+                blurEnabled: true
+                blur: 1
+                blurMax: 50
+                blurMultiplier: root.scaleFactor
+                autoPaddingEnabled: false
+            }
+            Repeater {
+                model: root.visionParagraphs
+                delegate: TextItem {}
+            }
         }
     }
 
@@ -288,7 +141,7 @@ Item {
         y: unscaledY * scaleFactor
         width: unscaledWidth * scaleFactor
         height: unscaledHeight * scaleFactor
-        radius: 4
+        radius: Math.min(Theme.radius.small, height / 4)
     }
 
     component TextItem: VisionBoundingBoxRect {
@@ -298,10 +151,8 @@ Item {
         readonly property string translatedText: root.translate(text)
         visible: translatedText != text
 
-        color: ColorUtils.transparentize(Appearance.colors.colSecondaryContainer, 0.4)
-        Behavior on color {
-            animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
-        }
+        color: Qt.alpha(Theme.raisedBg, 0.6)
+        Behavior on color { SFade {} }
 
         Loader {
             active: ti.visible
@@ -329,9 +180,7 @@ Item {
             text: ti.translatedText
             scaleFactor: root.scaleFactor
 
-            Behavior on color {
-                animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
-            }
+            Behavior on color { SFade {} }
         }
     }
 }

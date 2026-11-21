@@ -1,13 +1,12 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Layouts
-import Qt5Compat.GraphicalEffects
 import Quickshell.Io
-import qs.modules.common
-import qs.modules.common.widgets
+import qs.kit
 import qs.services
+import qs.modules.ii.wallpaperSelector
 
+/** The file of a message: its kind, its path, a preview of a picture. */
 Rectangle {
     id: root
 
@@ -18,7 +17,7 @@ Rectangle {
     property real maxHeight: 200
     property real imageWidth: -1
     property real imageHeight: -1
-    property real scale: Math.min(root.maxHeight / imageHeight, root.width / imageWidth)
+    readonly property real factor: Math.min(1, maxHeight / imageHeight, (width - 20) / imageWidth)
     onFilePathChanged: refresh()
     visible: filePath !== ""
 
@@ -53,105 +52,62 @@ Rectangle {
         }
     }
 
-    // Styles/widgets
-    property real horizontalPadding: 10
-    property real verticalPadding: 10
-    radius: Appearance.rounding.small - anchors.margins
-    color: Appearance.colors.colLayer2
-    implicitHeight: visible ? (contentItem.implicitHeight + verticalPadding * 2) : 0
+    radius: Theme.radius.control
+    color: Theme.fill2
+    implicitHeight: visible ? column.implicitHeight + 16 : 0
+    height: implicitHeight
 
-    ColumnLayout {
-        id: contentItem
-        anchors {
-            fill: parent
-            leftMargin: root.horizontalPadding
-            rightMargin: root.horizontalPadding
-            topMargin: root.verticalPadding
-            bottomMargin: root.verticalPadding
-        }
-
-        RowLayout {
-            MaterialSymbol {
-                Layout.alignment: Qt.AlignTop
-                text: {
-                    if (root.mimeType.startsWith("image/"))
-                        return "image";
-                    if (root.mimeType.startsWith("audio/"))
-                        return "music_note";
-                    if (root.mimeType.startsWith("video/"))
-                        return "movie";
-                    if (root.mimeType === "application/pdf")
-                        return "picture_as_pdf";
-                    if (root.mimeType.startsWith("text/"))
-                        return "description";
-                    return "file_present";
-                }
-                iconSize: Appearance.font.pixelSize.hugeass
+    Column {
+        id: column
+        x: 10
+        y: 8
+        width: parent.width - 20
+        spacing: 8
+        Item {
+            width: parent.width
+            height: Math.max(24, path.implicitHeight)
+            SIcon {
+                y: 2
+                size: 20
+                color: Theme.label2
+                name: root.mimeType.startsWith("image/") ? "image" : root.mimeType.startsWith("audio/") ? "music_note" : root.mimeType.startsWith("video/") ? "movie"
+                    : root.mimeType.startsWith("application/pdf") ? "picture_as_pdf" : root.mimeType.startsWith("text/") ? "description" : "file_present"
             }
-
-            StyledText {
-                Layout.fillWidth: true
-                Layout.topMargin: 4
+            SText {
+                id: path
+                x: 28
+                width: parent.width - x - (remove.visible ? 32 : 0)
+                topPadding: 4
+                style: "subheadline"
+                font.family: Theme.monoFamily
+                wrapMode: Text.WrapAnywhere
                 text: root.filePath
-                font.pixelSize: Appearance.font.pixelSize.smaller
-                font.family: Appearance.font.family.monospace
-                wrapMode: Text.Wrap
             }
-
-            RippleButton {
+            SButton {
+                id: remove
                 visible: root.canRemove
-                Layout.alignment: Qt.AlignTop
-                buttonRadius: Appearance.rounding.full
-                colBackground: Appearance.colors.colLayer2
-                implicitHeight: 28
-                implicitWidth: 28
-                contentItem: MaterialSymbol {
-                    anchors.centerIn: parent
-                    text: "close"
-                    horizontalAlignment: Text.AlignHCenter
-                    iconSize: Appearance.font.pixelSize.larger
-                    color: Appearance.colors.colOnSurfaceVariant
-                }
-
-                onClicked: root.remove()
+                anchors.right: parent.right
+                width: 24
+                height: 24
+                buttonStyle: "borderless"
+                borderShape: "circle"
+                icon: "close"
+                intent: "destructive"
+                label: Translation.tr("Remove")
+                onTriggered: root.remove()
             }
         }
-
-        Loader {
-            id: imagePreviewLoader
-            visible: (root.imageWidth != -1) && (root.imageHeight != -1)
-            Layout.alignment: Qt.AlignHCenter
-            sourceComponent: Item {
-                implicitHeight: root.imageHeight * root.scale
-                implicitWidth: imagePreview.implicitWidth
-                StyledImage {
-                    id: imagePreview
-                    anchors.fill: parent
-                    source: Qt.resolvedUrl(root.filePath)
-                    fillMode: Image.PreserveAspectFit
-                    antialiasing: true
-                    width: root.imageWidth * root.scale
-                    height: root.imageHeight * root.scale
-                    sourceSize.width: root.imageWidth * root.scale
-                    sourceSize.height: root.imageHeight * root.scale
-
-                    layer.enabled: true
-                    layer.effect: OpacityMask {
-                        maskSource: Rectangle {
-                            width: imagePreview.width
-                            height: imagePreview.height
-                            radius: Appearance.rounding.normal
-                        }
-                    }
-
-                    Rectangle {
-                        anchors.fill: parent
-                        color: "transparent"
-                        border.width: 1
-                        border.color: Appearance.colors.colOutlineVariant
-                        radius: Appearance.rounding.normal
-                    }
-                }
+        RoundedImage {
+            visible: root.imageWidth > 0 && root.imageHeight > 0
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: root.imageWidth * root.factor
+            height: root.imageHeight * root.factor
+            radius: Theme.radius.control
+            source: Image {
+                visible: false
+                asynchronous: true
+                source: root.imageWidth > 0 ? Qt.resolvedUrl(root.filePath) : ""
+                sourceSize.width: Math.ceil(root.imageWidth * root.factor * 2)
             }
         }
     }

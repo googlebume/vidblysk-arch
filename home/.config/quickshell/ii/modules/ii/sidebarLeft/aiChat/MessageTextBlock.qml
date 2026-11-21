@@ -1,19 +1,18 @@
 pragma ComponentBehavior: Bound
 
 import qs
+import qs.kit
 import qs.services
 import qs.modules.common
-import qs.modules.common.widgets
-import qs.modules.common.functions
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Hyprland
 
+/** Text of a message: Markdown, formulas become pictures, paragraphs of a coming answer fade in. */
 ColumnLayout {
     id: root
-    // These are needed on the parent loader
+    readonly property string segmentType: "text"
+    signal edited(string text)
     property bool editing: false
     property bool renderMarkdown: true
     property bool enableMouseSelection: false
@@ -72,25 +71,15 @@ ColumnLayout {
     onDoneChanged: {
         renderTimer.restart();
     }
-    onEditingChanged: {
-        if (!editing) {
-            renderLatex()
-        } else {
-            // console.log("Editing mode enabled", segmentContent)
-            root.shownText = segmentContent
-        }
-    }
+    onEditingChanged: if (!editing) { renderedSegmentContent = segmentContent; renderLatex(); }
 
     onSegmentContentChanged: {
-        // console.log("Segment content changed: " + segmentContent);
+        if (editing) return; // The editor has it already
         renderedSegmentContent = segmentContent;
-        if (!root.editing && segmentContent) {
-            root.renderLatex();
-        }
+        if (segmentContent) renderLatex();
     }
 
     onRenderedSegmentContentChanged: {
-        // console.log("Rendered segment content changed: " + renderedSegmentContent);
         if (renderedSegmentContent) {
             root.shownText = renderedSegmentContent;
         }
@@ -102,91 +91,60 @@ ColumnLayout {
     Connections {
         target: LatexRenderer
         function onRenderFinished(hash, imagePath) {
-            const expression = LatexRenderer.processedExpressions[hash];
-            // console.log("Render finished: " + hash + " " + expression);
-            handleRenderedLatex(hash);
+            root.handleRenderedLatex(hash);
         }
     }
 
     spacing: 0
+
+    component Words: TextEdit {
+        Layout.fillWidth: true
+        topPadding: 6
+        bottomPadding: 6
+        readOnly: true
+        selectByMouse: root.enableMouseSelection
+        renderType: Text.NativeRendering
+        font { family: Appearance.font.family.reading; pixelSize: Theme.textSize("body"); hintingPreference: Font.PreferNoHinting } // Without hinting it is not bold
+        selectedTextColor: Theme.label
+        selectionColor: Theme.textSelection
+        wrapMode: TextEdit.Wrap
+        color: root.messageData?.thinking ? Theme.label2 : Theme.label
+    }
+
+    Loader { // The source while it is edited
+        active: root.editing
+        visible: active
+        Layout.fillWidth: true
+        sourceComponent: Words {
+            readOnly: false
+            selectByMouse: true
+            textFormat: TextEdit.PlainText
+            Component.onCompleted: { text = root.segmentContent; watching = true; }
+            property bool watching: false
+            onTextChanged: if (watching) { root.segmentContent = text; root.edited(text); }
+        }
+    }
     Repeater {
-        id: textLinesRepeater
-        property list<real> textLineOpacities: []
+        id: chunks
         model: ScriptModel {
             // Split by either double newlines or single newlines in a list
-            values: root.fadeChunkSplitting ? root.shownText.split(/\n\n(?= {0,2})|\n(?= {0,2}[-\*])/g).filter(line => line.trim() !== "") : [root.shownText]
-            onValuesChanged: {
-                while (textLinesRepeater.textLineOpacities.length < values.length) {
-                    textLinesRepeater.textLineOpacities.push(root.messageData.done ? 1 : 0);
-                }
-            }
+            values: root.editing ? [] : root.fadeChunkSplitting ? root.shownText.split(/\n\n(?= {0,2})|\n(?= {0,2}[-\*])/g).filter(line => line.trim() !== "") : [root.shownText]
         }
-        delegate: TextArea {
-            id: textArea
+        delegate: Words {
             required property int index
             required property string modelData
-
-            // Fade in animation
+            // The last paragraph of a coming answer waits until it is whole
+            readonly property bool whole: !root.fadeChunkSplitting || (root.messageData?.done ?? true) || chunks.count > index + 1
+            opacity: whole ? 1 : 0
             visible: opacity > 0
-            opacity: fadeChunkSplitting ? (textLinesRepeater.textLineOpacities[index] ?? (root.messageData.done ? 1 : 0)) : 1
-            Connections {
-                target: root.messageData
-                function onDoneChanged() {
-                    if (root.messageData.done) {
-                        textLinesRepeater.textLineOpacities[textArea.index] = 1
-                    }
-                }
-            }
-            Connections {
-                target: textLinesRepeater.model
-                function onValuesChanged() {
-                    if (textLinesRepeater.model.values.length > textArea.index + 1) {
-                        textLinesRepeater.textLineOpacities[textArea.index] = 1
-                    }
-                }
-            }
-            Behavior on opacity {
-                animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-            }
-
-            Layout.fillWidth: true
-            readOnly: !editing
-            selectByMouse: enableMouseSelection || editing
-            renderType: Text.NativeRendering
-            font.family: Appearance.font.family.reading
-            font.hintingPreference: Font.PreferNoHinting // Prevent weird bold text
-            font.pixelSize: Appearance.font.pixelSize.small
-            selectedTextColor: Appearance.m3colors.m3onSecondaryContainer
-            selectionColor: Appearance.colors.colSecondaryContainer
-            wrapMode: TextEdit.Wrap
-            color: root.messageData?.thinking ? Appearance.colors.colSubtext : Appearance.colors.colOnLayer1
-            textFormat: renderMarkdown ? TextEdit.MarkdownText : TextEdit.PlainText
+            Behavior on opacity { NumberAnimation { duration: Theme.duration(160) } }
+            textFormat: root.renderMarkdown ? TextEdit.MarkdownText : TextEdit.PlainText
             text: modelData
-
-            onTextChanged: {
-                if (!root.editing) return
-                segmentContent = text
+            onLinkActivated: link => {
+                Qt.openUrlExternally(link);
+                GlobalStates.sidebarLeftOpen = false;
             }
-
-            onLinkActivated: (link) => {
-                Qt.openUrlExternally(link)
-                GlobalStates.sidebarLeftOpen = false
-            }
-
-            MouseArea { // Pointing hand for links
-                anchors.fill: parent
-                acceptedButtons: Qt.NoButton // Only for hover
-                hoverEnabled: true
-                cursorShape: parent.hoveredLink !== "" ? Qt.PointingHandCursor : 
-                    (enableMouseSelection || editing) ? Qt.IBeamCursor : Qt.ArrowCursor
-            }
-
-            // Rectangle {
-            //     anchors.fill: parent
-            //     color: "#22786378"
-            //     border.width: 1
-            //     border.color: "#7E7E7E"
-            // }
+            HoverHandler { cursorShape: parent.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor }
         }
     }
 }

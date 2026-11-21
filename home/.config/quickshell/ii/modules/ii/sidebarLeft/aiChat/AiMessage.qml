@@ -1,12 +1,14 @@
+pragma ComponentBehavior: Bound
+import qs.kit
 import qs.services
-import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
+import Qt.labs.qmlmodels
 import Quickshell
 
+/** One message: who wrote it, its buttons, its parts, its sources. Your own ones are tinted and moved to the right. */
 Rectangle {
     id: root
     property int messageIndex
@@ -22,35 +24,22 @@ Rectangle {
 
     property list<var> messageBlocks: StringUtils.splitMarkdownBlocks(root.messageData?.content)
 
-    // Apple: message bubbles, your own ones are tinted and shifted to the right
-    readonly property bool ownBubble: Appearance.apple && messageData?.role === "user"
+    readonly property bool ownBubble: messageData?.role === "user"
+    readonly property var model: messageData?.role === "assistant" ? Ai.models[messageData?.model] ?? null : null
+    readonly property string author: model ? model.name : ownBubble && SystemInfo.username ? SystemInfo.username : Translation.tr("Interface")
     anchors.left: parent?.left
     anchors.leftMargin: ownBubble ? 40 : 0
     anchors.right: parent?.right
     implicitHeight: columnLayout.implicitHeight + root.messagePadding * 2
-
-    radius: Appearance.rounding.normal
-    color: ownBubble ? Appearance.colors.colPrimaryContainer : Appearance.colors.colLayer1
+    radius: Theme.radius.card
+    color: ownBubble ? Qt.alpha(Theme.accent, Theme.dark ? 0.3 : 0.18) : Theme.fill2
+    border { width: Theme.increaseContrast ? 1 : 0; color: Theme.controlBorder }
 
     function saveMessage() {
         if (!root.editing) return;
-        // Get all Loader children (each represents a segment)
-        const segments = messageContentColumnLayout.children
-            .map(child => child.segment)
-            .filter(segment => (segment));
-
-        // Reconstruct markdown
-        const newContent = segments.map(segment => {
-            if (segment.type === "code") {
-                const lang = segment.lang ? segment.lang : "";
-                // Remove trailing newlines
-                const code = segment.content.replace(/\n+$/, "");
-                return "```" + lang + "\n" + code + "\n```";
-            } else {
-                return segment.content;
-            }
-        }).join("");
-
+        const parts = Array.from(messageContentColumnLayout.children).filter(child => child.segmentType !== undefined);
+        const newContent = parts.map(part => part.segmentType === "code" ? "```" + (part.segmentLang || "") + "\n" + part.segmentContent.replace(/\n+$/, "") + "\n```"
+            : part.segmentType === "think" ? "<think>" + part.segmentContent + "</think>" : part.segmentContent).join("");
         root.editing = false
         root.messageData.content = newContent;
     }
@@ -71,297 +60,183 @@ Rectangle {
         }
     }
 
-    ColumnLayout { // Main layout of the whole thing
+    ColumnLayout {
         id: columnLayout
-
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.margins: messagePadding
+        anchors { left: parent.left; right: parent.right; top: parent.top; margins: root.messagePadding }
         spacing: root.contentSpacing
 
-        Rectangle {
+        Item {
             Layout.fillWidth: true
-            implicitWidth: headerRowLayout.implicitWidth + 4 * 2
-            implicitHeight: headerRowLayout.implicitHeight + 4 * 2
-            color: Appearance.apple ? "transparent" : Appearance.colors.colSecondaryContainer
-            radius: Appearance.rounding.small
-        
-            RowLayout { // Header
-                id: headerRowLayout
-                anchors {
-                    fill: parent
-                    margins: 4
+            implicitHeight: 28
+            Loader {
+                id: modelIcon
+                active: !!root.model?.icon
+                visible: active
+                x: 6
+                anchors.verticalCenter: parent.verticalCenter
+                sourceComponent: CustomIcon {
+                    width: 16
+                    height: 16
+                    source: root.model?.icon ?? ""
+                    colorize: true
+                    color: Theme.label2
                 }
-                spacing: 18
-
-                Item { // Name
-                    id: nameWrapper
-                    implicitHeight: Math.max(nameRowLayout.implicitHeight + 5 * 2, 30)
-                    Layout.fillWidth: true
-                    Layout.alignment: Qt.AlignVCenter
-
-                    RowLayout {
-                        id: nameRowLayout
-                        anchors.verticalCenter: parent.verticalCenter
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.leftMargin: 10
-                        anchors.rightMargin: 10
-                        spacing: 12
-
-                        Item {
-                            Layout.alignment: Qt.AlignVCenter
-                            Layout.fillHeight: true
-                            implicitWidth: messageData?.role == 'assistant' ? modelIcon.width : roleIcon.implicitWidth
-                            implicitHeight: messageData?.role == 'assistant' ? modelIcon.height : roleIcon.implicitHeight
-
-                            CustomIcon {
-                                id: modelIcon
-                                anchors.centerIn: parent
-                                visible: messageData?.role == 'assistant' && Ai.models[messageData?.model].icon
-                                width: Appearance.font.pixelSize.large
-                                height: Appearance.font.pixelSize.large
-                                source: messageData?.role == 'assistant' ? Ai.models[messageData?.model].icon :
-                                    messageData?.role == 'user' ? 'linux-symbolic' : 'desktop-symbolic'
-
-                                colorize: true
-                                color: Appearance.m3colors.m3onSecondaryContainer
-                            }
-
-                            MaterialSymbol {
-                                id: roleIcon
-                                anchors.centerIn: parent
-                                visible: !modelIcon.visible
-                                iconSize: Appearance.font.pixelSize.larger
-                                color: Appearance.m3colors.m3onSecondaryContainer
-                                text: messageData?.role == 'user' ? 'person' : 
-                                    messageData?.role == 'interface' ? 'settings' : 
-                                    messageData?.role == 'assistant' ? 'neurology' : 
-                                    'computer'
-                            }
-                        }
-
-                        StyledText {
-                            id: providerName
-                            Layout.alignment: Qt.AlignVCenter
-                            Layout.fillWidth: true
-                            elide: Text.ElideRight
-                            font.pixelSize: Appearance.apple ? Appearance.font.pixelSize.smallie : Appearance.font.pixelSize.normal
-                            font.variableAxes: Appearance.apple ? Appearance.font.variableAxes.title : Appearance.font.variableAxes.main
-                            color: Appearance.m3colors.m3onSecondaryContainer
-                            text: messageData?.role == 'assistant' ? Ai.models[messageData?.model].name :
-                                (messageData?.role == 'user' && SystemInfo.username) ? SystemInfo.username :
-                                Translation.tr("Interface")
-                        }
-                    }
+            }
+            SIcon {
+                visible: !modelIcon.visible
+                x: 6
+                anchors.verticalCenter: parent.verticalCenter
+                size: 16
+                color: Theme.label2
+                name: ({ user: "person", "interface": "settings", assistant: "neurology" })[root.messageData?.role] ?? "computer"
+            }
+            SText {
+                x: 28
+                width: buttons.x - x - 6
+                anchors.verticalCenter: parent.verticalCenter
+                emphasized: true
+                elide: Text.ElideRight
+                text: root.author
+            }
+            Row {
+                id: buttons
+                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                SIcon {
+                    visible: root.messageData?.role === "interface"
+                    width: 24
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: "visibility_off"
+                    size: 14
+                    color: Theme.label2
+                    SHelpTag { text: Translation.tr("The model does not see this message") }
                 }
-
-                Button { // Not visible to model
-                    id: modelVisibilityIndicator
-                    visible: messageData?.role == 'interface'
-                    implicitWidth: 16
-                    implicitHeight: 30
-                    Layout.alignment: Qt.AlignVCenter
-
-                    background: Item
-
-                    MaterialSymbol {
-                        id: notVisibleToModelText
-                        anchors.centerIn: parent
-                        iconSize: Appearance.font.pixelSize.small
-                        color: Appearance.colors.colSubtext
-                        text: "visibility_off"
-                    }
-                    StyledToolTip {
-                        text: Translation.tr("Not visible to model")
-                    }
+                AiMessageControlButton {
+                    buttonIcon: "refresh"
+                    toolTip: Translation.tr("Get a new answer")
+                    visible: root.messageData?.role === "assistant"
+                    onTriggered: Ai.regenerate(root.messageIndex)
                 }
-
-                ButtonGroup {
-                    spacing: Appearance.apple ? 0 : 5
-
-                    AiMessageControlButton {
-                        id: regenButton
-                        buttonIcon: "refresh"
-                        visible: messageData?.role === 'assistant'
-
-                        onClicked: {
-                            Ai.regenerate(root.messageIndex)
-                        }
-                        
-                        StyledToolTip {
-                            text: Translation.tr("Regenerate")
-                        }
-                    }
-
-                    AiMessageControlButton {
-                        id: copyButton
-                        buttonIcon: activated ? "inventory" : "content_copy"
-
-                        onClicked: {
-                            Quickshell.clipboardText = root.messageData?.content
-                            copyButton.activated = true
-                            copyIconTimer.restart()
-                        }
-
-                        Timer {
-                            id: copyIconTimer
-                            interval: 1500
-                            repeat: false
-                            onTriggered: {
-                                copyButton.activated = false
-                            }
-                        }
-                        
-                        StyledToolTip {
-                            text: Translation.tr("Copy")
-                        }
-                    }
-                    AiMessageControlButton {
-                        id: editButton
-                        activated: root.editing
-                        enabled: root.messageData?.done ?? false
-                        buttonIcon: "edit"
-                        onClicked: {
-                            root.editing = !root.editing
-                            if (!root.editing) { // Save changes
-                                root.saveMessage()
-                            }
-                        }
-                        StyledToolTip {
-                            text: root.editing ? Translation.tr("Save") : Translation.tr("Edit")
-                        }
-                    }
-                    AiMessageControlButton {
-                        id: toggleMarkdownButton
-                        activated: !root.renderMarkdown
-                        buttonIcon: "code"
-                        onClicked: {
-                            root.renderMarkdown = !root.renderMarkdown
-                        }
-                        StyledToolTip {
-                            text: Translation.tr("View Markdown source")
-                        }
-                    }
-                    AiMessageControlButton {
-                        id: deleteButton
-                        buttonIcon: "close"
-                        onClicked: {
-                            Ai.removeMessage(root.messageIndex)
-                        }
-                        StyledToolTip {
-                            text: Translation.tr("Delete")
-                        }
-                    }
+                CopyControlButton { value: root.messageData?.content ?? "" }
+                AiMessageControlButton {
+                    buttonIcon: "edit"
+                    toolTip: root.editing ? Translation.tr("Save") : Translation.tr("Edit")
+                    activated: root.editing
+                    intent: root.editing ? "create" : "change"
+                    enabled: root.messageData?.done ?? false
+                    onTriggered: if (root.editing) root.saveMessage(); else root.editing = true
+                }
+                AiMessageControlButton {
+                    buttonIcon: "code"
+                    toolTip: Translation.tr("Show the Markdown source")
+                    activated: !root.renderMarkdown
+                    onTriggered: root.renderMarkdown = !root.renderMarkdown
+                }
+                AiMessageControlButton {
+                    buttonIcon: "close"
+                    toolTip: Translation.tr("Delete")
+                    intent: "destructive"
+                    onTriggered: Ai.removeMessage(root.messageIndex)
                 }
             }
         }
 
         Loader {
             Layout.fillWidth: true
-            active: root.messageData?.localFilePath && root.messageData?.localFilePath.length > 0
+            Layout.leftMargin: 6
+            Layout.rightMargin: 6
+            active: (root.messageData?.localFilePath ?? "").length > 0
+            visible: active
             sourceComponent: AttachedFileIndicator {
                 filePath: root.messageData?.localFilePath
                 canRemove: false
             }
         }
 
-        ColumnLayout { // Message content
+        ColumnLayout {
             id: messageContentColumnLayout
-            spacing: 0
-
-            Item {
-                Layout.fillWidth: true
-                implicitHeight: loadingIndicatorLoader.shown ? loadingIndicatorLoader.implicitHeight : 0
-                implicitWidth: loadingIndicatorLoader.implicitWidth
-                visible: implicitHeight > 0
-
-                Behavior on implicitHeight {
-                    animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
-                }
-                FadeLoader {
-                    id: loadingIndicatorLoader
-                    anchors.centerIn: parent
-                    shown: (root.messageBlocks.length < 1) && (!root.messageData.done)
-                    sourceComponent: MaterialLoadingIndicator {
-                        loading: true
-                    }
-                }
+            spacing: 6
+            Layout.fillWidth: true
+            Layout.leftMargin: 6
+            Layout.rightMargin: 6
+            Loader {
+                readonly property bool waiting: root.messageBlocks.length < 1 && !(root.messageData?.done ?? true)
+                active: waiting
+                visible: waiting
+                Layout.preferredHeight: 28
+                sourceComponent: SSpinner {}
             }
             Repeater {
-                model: ScriptModel {
-                    values: root.messageBlocks
-                }
+                model: ScriptModel { values: root.messageBlocks }
                 delegate: DelegateChooser {
-                    id: messageDelegate
                     role: "type"
-
-                    DelegateChoice { roleValue: "code"; MessageCodeBlock {
-                        editing: root.editing
-                        renderMarkdown: root.renderMarkdown
-                        enableMouseSelection: root.enableMouseSelection
-                        segmentContent: modelData.content
-                        segmentLang: modelData.lang
-                        messageData: root.messageData
-                    } }
-                    DelegateChoice { roleValue: "think"; MessageThinkBlock {
-                        editing: root.editing
-                        renderMarkdown: root.renderMarkdown
-                        enableMouseSelection: root.enableMouseSelection
-                        segmentContent: modelData.content
-                        messageData: root.messageData
-                        done: root.messageData?.done ?? false
-                        completed: modelData.completed ?? false
-                    } }
-                    DelegateChoice { roleValue: "text"; MessageTextBlock {
-                        editing: root.editing
-                        renderMarkdown: root.renderMarkdown
-                        enableMouseSelection: root.enableMouseSelection
-                        segmentContent: modelData.content
-                        messageData: root.messageData
-                        done: root.messageData?.done ?? false
-                        forceDisableChunkSplitting: root.messageData?.content.includes("```") ?? true
-                    } }
+                    DelegateChoice {
+                        roleValue: "code"
+                        MessageCodeBlock {
+                            required property var modelData
+                            editing: root.editing
+                            renderMarkdown: root.renderMarkdown
+                            enableMouseSelection: root.enableMouseSelection
+                            segmentContent: modelData.content
+                            segmentLang: modelData.lang
+                            messageData: root.messageData
+                        }
+                    }
+                    DelegateChoice {
+                        roleValue: "think"
+                        MessageThinkBlock {
+                            required property var modelData
+                            editing: root.editing
+                            renderMarkdown: root.renderMarkdown
+                            enableMouseSelection: root.enableMouseSelection
+                            segmentContent: modelData.content
+                            messageData: root.messageData
+                            done: root.messageData?.done ?? false
+                            completed: modelData.completed ?? false
+                        }
+                    }
+                    DelegateChoice {
+                        roleValue: "text"
+                        MessageTextBlock {
+                            required property var modelData
+                            editing: root.editing
+                            renderMarkdown: root.renderMarkdown
+                            enableMouseSelection: root.enableMouseSelection
+                            segmentContent: modelData.content
+                            messageData: root.messageData
+                            done: root.messageData?.done ?? false
+                            forceDisableChunkSplitting: root.messageData?.content.includes("```") ?? true
+                        }
+                    }
                 }
             }
         }
 
-        Flow { // Annotations
+        Flow { // Sources
             visible: root.messageData?.annotationSources?.length > 0
             spacing: 5
             Layout.fillWidth: true
-            Layout.alignment: Qt.AlignLeft
-
+            Layout.margins: 6
             Repeater {
-                model: ScriptModel {
-                    values: root.messageData?.annotationSources || []
-                }
-                delegate: AnnotationSourceButton {
+                model: ScriptModel { values: root.messageData?.annotationSources || [] }
+                AnnotationSourceButton {
                     required property var modelData
                     displayText: modelData.text
                     url: modelData.url
                 }
             }
         }
-
-        Flow { // Search queries
+        Flow { // What it searched for
             visible: root.messageData?.searchQueries?.length > 0
             spacing: 5
             Layout.fillWidth: true
-            Layout.alignment: Qt.AlignLeft
-
+            Layout.margins: 6
             Repeater {
-                model: ScriptModel {
-                    values: root.messageData?.searchQueries || []
-                }
-                delegate: SearchQueryButton {
+                model: ScriptModel { values: root.messageData?.searchQueries || [] }
+                SearchQueryButton {
                     required property var modelData
                     query: modelData
                 }
             }
         }
-
     }
 }
-

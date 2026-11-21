@@ -1,230 +1,126 @@
+import qs.kit
 import qs.services
-import qs.modules.common
-import qs.modules.common.widgets
-import qs.modules.common.functions
+import qs.modules.ii.sidebarRight
 import QtQuick
-import QtQuick.Controls
-import QtQuick.Layouts
 
 Item {
     id: root
-    property var tabButtonList: [{"icon": "checklist", "name": Translation.tr("Unfinished")}, {"name": Translation.tr("Done"), "icon": "check_circle"}]
     property bool showAddDialog: false
-    property int dialogMargins: Appearance.apple ? 0 : 20
-    property int fabSize: Appearance.apple ? 36 : 48
-    property int fabMargins: Appearance.apple ? 10 : 14
+    readonly property int addSpace: add.height + 16
 
-    Keys.onPressed: (event) => {
-        if ((event.key === Qt.Key_PageDown || event.key === Qt.Key_PageUp) && event.modifiers === Qt.NoModifier) {
-            if (event.key === Qt.Key_PageDown) {
-                tabBar.incrementCurrentIndex();
-            } else if (event.key === Qt.Key_PageUp) {
-                tabBar.decrementCurrentIndex();
-            }
-            event.accepted = true;
-        }
-        // Open add dialog on "N" (any modifiers)
-        else if (event.key === Qt.Key_N) {
-            root.showAddDialog = true
-            event.accepted = true;
-        }
-        // Close dialog on Esc if open
-        else if (event.key === Qt.Key_Escape && root.showAddDialog) {
-            root.showAddDialog = false
-            event.accepted = true;
-        }
+    function tasks(done: bool): var {
+        return Todo.list.map((item, i) => Object.assign({}, item, { originalIndex: i })).filter(item => item.done === done);
+    }
+    Keys.onPressed: event => {
+        if (event.key === Qt.Key_N) root.showAddDialog = true; // Any modifiers
+        else if (event.key === Qt.Key_Escape && root.showAddDialog) root.showAddDialog = false;
+        else return;
+        event.accepted = true;
     }
 
-    ColumnLayout {
+    PagedTabs {
+        id: pager
         anchors.fill: parent
-        spacing: 0
-
-        SecondaryTabBar {
-            id: tabBar
-            currentIndex: swipeView.currentIndex
-
-            Repeater {
-                model: root.tabButtonList
-                delegate: SecondaryTabButton {
-                    buttonText: modelData.name
-                    buttonIcon: modelData.icon
+        focus: true
+        enabled: !root.showAddDialog
+        tabs: [{ icon: "checklist", name: Translation.tr("To do") }, { icon: "check_circle", name: Translation.tr("Done") }]
+        pages: [
+            Component {
+                TaskList {
+                    listBottomPadding: root.addSpace
+                    emptyPlaceholderIcon: "check_circle"
+                    emptyPlaceholderText: Translation.tr("There are no tasks")
+                    taskList: root.tasks(false)
+                }
+            },
+            Component {
+                TaskList {
+                    listBottomPadding: root.addSpace
+                    emptyPlaceholderIcon: "checklist"
+                    emptyPlaceholderText: Translation.tr("Completed tasks appear here")
+                    taskList: root.tasks(true)
                 }
             }
-        }
-
-        SwipeView {
-            id: swipeView
-            Layout.topMargin: 10
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            spacing: 10
-            clip: true
-            currentIndex: tabBar.currentIndex
-
-            // To Do tab
-            TaskList {
-                listBottomPadding: root.fabSize + root.fabMargins * 2
-                emptyPlaceholderIcon: "check_circle"
-                emptyPlaceholderText: Translation.tr("Nothing here!")
-                taskList: Todo.list
-                    .map(function(item, i) { return Object.assign({}, item, {originalIndex: i}); })
-                    .filter(function(item) { return !item.done; })
-            }
-            TaskList {
-                listBottomPadding: root.fabSize + root.fabMargins * 2
-                emptyPlaceholderIcon: "checklist"
-                emptyPlaceholderText: Translation.tr("Finished tasks will go here")
-                taskList: Todo.list
-                    .map(function(item, i) { return Object.assign({}, item, {originalIndex: i}); })
-                    .filter(function(item) { return item.done; })
-            }
-
-        }
+        ]
+    }
+    SButton {
+        id: add
+        anchors { right: parent.right; bottom: parent.bottom }
+        icon: "add"
+        intent: "create"
+        label: Translation.tr("Add task")
+        buttonStyle: "borderedProminent"
+        borderShape: "circle"
+        controlSize: "large"
+        onTriggered: root.showAddDialog = true
+        SHelpTag { text: add.label }
     }
 
-    // + FAB
-    StyledRectangularShadow {
-        target: fabButton
-        radius: fabButton.buttonRadius
-        blur: 0.6 * Appearance.sizes.elevationMargin
-    }
-    FloatingActionButton {
-        id: fabButton
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        anchors.rightMargin: Appearance.apple ? 0 : root.fabMargins
-        anchors.bottomMargin: Appearance.apple ? 0 : root.fabMargins
-
-        onClicked: root.showAddDialog = true
-        iconText: "add"
-        baseSize: Appearance.apple ? root.fabSize : 56
-    }
-
-    Item {
+    Loader { // A sheet of the kit would dim the whole window, with the gap around the panel
         anchors.fill: parent
-        z: 9999
-
-        visible: opacity > 0
+        active: root.showAddDialog || opacity > 0
         opacity: root.showAddDialog ? 1 : 0
-        Behavior on opacity {
-            NumberAnimation { 
-                duration: Appearance.animation.elementMoveFast.duration
-                easing.type: Appearance.animation.elementMoveFast.type
-                easing.bezierCurve: Appearance.animation.elementMoveFast.bezierCurve
+        Behavior on opacity { NumberAnimation { duration: Theme.duration(160) } }
+        onLoaded: item.start()
+        sourceComponent: Item {
+            id: sheet
+            function start(): void { Qt.callLater(() => field.input?.forceActiveFocus(Qt.PopupFocusReason)); }
+            function submit(): void {
+                if (field.text.trim() === "") return;
+                const item = { content: field.text, done: false };
+                if (dated.isOn) item.due = Qt.formatDate(due.selection, "yyyy-MM-dd");
+                Todo.addItem(item);
+                root.showAddDialog = false;
+                pager.currentIndex = 0; // Show unfinished tasks
             }
-        }
-
-        onVisibleChanged: {
-            if (!visible) {
-                todoInput.text = ""
-                fabButton.focus = true
-            }
-        }
-
-        Rectangle { // Scrim
-            anchors.fill: parent
-            radius: Appearance.rounding.small
-            color: Appearance.colors.colScrim
-            MouseArea {
-                hoverEnabled: true
+            Rectangle { // Scrim
                 anchors.fill: parent
-                preventStealing: true
-                propagateComposedEvents: false
+                radius: Theme.radius.control
+                color: Theme.scrim
+                MouseArea { anchors.fill: parent; hoverEnabled: true; onClicked: root.showAddDialog = false; onWheel: wheel => wheel.accepted = true }
             }
-        }
-
-        Rectangle { // The dialog
-            id: dialog
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.margins: root.dialogMargins
-            implicitHeight: dialogColumnLayout.implicitHeight
-
-            color: Appearance.m3colors.m3surfaceContainerHigh
-            radius: Appearance.rounding.normal
-            border.width: Appearance.apple ? 1 : 0
-            border.color: Appearance.colors.colLayer0Border
-
-            function addTask() {
-                if (todoInput.text.length > 0) {
-                    Todo.addTask(todoInput.text)
-                    todoInput.text = ""
-                    root.showAddDialog = false
-                    tabBar.setCurrentIndex(0) // Show unfinished tasks
-                }
-            }
-
-            ColumnLayout {
-                id: dialogColumnLayout
-                anchors.fill: parent
-                spacing: 16
-
-                StyledText {
-                    Layout.topMargin: 16
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
-                    Layout.alignment: Qt.AlignLeft
-                    color: Appearance.m3colors.m3onSurface
-                    font.pixelSize: Appearance.apple ? Appearance.font.pixelSize.normal : Appearance.font.pixelSize.larger
-                    font.variableAxes: Appearance.apple ? Appearance.font.variableAxes.title : Appearance.font.variableAxes.main
-                    text: Translation.tr("Add task")
-                }
-
-                TextField {
-                    id: todoInput
-                    Layout.fillWidth: true
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
-                    padding: Appearance.apple ? 7 : 10
-                    font.family: Appearance.apple ? Appearance.font.family.main : Qt.application.font.family
-                    font.pixelSize: Appearance.apple ? Appearance.font.pixelSize.small : Qt.application.font.pixelSize
-                    color: activeFocus ? Appearance.m3colors.m3onSurface : Appearance.m3colors.m3onSurfaceVariant
-                    renderType: Text.NativeRendering
-                    selectedTextColor: Appearance.m3colors.m3onSecondaryContainer
-                    selectionColor: Appearance.apple ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.7) : Appearance.colors.colSecondaryContainer
-                    placeholderText: Translation.tr("Task description")
-                    placeholderTextColor: Appearance.m3colors.m3outline
-                    focus: root.showAddDialog
-                    onAccepted: dialog.addTask()
-
-                    background: Rectangle {
-                        anchors.fill: parent
-                        radius: Appearance.rounding.verysmall
-                        border.width: Appearance.apple ? 1 : 2
-                        border.color: Appearance.apple ? Appearance.colors.colSeparator : todoInput.activeFocus ? Appearance.colors.colPrimary : Appearance.m3colors.m3outline
-                        color: Appearance.apple ? Appearance.colors.colFill : "transparent"
-                        FocusRing {
-                            shown: todoInput.activeFocus
+            Rectangle {
+                anchors.centerIn: parent
+                width: parent.width - 16
+                height: form.implicitHeight + 32
+                radius: Theme.radius.popup
+                color: Theme.raisedBg
+                border { width: 1; color: Theme.separator }
+                scale: root.showAddDialog || Theme.reduceMotion ? 1 : 0.96
+                Behavior on scale { SSpring { response: 0.3; dampingFraction: 0.8; epsilon: 0.001 } }
+                MouseArea { anchors.fill: parent }
+                Accessible.role: Accessible.Dialog
+                Accessible.name: heading.text
+                Column {
+                    id: form
+                    x: 16
+                    y: 16
+                    width: parent.width - 32
+                    spacing: 12
+                    SText { id: heading; text: Translation.tr("Add task"); style: "headline" }
+                    STextField { id: field; width: parent.width; title: Translation.tr("Task description"); onSubmitted: sheet.submit() }
+                    Item {
+                        width: parent.width
+                        height: 28
+                        SToggle { id: dated; anchors.verticalCenter: parent.verticalCenter; text: Translation.tr("Due date") }
+                        SDatePicker {
+                            id: due
+                            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                            enabled: dated.isOn
+                            datePickerStyle: "compact"
+                            opaque: true // Clear glass is unreadable over the panel
+                            locale: Qt.locale(Translation.languageCode)
                         }
                     }
-
-                    cursorDelegate: Rectangle {
-                        width: 1
-                        color: todoInput.activeFocus ? Appearance.colors.colPrimary : "transparent"
-                        radius: 1
-                    }
-                }
-
-                RowLayout {
-                    Layout.bottomMargin: 16
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
-                    Layout.alignment: Qt.AlignRight
-                    spacing: 5
-
-                    DialogButton {
-                        buttonText: Translation.tr("Cancel")
-                        onClicked: root.showAddDialog = false
-                    }
-                    DialogButton {
-                        buttonText: Translation.tr("Add")
-                        primary: true
-                        enabled: todoInput.text.length > 0
-                        onClicked: dialog.addTask()
+                    Row {
+                        anchors.right: parent.right
+                        spacing: 8
+                        SButton { text: Translation.tr("Cancel"); borderShape: "capsule"; onTriggered: root.showAddDialog = false }
+                        SButton { text: Translation.tr("Add"); buttonStyle: "borderedProminent"; borderShape: "capsule"; enabled: field.text.trim() !== ""; onTriggered: sheet.submit() }
                     }
                 }
             }
         }
     }
+    onShowAddDialogChanged: if (!showAddDialog) add.forceActiveFocus(Qt.PopupFocusReason)
 }

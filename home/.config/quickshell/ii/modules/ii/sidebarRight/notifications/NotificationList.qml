@@ -1,72 +1,58 @@
-import qs.modules.common
+import qs.kit
 import qs.modules.common.widgets
 import qs.services
-import Qt5Compat.GraphicalEffects
 import QtQuick
-import QtQuick.Controls
-import QtQuick.Layouts
 
 Item {
     id: root
 
     NotificationListView { // Scrollable window
         id: listview
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.bottom: statusRow.top
-        anchors.bottomMargin: Appearance.apple ? 8 : 5
-
+        anchors { left: parent.left; right: parent.right; top: parent.top; bottom: statusRow.top; bottomMargin: 8 }
         clip: true
-        layer.enabled: !Appearance.apple // Clipping is enough there, no need for an offscreen texture
-        layer.effect: OpacityMask {
-            maskSource: Rectangle {
-                width: listview.width
-                height: listview.height
-                radius: Appearance.rounding.normal
-            }
-        }
-
         popup: false
     }
-
-    // Placeholder when list is empty
-    PagePlaceholder {
-        shown: Notifications.list.length === 0 && root.height > 170 // It would lie over the buttons below
-        icon: "notifications_active"
-        description: Translation.tr("Nothing")
-        shape: MaterialShape.Shape.Ghostish
-        descriptionHorizontalAlignment: Text.AlignHCenter
+    SContentUnavailable {
+        anchors.fill: listview
+        visible: Notifications.list.length === 0 && listview.height > 80 // It would lie over the buttons below
+        icon: Notifications.silent ? "notifications_paused" : "notifications"
+        title: Translation.tr("No notifications")
     }
 
-    ButtonGroup {
+    Item {
         id: statusRow
-        anchors {
-            left: parent.left
-            right: parent.right
-            bottom: parent.bottom
-        }
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        height: silence.height
 
-        NotificationStatusButton {
-            Layout.fillWidth: false
-            buttonIcon: "notifications_paused"
+        SButton {
+            id: silence
+            borderShape: "circle"
+            controlSize: "large"
+            icon: "notifications_paused"
+            label: Translation.tr("Do not disturb")
             toggled: Notifications.silent
-            onClicked: () => {
-                Notifications.silent = !Notifications.silent;
-            }
+            role: Accessible.CheckBox
+            Accessible.checkable: true
+            Accessible.checked: Notifications.silent
+            onTriggered: Notifications.silent = !Notifications.silent
+            SHelpTag { text: silence.label }
         }
-        NotificationStatusButton {
-            enabled: false
-            opacity: 1 // Only a label, not an unavailable button
-            Layout.fillWidth: true
-            buttonText: Translation.tr("%1 notifications").arg(Notifications.list.length)
+        SText {
+            anchors.centerIn: parent
+            text: Translation.tr("Notifications: %1").arg(Notifications.list.length)
+            level: "secondary"
         }
-        NotificationStatusButton {
-            Layout.fillWidth: false
-            buttonIcon: "delete_sweep"
-            onClicked: () => {
-                Notifications.discardAllNotifications()
-            }
+        SButton {
+            id: clear
+            anchors.right: parent.right
+            borderShape: "circle"
+            controlSize: "large"
+            icon: "delete_sweep"
+            intent: "destructive"
+            label: Translation.tr("Clear all")
+            enabled: Notifications.list.length > 0
+            onTriggered: Notifications.discardAllNotifications()
+            SHelpTag { text: clear.label }
         }
     }
 }

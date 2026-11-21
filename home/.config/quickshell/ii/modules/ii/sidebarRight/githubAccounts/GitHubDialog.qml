@@ -1,6 +1,6 @@
 pragma ComponentBehavior: Bound
+import qs.kit
 import qs.services
-import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.ii.sidebarRight
 import QtQuick
@@ -11,8 +11,9 @@ WindowDialog {
     id: root
     backgroundHeight: 360
 
-    WindowDialogTitle {
+    DialogHeader {
         text: Translation.tr("GitHub accounts")
+        working: !GitHubAccounts.loaded && GitHubAccounts.installed
     }
     DialogListFrame {
         StyledListView {
@@ -25,101 +26,43 @@ WindowDialog {
                 values: GitHubAccounts.accounts
                 objectProp: "login"
             }
-            delegate: DialogListItem {
-                id: row
+            delegate: DialogRow {
                 required property var modelData
                 readonly property bool invalid: modelData.state === "invalid"
-                readonly property bool busy: GitHubAccounts.busyLogin === modelData.login
-                width: list.width
-                active: modelData.active
-                leftInset: 4
-                horizontalPadding: 12
-                verticalPadding: 9
-                buttonRadius: Appearance.rounding.verysmall
-                Accessible.name: `${modelData.login}. ${statusLabel.text}`
+                icon: "account_circle"
+                title: modelData.login
+                working: GitHubAccounts.busyLogin === modelData.login
+                status: working ? Translation.tr("Switching…") : invalid ? Translation.tr("Click to sign in again") : modelData.active ? Translation.tr("Active") : modelData.email
+                statusColor: invalid ? Theme.destructive : Theme.label2
+                selected: modelData.active
+                mark: modelData.active ? "check" : invalid ? "login" : ""
+                markColor: modelData.active ? Theme.accent : Theme.label2
                 // An account that has to sign in again is never switched to silently
                 onClicked: {
                     if (invalid) GitHubAccounts.openSettings();
                     else if (!modelData.active) GitHubAccounts.switchTo(modelData.login);
                 }
-
-                contentItem: RowLayout {
-                    anchors {
-                        fill: parent
-                        leftMargin: row.horizontalPadding
-                        rightMargin: row.horizontalPadding
-                        topMargin: row.verticalPadding
-                        bottomMargin: row.verticalPadding
-                    }
-                    spacing: 10
-                    MaterialSymbol {
-                        iconSize: Appearance.font.pixelSize.larger
-                        text: "account_circle"
-                        color: Appearance.colors.colOnSurfaceVariant
-                    }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 2
-                        StyledText {
-                            Layout.fillWidth: true
-                            elide: Text.ElideRight
-                            textFormat: Text.PlainText
-                            text: row.modelData.login
-                            color: Appearance.colors.colOnSurfaceVariant
-                        }
-                        StyledText {
-                            id: statusLabel
-                            Layout.fillWidth: true
-                            visible: text !== ""
-                            elide: Text.ElideRight
-                            textFormat: Text.PlainText
-                            font.pixelSize: Appearance.font.pixelSize.smaller
-                            color: row.invalid ? Appearance.colors.colError : Appearance.colors.colSubtext
-                            text: row.busy ? Translation.tr("Switching…") : row.invalid ? Translation.tr("Click to sign in again")
-                                : row.modelData.active ? Translation.tr("Active") : row.modelData.email
-                        }
-                    }
-                    MaterialSymbol {
-                        visible: row.modelData.active || row.invalid
-                        iconSize: Appearance.font.pixelSize.larger
-                        text: row.modelData.active ? "check" : "login"
-                        color: row.modelData.active ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
-                    }
-                }
             }
         }
-        StyledText {
+        SContentUnavailable {
+            anchors.fill: parent
             visible: GitHubAccounts.accounts.length === 0
-            anchors.centerIn: parent
-            width: parent.width - 32
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.WordWrap
-            color: Appearance.colors.colSubtext
-            text: !GitHubAccounts.installed ? Translation.tr("gh (GitHub CLI) was not found")
-                : GitHubAccounts.loaded ? Translation.tr("No accounts yet. Add one in Settings") : Translation.tr("Checking accounts…")
+            icon: "account_circle"
+            title: !GitHubAccounts.installed ? Translation.tr("Cannot find gh (GitHub CLI)")
+                : GitHubAccounts.loaded ? Translation.tr("There are no accounts. Add one in the settings.") : Translation.tr("Checking accounts…")
         }
     }
-    StyledText {
+    SText {
         Layout.fillWidth: true
         visible: text !== ""
         wrapMode: Text.WordWrap
-        textFormat: Text.PlainText
-        font.pixelSize: Appearance.font.pixelSize.smaller
-        color: Appearance.colors.colError
+        style: "subheadline"
+        color: Theme.destructive
         text: GitHubAccounts.error
     }
-    WindowDialogButtonRow {
-        DialogButton {
-            buttonText: Translation.tr("Settings…")
-            onClicked: GitHubAccounts.openSettings()
-        }
-        Item {
-            Layout.fillWidth: true
-        }
-        DialogButton {
-            buttonText: Translation.tr("Done")
-            primary: true
-            onClicked: root.dismiss()
-        }
+    DialogButtons {
+        text: Translation.tr("Settings…")
+        onDetails: GitHubAccounts.openSettings()
+        onDone: root.dismiss()
     }
 }

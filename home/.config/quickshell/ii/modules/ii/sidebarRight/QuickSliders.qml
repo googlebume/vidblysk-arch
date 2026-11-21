@@ -1,158 +1,129 @@
-import qs
+import qs.kit
 import qs.services
 import qs.modules.common
-import qs.modules.common.widgets
 import QtQuick
-import QtQuick.Controls
-import QtQuick.Layouts
 import Quickshell
-import Quickshell.Hyprland
-import Quickshell.Services.UPower
 
-Rectangle {
+/** Brightness, volume and microphone on one surface. Dimming below the lowest brightness is in the settings and on the keys. */
+Item {
     id: root
 
     property var screen: root.QsWindow.window?.screen
     property var brightnessMonitor: Brightness.getMonitorForScreen(screen)
+    property real outerRadius: 0 // Of the panel, `gap` around this surface
+    property real gap: 0
 
-    implicitWidth: contentItem.implicitWidth + root.horizontalPadding * 2
-    implicitHeight: contentItem.implicitHeight + root.verticalPadding * 2
-    radius: Appearance.apple ? Appearance.rounding.small : Appearance.rounding.normal
-    color: Appearance.colors.colLayer1
-    property real verticalPadding: 4
-    property real horizontalPadding: 12
-    readonly property real sliderLeftMargin: Appearance.apple ? 28 : 0 // Room for the icon
+    implicitWidth: 300
+    implicitHeight: rows.implicitHeight + rows.y * 2
 
+    SHull {
+        id: bed
+        anchors.fill: parent
+        radius: Math.min(height / 2, Theme.concentric(root.outerRadius, root.gap))
+        rim: Theme.dark ? 0.3 : 0.5
+        borderWidth: Theme.increaseContrast ? 1 : 0
+        borderColor: Theme.controlBorder
+    }
     Column {
-        id: contentItem
-        anchors {
-            fill: parent
-            leftMargin: root.horizontalPadding
-            rightMargin: root.horizontalPadding
-            topMargin: root.verticalPadding
-            bottomMargin: root.verticalPadding
-        }
+        id: rows
+        anchors { left: parent.left; right: parent.right; leftMargin: 6; rightMargin: 14 }
+        y: 4
 
         Loader {
-            anchors {
-                left: parent.left
-                right: parent.right
-                leftMargin: root.sliderLeftMargin
-            }
+            width: parent.width
             visible: active
             active: Config.options.sidebar.quickSliders.showBrightness
             sourceComponent: QuickSlider {
-                materialSymbol: "light_mode"
-                secondaryMaterialSymbol: "wb_twilight"
-                stopIndicatorValues: Hyprsunset.gamma !== 100 && root.brightnessMonitor?.brightness !== 0 ? [0.3 + root.brightnessMonitor?.brightness * 0.7] : []
-                value: Hyprsunset.gamma === 100? 0.3 + root.brightnessMonitor?.brightness * 0.7 : (Hyprsunset.gamma - Hyprsunset.gammaLowerLimit) / (100 - Hyprsunset.gammaLowerLimit) * 0.3
-                tooltipContent: Hyprsunset.gamma === 100 ? `${Math.round(root.brightnessMonitor?.brightness * 100)}%` : `${Translation.tr("Gamma")} ${Hyprsunset.gamma}%`
-                onMoved: {
-                    if (value >= 0.3) {
-                        // 0.3 - 1.0 brightness
-                        root.brightnessMonitor.setBrightness((value - 0.3) / 0.7);
-                        if (Hyprsunset.gamma !== 100) {
-                            Hyprsunset.setGamma(100);
-                        }
-                    } else {
-                        // 0 - 0.3 gamma
-                        if (root.brightnessMonitor.brightness !== 0) {
-                            root.brightnessMonitor.setBrightness(0);
-                        }
-                        Hyprsunset.setGamma((value / 0.3 * (100 - Hyprsunset.gammaLowerLimit) + Hyprsunset.gammaLowerLimit));
-                    }
+                text: Translation.tr("Brightness")
+                icon: "light_mode"
+                enabled: (root.brightnessMonitor ?? null) !== null
+                source: root.brightnessMonitor?.brightness ?? 0
+                percent: source * 100
+                onMoved: value => {
+                    if (Hyprsunset.gamma !== 100) Hyprsunset.setGamma(100); // Dimmed by the keys: the slider takes over
+                    root.brightnessMonitor.setBrightness(value);
                 }
             }
         }
-
         Loader {
-            anchors {
-                left: parent.left
-                right: parent.right
-                leftMargin: root.sliderLeftMargin
-            }
+            width: parent.width
             visible: active
             active: Config.options.sidebar.quickSliders.showVolume
             sourceComponent: AudioSlider {
                 node: Audio.sink
-                materialSymbol: node?.audio?.muted ? "volume_off" : "volume_up"
+                text: Translation.tr("Volume")
+                icon: muted ? "volume_off" : "volume_up"
             }
         }
-
         Loader {
-            anchors {
-                left: parent.left
-                right: parent.right
-                leftMargin: root.sliderLeftMargin
-            }
+            width: parent.width
             visible: active
             active: Config.options.sidebar.quickSliders.showMic
             sourceComponent: AudioSlider {
                 node: Audio.source
-                materialSymbol: node?.audio?.muted ? "mic_off" : "mic"
+                text: Translation.tr("Microphone")
+                icon: muted ? "mic_off" : "mic"
             }
         }
     }
 
     component AudioSlider: QuickSlider {
-        id: audioSlider
         required property var node
-        property real level: Audio.level(node)
-        Behavior on level {
-            enabled: Appearance.apple && !audioSlider.pressed
-            NumberAnimation { duration: Appearance.reduceMotion ? 0 : Appearance.duration(220); easing.type: Easing.OutCubic }
-        }
-        value: level
-        onMoved: {
-            Audio.setLevel(node, value);
-            value = Qt.binding(() => level);
-        }
+        readonly property bool muted: node?.audio?.muted ?? false
+        enabled: (node ?? null) !== null
+        mutes: true
+        source: Audio.level(node)
+        percent: source * 100
+        onMoved: value => Audio.setLevel(node, value)
+        onMuteClicked: node.audio.muted = !node.audio.muted
     }
-    component QuickSlider: StyledSlider { 
-        id: quickSlider
-        required property string materialSymbol
-        property string secondaryMaterialSymbol
-        configuration: Appearance.apple ? StyledSlider.Configuration.S : StyledSlider.Configuration.M
-        stopIndicatorValues: []
-        dividerValues: (secondaryMaterialSymbol.length > 0 && !Appearance.apple) ? [secondaryIcon.iconLocation] : []
-        
-        MaterialSymbol {
-            id: icon
-            property bool nearFull: quickSlider.value >= 0.9
-            anchors {
-                verticalCenter: quickSlider.verticalCenter
-                right: Appearance.apple ? quickSlider.left : nearFull ? quickSlider.handle.right : quickSlider.right
-                rightMargin: (nearFull && !Appearance.apple) ? 14 : 8
+    component QuickSlider: Item {
+        id: row
+        property string text
+        property string icon
+        property real source // What the service says
+        property real percent
+        property bool mutes: false
+        signal moved(real value)
+        signal muteClicked
+        implicitHeight: 38
+        onSourceChanged: if (!slider.editing) slider.value = source // A drag breaks the binding
+        SControl {
+            id: mute
+            width: 34
+            height: 34
+            anchors.verticalCenter: parent.verticalCenter
+            enabled: row.enabled && row.mutes
+            opacity: row.enabled ? 1 : Theme.disabledOpacity
+            hull: bed
+            label: `${row.text}: ${row.source > 0 ? Translation.tr("Click to turn off the sound") : Translation.tr("Click to turn on the sound")}`
+            Accessible.ignored: !row.mutes
+            onClicked: row.muteClicked()
+            plate: Rectangle {
+                parent: mute
+                anchors.fill: parent
+                radius: width / 2
+                color: mute.down ? Theme.fillPressed : mute.hovered ? Theme.fill : Qt.alpha(Theme.fill, 0)
+                Behavior on color { enabled: !mute.down; SFade {} }
+                SFocusRing { shown: mute.focusVisible }
             }
-            iconSize: 20
-            color: Appearance.apple ? Appearance.colors.colOnLayer1 : nearFull ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSecondaryContainer
-            text: quickSlider.materialSymbol
-
-            Behavior on color {
-                animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
-            }
-            Behavior on anchors.rightMargin {
-                animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-            }
+            SSymbolEffect { visible: !slider.editing; anchors.centerIn: parent; name: row.icon; size: 20; filled: true }
+            SText { visible: slider.editing; anchors.centerIn: parent; text: `${Math.round(row.percent)}%`; style: "subheadline"; emphasized: true; font.features: ({ tnum: 1 }) }
         }
-
-        MaterialSymbol {
-            id: secondaryIcon
-            visible: secondaryMaterialSymbol.length > 0 && !Appearance.apple
-            property real iconLocation: 0.3
-            property bool nearIcon: iconLocation - quickSlider.value <= 0.1 && iconLocation - quickSlider.value > (quickSlider.handleWidth + 8 - 14) / quickSlider.effectiveDraggingWidth
-            anchors {
-                verticalCenter: quickSlider.verticalCenter
-                right: nearIcon ? quickSlider.handle.right : quickSlider.right
-                rightMargin: nearIcon ? 14 : (1 - iconLocation) * quickSlider.effectiveDraggingWidth + quickSlider.rightPadding + 8
-            }
-            iconSize: 20
-            color: quickSlider.value >= iconLocation - 0.1 ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSecondaryContainer
-            text: secondaryMaterialSymbol
-
-            Behavior on color {
-                animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
-            }
+        SSlider {
+            id: slider
+            x: 40
+            width: parent.width - x
+            anchors.verticalCenter: parent.verticalCenter
+            enabled: row.enabled
+            labelsHidden: true
+            text: row.text
+            value: row.source
+            surface: Theme.mix(Appearance.m3colors.m3surfaceContainer, Theme.label, Theme.fill.a)
+            onEdited: value => row.moved(value)
+            valueText: at => `${Math.round(at * 100)}%`
+            Accessible.description: `${Math.round(row.percent)}%`
+            SHelpTag { text: `${row.text} ${Math.round(row.percent)}%` }
         }
     }
 }

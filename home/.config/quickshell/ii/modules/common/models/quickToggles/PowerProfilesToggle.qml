@@ -8,7 +8,7 @@ import qs.modules.common.functions
 import qs.modules.common.widgets
 
 QuickToggleModel {
-    name: Translation.tr("Power Profile")
+    name: Translation.tr("Power")
     toggled: PowerProfiles.profile !== PowerProfile.Balanced
     icon: switch(PowerProfiles.profile) {
         case PowerProfile.PowerSaver: return "energy_savings_leaf"
@@ -16,9 +16,9 @@ QuickToggleModel {
         case PowerProfile.Performance: return "local_fire_department"
     }
     statusText: switch(PowerProfiles.profile) {
-        case PowerProfile.PowerSaver: return "Power Saver"
-        case PowerProfile.Balanced: return "Balanced"
-        case PowerProfile.Performance: return "Performance"
+        case PowerProfile.PowerSaver: return Translation.tr("Power saver")
+        case PowerProfile.Balanced: return Translation.tr("Balanced")
+        case PowerProfile.Performance: return Translation.tr("High performance")
     }
     
     mainAction: () => {
@@ -35,5 +35,5 @@ QuickToggleModel {
             PowerProfiles.profile = PowerProfiles.profile == PowerProfile.Balanced ? PowerProfile.PowerSaver : PowerProfile.Balanced
         }
     }
-    tooltipText: Translation.tr("Click to cycle through power profiles")
+    tooltipText: Translation.tr("Click to change the power mode")
 }

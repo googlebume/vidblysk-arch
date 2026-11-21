@@ -1,222 +1,137 @@
-import qs
+import qs.kit
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
-import qs.modules.common.functions
+import qs.modules.ii.sidebarRight
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
-import Quickshell.Io
 import Quickshell
-import Quickshell.Wayland
-import Quickshell.Hyprland
 
 WindowDialog {
     id: root
     property var screen: root.QsWindow.window?.screen
     property var brightnessMonitor: Brightness.getMonitorForScreen(screen)
-    backgroundHeight: Appearance.apple ? dialogTitle.parent.implicitHeight + Appearance.rounding.large * 2 : 700 // Apple: hugs the form
+    readonly property real warmest: 1200
+    readonly property real coldest: 6500
 
-    WindowDialogTitle {
-        id: dialogTitle
+    DialogHeader {
+        id: heading
         text: Translation.tr("Eye protection")
     }
-    
-    WindowDialogSectionHeader {
-        text: Translation.tr("Night Light")
-    }
 
-    WindowDialogSeparator {
-        visible: !Appearance.apple
-        Layout.topMargin: -22
-        Layout.leftMargin: 0
-        Layout.rightMargin: 0
-    }
-
-    FormSection {
-        id: nightLightColumn
-
-        ConfigSwitch {
-            anchors {
-                left: parent.left
-                right: parent.right
-            }
-            iconSize: Appearance.font.pixelSize.larger
-            buttonIcon: "check"
-            service: true
-            text: Translation.tr("Enable now")
-            checked: Hyprsunset.temperatureActive
-            onCheckedChanged: {
-                Hyprsunset.toggleTemperature(checked)
-            }
+    Section {
+        title: Translation.tr("Night light")
+        Switch {
+            icon: "bedtime"
+            tint: Theme.green
+            text: Translation.tr("Turn on now")
+            source: Hyprsunset.temperatureActive
+            onToggled: on => Hyprsunset.toggleTemperature(on)
         }
-
-        ConfigSwitch {
-            anchors {
-                left: parent.left
-                right: parent.right
-            }
-            iconSize: Appearance.font.pixelSize.larger
-            buttonIcon: "night_sight_auto"
-            service: true
+        Switch {
+            icon: "night_sight_auto"
+            tint: Theme.green
             text: Translation.tr("Automatic")
-            checked: Config.options.light.night.automatic
-            onCheckedChanged: {
-                Config.options.light.night.automatic = checked;
-            }
+            source: Config.options.light.night.automatic
+            onToggled: on => Config.options.light.night.automatic = on
         }
-
-        WindowDialogSlider {
-            anchors {
-                left: parent.left
-                right: parent.right
-                leftMargin: 4
-                rightMargin: 4
-            }
-            text: Translation.tr("Intensity")
-            from: 6500
-            to: 1200
-            stopIndicatorValues: [5000, to]
-            value: Config.options.light.night.colorTemperature
-            onMoved: Config.options.light.night.colorTemperature = value
-            tooltipContent: `${Math.round(value)}K`
+        Level { // To the right it is warmer, so the numbers go down
+            title: Translation.tr("Intensity")
+            readonly property real kelvin: Config.options.light.night.colorTemperature
+            source: (root.coldest - kelvin) / (root.coldest - root.warmest)
+            note: `${Math.round(kelvin)} K`
+            onMoved: at => Config.options.light.night.colorTemperature = Math.round(root.coldest - at * (root.coldest - root.warmest))
         }
     }
-
-    WindowDialogSectionHeader {
-        text: Translation.tr("Anti-flashbang (experimental)")
-    }
-
-    WindowDialogSeparator {
-        visible: !Appearance.apple
-        Layout.topMargin: -22
-        Layout.leftMargin: 0
-        Layout.rightMargin: 0
-    }
-
-    FormSection {
-        id: antiFlashbangColumn
-
-        ConfigSwitch {
-            anchors {
-                left: parent.left
-                right: parent.right
-            }
-            iconSize: Appearance.font.pixelSize.larger
-            buttonIcon: "filter"
-            text: Translation.tr("Content adjustment")
-            checked: HyprlandAntiFlashbangShader.enabled
-            onCheckedChanged: {
-                if (checked) HyprlandAntiFlashbangShader.enable()
-                else HyprlandAntiFlashbangShader.disable()
-            }
-            StyledToolTip {
-                text: Translation.tr("<b>Dims screen content</b> as needed.<br><br>Pros: Immediately responsive<br>Cons: Expensive and can hurt color accuracy<br><br><i>Uses a Hyprland screen shader</i>")
-            }
+    Section {
+        title: Translation.tr("Flash protection (experimental)")
+        Switch {
+            icon: "filter"
+            text: Translation.tr("Dim the content")
+            source: HyprlandAntiFlashbangShader.enabled
+            onToggled: on => on ? HyprlandAntiFlashbangShader.enable() : HyprlandAntiFlashbangShader.disable()
+            SHelpTag { text: root.plain(Translation.tr("<b>Dims the content of the screen</b> when it is too bright.<br><br>Good: the effect is immediate.<br>Bad: it uses more power and can change colors.<br><br><i>This uses a Hyprland screen shader.</i>")) }
         }
-
-        ConfigSwitch {
-            anchors {
-                left: parent.left
-                right: parent.right
-            }
-            iconSize: Appearance.font.pixelSize.larger
-            buttonIcon: "light_mode"
-            text: Translation.tr("Brightness adjustment")
-            checked: Config.options.light.antiFlashbang.enable
-            onCheckedChanged: {
-                Config.options.light.antiFlashbang.enable = checked;
-            }
-            StyledToolTip {
-                text: Translation.tr("Adapts the <b>display (physical screen) brightness</b><br><br>Pros: Less expensive, retains colors<br>Cons: Not immediately responsive<br><br><i>Adjusts display brightness after each Hyprland IPC event</i>")
-            }
+        Switch {
+            icon: "light_mode"
+            text: Translation.tr("Change the brightness")
+            source: Config.options.light.antiFlashbang.enable
+            onToggled: on => Config.options.light.antiFlashbang.enable = on
+            SHelpTag { text: root.plain(Translation.tr("Changes <b>the brightness of the display</b>.<br><br>Good: it uses less power and does not change colors.<br>Bad: the effect is not immediate.<br><br><i>The brightness changes after each Hyprland event.</i>")) }
         }
     }
-
-    WindowDialogSectionHeader {
-        text: Translation.tr("Brightness")
-    }
-
-    WindowDialogSeparator {
-        visible: !Appearance.apple
-        Layout.topMargin: -22
-        Layout.leftMargin: 0
-        Layout.rightMargin: 0
-    }
-
-    FormSection {
-        id: brightnessColumn
-
-        WindowDialogSlider {
-            anchors {
-                left: parent.left
-                right: parent.right
-                leftMargin: 4
-                rightMargin: 4
-            }
-            value: root.brightnessMonitor.brightness
-            onMoved: root.brightnessMonitor.setBrightness(value)
+    Section {
+        Level {
+            title: Translation.tr("Brightness")
+            source: root.brightnessMonitor?.brightness ?? 0
+            enabled: (root.brightnessMonitor ?? null) !== null
+            note: `${Math.round(source * 100)}%`
+            onMoved: at => root.brightnessMonitor.setBrightness(at)
         }
-    }
-
-    WindowDialogSectionHeader {
-        text: Translation.tr("Gamma")
-    }
-
-    WindowDialogSeparator {
-        visible: !Appearance.apple
-        Layout.topMargin: -22
-        Layout.leftMargin: 0
-        Layout.rightMargin: 0
-    }
-
-    FormSection {
-        id: gammaColumn
-        Layout.fillHeight: true
-
-        WindowDialogSlider {
-            anchors {
-                left: parent.left
-                right: parent.right
-                leftMargin: 4
-                rightMargin: 4
-            }
+        Level {
+            title: Translation.tr("Gamma")
             from: Hyprsunset.gammaLowerLimit / 100
-            value: Hyprsunset.gamma / 100
-            onMoved: Hyprsunset.setGamma(value * 100)
-            tooltipContent: `${Math.round(value * 100)}%`
+            source: Hyprsunset.gamma / 100
+            note: `${Math.round(source * 100)}%`
+            onMoved: at => Hyprsunset.setGamma(at * 100)
         }
     }
-    
-    WindowDialogButtonRow {
-        Layout.fillWidth: true
 
-        Item {
+    DialogButtons {
+        onDone: root.dismiss()
+    }
+
+    function plain(html: string): string { return html.replace(/<br>/g, "\n").replace(/<[^>]*>/g, ""); } // A tag of the kit is plain text
+
+    component Section: ColumnLayout {
+        id: section
+        property string title
+        default property alias rows: rows.data
+        Layout.fillWidth: true
+        spacing: 6
+        SText { visible: text !== ""; Layout.leftMargin: 10; text: section.title; style: "subheadline"; emphasized: true; level: "secondary" }
+        Rectangle {
             Layout.fillWidth: true
-        }
-
-        DialogButton {
-            buttonText: Translation.tr("Done")
-            primary: true
-            onClicked: root.dismiss()
+            implicitHeight: rows.implicitHeight + 20
+            radius: Theme.radius.card
+            color: Theme.fill2
+            border { width: Theme.increaseContrast ? 1 : 0; color: Theme.controlBorder }
+            Column { id: rows; anchors { fill: parent; leftMargin: 12; rightMargin: 12; topMargin: 10 } spacing: 10 }
         }
     }
-
-    component FormSection: Rectangle { // Section of a Form(.grouped) in the Apple mode, else only a column
-        default property alias rows: sectionColumn.data
-        readonly property real inset: Appearance.apple ? 8 : 0
-        Layout.topMargin: Appearance.apple ? -8 : -16
-        Layout.fillWidth: true
-        implicitHeight: sectionColumn.implicitHeight + inset * 2
-        radius: Appearance.rounding.small
-        color: Appearance.apple ? Appearance.colors.colFill : "transparent"
-
-        Column {
-            id: sectionColumn
-            anchors {
-                fill: parent
-                margins: parent.inset
-            }
+    component Switch: SToggle {
+        property bool source
+        width: parent.width
+        toggleStyle: "switch"
+        isOn: source
+        onSourceChanged: isOn = source // A click breaks the binding
+    }
+    component Level: Column {
+        id: level
+        property string title
+        property string note
+        property real from: 0
+        property real source
+        signal moved(real at)
+        width: parent.width
+        spacing: 2
+        Item {
+            width: parent.width
+            height: name.height
+            SText { id: name; text: level.title }
+            SText { anchors.right: parent.right; text: level.note; level: "secondary"; font.features: ({ tnum: 1 }) }
+        }
+        SSlider {
+            id: slider
+            width: parent.width
+            labelsHidden: true
+            text: level.title
+            surface: Theme.mix(Appearance.m3colors.m3surfaceContainerHigh, Theme.label, Theme.fill2.a)
+            from: level.from
+            value: level.source
+            onEdited: at => level.moved(at)
+            valueText: at => `${Math.round(at * 100)}%`
+            Connections { target: level; function onSourceChanged() { if (!slider.editing) slider.value = level.source; } }
         }
     }
 }

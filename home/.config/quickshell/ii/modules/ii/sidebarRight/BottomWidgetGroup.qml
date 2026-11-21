@@ -1,338 +1,146 @@
 pragma ComponentBehavior: Bound
+import qs
+import qs.kit
 import qs.modules.common
-import qs.modules.common.widgets
 import qs.services
 import qs.modules.ii.sidebarRight.calendar
 import qs.modules.ii.sidebarRight.todo
 import qs.modules.ii.sidebarRight.pomodoro
 import QtQuick
-import QtQuick.Layouts
 
+/** Calendar, tasks and timers with a list of tabs on the left. Folds into one line. */
 Rectangle {
     id: root
-    radius: Appearance.apple ? Appearance.rounding.small : Appearance.rounding.normal // Apple: concentric with the panel
-    color: Appearance.colors.colLayer1
-    clip: true
-    implicitHeight: collapsed ? collapsedBottomWidgetGroupRow.implicitHeight : 350
-    property int selectedTab: Persistent.states.sidebar.bottomGroup.tab
-    property int previousIndex: -1
-    property bool collapsed: Persistent.states.sidebar.bottomGroup.collapsed
-    property var tabs: [
-        {
-            "type": "calendar",
-            "name": Translation.tr("Calendar"),
-            "icon": "calendar_month",
-            "widget": "calendar/CalendarWidget.qml"
-        },
-        {
-            "type": "todo",
-            "name": Translation.tr("To Do"),
-            "icon": "done_outline",
-            "widget": "todo/TodoWidget.qml"
-        },
-        {
-            "type": "timer",
-            "name": Translation.tr("Timer"),
-            "icon": "schedule",
-            "widget": "pomodoro/PomodoroWidget.qml"
-        },
+    property real outerRadius: 0 // Of the panel, `gap` around this surface
+    property real gap: 0
+    readonly property int selectedTab: Persistent.states.sidebar.bottomGroup.tab
+    readonly property bool collapsed: Persistent.states.sidebar.bottomGroup.collapsed
+    readonly property var tabs: [
+        { type: "calendar", name: Translation.tr("Calendar"), icon: "calendar_month", page: calendarPage },
+        { type: "todo", name: Translation.tr("Tasks"), icon: "done_outline", page: todoPage },
+        { type: "timer", name: Translation.tr("Timer"), icon: "schedule", page: timerPage },
     ]
+    property bool wanted: false // Nothing inside is built before the first opening
+    readonly property bool opened: GlobalStates.sidebarRightOpen
+    onOpenedChanged: if (opened) wanted = true
+    Component.onCompleted: if (opened) wanted = true
 
-    Behavior on implicitHeight {
-        NumberAnimation {
-            duration: Appearance.animation.elementMove.duration
-            easing.type: Appearance.animation.elementMove.type
-            easing.bezierCurve: Appearance.animation.elementMove.bezierCurve
-        }
-    }
+    radius: Theme.concentric(outerRadius, gap)
+    color: Theme.fill2
+    border { width: Theme.increaseContrast ? 1 : 0; color: Theme.controlBorder }
+    readonly property bool narrow: width < 340 // The tabs show only icons, the page needs the room
+    clip: true
+    implicitHeight: collapsed ? 44 : 300
+    Behavior on implicitHeight { SSpring { response: 0.4; epsilon: 0.5 } }
 
-    function setCollapsed(state) {
+    function setCollapsed(state: bool): void {
         Persistent.states.sidebar.bottomGroup.collapsed = state;
-        if (collapsed) {
-            bottomWidgetGroupRow.opacity = 0;
-        } else {
-            collapsedBottomWidgetGroupRow.opacity = 0;
-        }
-        collapseCleanFadeTimer.start();
+        (state ? unfold : fold).forceActiveFocus(Qt.OtherFocusReason);
     }
-
-    Timer {
-        id: collapseCleanFadeTimer
-        interval: Appearance.animation.elementMove.duration / 2
-        repeat: false
-        onTriggered: {
-            if (collapsed)
-                collapsedBottomWidgetGroupRow.opacity = 1;
-            else
-                bottomWidgetGroupRow.opacity = 1;
-        }
+    function setTab(index: int): void {
+        Persistent.states.sidebar.bottomGroup.tab = Math.max(0, Math.min(tabs.length - 1, index));
     }
-
+    Keys.forwardTo: [page.item] // Its keys work from the list of tabs too
     Keys.onPressed: event => {
-        if ((event.key === Qt.Key_PageDown || event.key === Qt.Key_PageUp) && event.modifiers === Qt.ControlModifier) {
-            if (event.key === Qt.Key_PageDown) {
-                root.selectedTab = Math.min(root.selectedTab + 1, root.tabs.length - 1);
-            } else if (event.key === Qt.Key_PageUp) {
-                root.selectedTab = Math.max(root.selectedTab - 1, 0);
-            }
-            event.accepted = true;
-        }
+        const by = event.key === Qt.Key_PageDown ? 1 : event.key === Qt.Key_PageUp ? -1 : 0;
+        if (!by || event.modifiers !== Qt.ControlModifier) return;
+        setTab(selectedTab + by);
+        event.accepted = true;
     }
 
-    // The thing when collapsed
-    RowLayout {
-        id: collapsedBottomWidgetGroupRow
-        opacity: collapsed ? 1 : 0
+    Component { id: calendarPage; CalendarWidget {} }
+    Component { id: todoPage; TodoWidget {} }
+    Component { id: timerPage; PomodoroWidget {} }
+
+    Item { // Folded
+        width: parent.width
+        height: 44
+        opacity: root.collapsed ? 1 : 0
         visible: opacity > 0
-        Behavior on opacity {
-            NumberAnimation {
-                id: collapsedBottomWidgetGroupRowFade
-                duration: Appearance.animation.elementMove.duration / 2
-                easing.type: Appearance.animation.elementMove.type
-                easing.bezierCurve: Appearance.animation.elementMove.bezierCurve
-            }
-        }
-
-        spacing: 15
-
-        CalendarHeaderButton {
-            Layout.margins: 10
-            Layout.rightMargin: 0
-            forceCircle: true
-            downAction: () => {
-                root.setCollapsed(false);
-            }
-            contentItem: MaterialSymbol {
-                text: "keyboard_arrow_up"
-                iconSize: Appearance.font.pixelSize.larger
-                horizontalAlignment: Text.AlignHCenter
-                color: Appearance.colors.colOnLayer1
-            }
-        }
-
-        StyledText {
-            property int remainingTasks: Todo.list.filter(task => !task.done).length
-            Layout.margins: 10
-            Layout.leftMargin: 0
-            // text: `${DateTime.collapsedCalendarFormat}   •   ${remainingTasks} task${remainingTasks > 1 ? "s" : ""}`
-            text: Translation.tr("%1   •   %2 tasks").arg(DateTime.collapsedCalendarFormat).arg(remainingTasks)
-            font.pixelSize: Appearance.apple ? Appearance.font.pixelSize.small : Appearance.font.pixelSize.large
-            color: Appearance.colors.colOnLayer1
+        enabled: root.collapsed
+        Behavior on opacity { NumberAnimation { duration: Theme.duration(200) } }
+        FoldButton { id: unfold; x: 8; y: 8; icon: "keyboard_arrow_up"; label: Translation.tr("Expand"); onTriggered: root.setCollapsed(false) }
+        SText {
+            x: 48
+            width: parent.width - x - 12
+            anchors.verticalCenter: parent.verticalCenter
+            elide: Text.ElideRight
+            text: Translation.tr("%1   •   Tasks: %2").arg(DateTime.collapsedCalendarFormat).arg(Todo.list.filter(task => !task.done).length)
         }
     }
 
-    // The thing when expanded
-    RowLayout {
-        id: bottomWidgetGroupRow
-
-        opacity: collapsed ? 0 : 1
+    Item { // Unfolded
+        width: parent.width
+        height: 300
+        opacity: root.collapsed ? 0 : 1
         visible: opacity > 0
-        Behavior on opacity {
-            NumberAnimation {
-                id: bottomWidgetGroupRowFade
-                duration: Appearance.animation.elementMove.duration / 2
-                easing.type: Appearance.animation.elementMove.type
-                easing.bezierCurve: Appearance.animation.elementMove.bezierCurve
-            }
-        }
+        enabled: !root.collapsed
+        Behavior on opacity { NumberAnimation { duration: Theme.duration(200) } }
 
-        anchors.fill: parent
-        // implicitHeight: tabStack.implicitHeight
-        spacing: Appearance.apple ? 10 : 20
-
-        // Navigation rail
-        Item {
-            Layout.fillHeight: true
-            Layout.fillWidth: false
-            Layout.leftMargin: 10
-            Layout.topMargin: 10
-            implicitWidth: tabBar.implicitWidth
-            // Tabs
-            Loader {
-                id: tabBar
-                anchors {
-                    left: parent.left
-                    leftMargin: Appearance.apple ? 0 : 5
-                    top: Appearance.apple ? parent.top : undefined
-                    topMargin: 38 // Below the collapse button
-                    verticalCenter: Appearance.apple ? undefined : parent.verticalCenter
-                }
-                sourceComponent: Appearance.apple ? sidebarList : navigationRail
-            }
-            Component {
-                id: sidebarList
-                Column {
-                    spacing: 2
-                    Repeater {
-                        model: root.tabs
-                        SidebarRow {}
+        FoldButton { id: fold; x: 8; y: 8; icon: "keyboard_arrow_down"; label: Translation.tr("Collapse"); onTriggered: root.setCollapsed(true) }
+        Column {
+            x: 8
+            y: 44
+            width: root.narrow ? 34 : 118
+            spacing: 2
+            Accessible.role: Accessible.PageTabList
+            Repeater {
+                id: rows
+                model: root.tabs
+                SControl { // Row of a List(.sidebar)
+                    id: row
+                    required property int index
+                    required property var modelData
+                    readonly property bool chosen: root.selectedTab === index
+                    width: parent.width
+                    height: 34
+                    label: modelData.name
+                    role: Accessible.PageTab
+                    Accessible.selected: chosen
+                    onPressed: root.setTab(index)
+                    Keys.onDownPressed: rows.itemAt(index + 1)?.forceActiveFocus(Qt.TabFocusReason)
+                    Keys.onUpPressed: rows.itemAt(index - 1)?.forceActiveFocus(Qt.TabFocusReason)
+                    plate: Rectangle {
+                        parent: row
+                        anchors.fill: parent
+                        radius: Theme.radius.control
+                        color: row.down ? Theme.fillPressed : row.chosen ? Theme.fillHover : row.hovered ? Theme.fill2 : Qt.alpha(Theme.fill2, 0)
+                        Behavior on color { enabled: !row.down; SFade {} }
+                        SFocusRing { shown: row.focusVisible; gap: -2 }
                     }
-                }
-            }
-            Component {
-                id: navigationRail
-                NavigationRailTabArray {
-                    currentIndex: root.selectedTab
-                    expanded: false
-                    Repeater {
-                        model: root.tabs
-                        NavigationRailButton {
-                            required property int index
-                            required property var modelData
-                            showToggledHighlight: false
-                            toggled: root.selectedTab == index
-                            buttonText: modelData.name
-                            buttonIcon: modelData.icon
-                            onPressed: {
-                                root.selectedTab = index;
-                                Persistent.states.sidebar.bottomGroup.tab = index;
-                            }
-                        }
-                    }
-                }
-            }
-            // Collapse button
-            CalendarHeaderButton {
-                anchors.left: parent.left
-                anchors.top: parent.top
-                forceCircle: true
-                downAction: () => {
-                    root.setCollapsed(true);
-                }
-                contentItem: MaterialSymbol {
-                    text: "keyboard_arrow_down"
-                    iconSize: Appearance.font.pixelSize.larger
-                    horizontalAlignment: Text.AlignHCenter
-                    color: Appearance.colors.colOnLayer1
+                    SIcon { x: 8; anchors.verticalCenter: parent.verticalCenter; name: row.modelData.icon; size: 18; color: Theme.accent }
+                    SText { visible: !root.narrow; x: 32; width: parent.width - x - 4; anchors.verticalCenter: parent.verticalCenter; text: row.modelData.name; elide: Text.ElideRight; emphasized: row.chosen }
+                    Loader { active: root.narrow && row.hovered; sourceComponent: SHelpTag { target: row; text: row.modelData.name } }
                 }
             }
         }
-
-        // Content area
-        Item {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            Layout.margins: Appearance.apple ? 10 : 0
-            Layout.leftMargin: 0
-            // implicitHeight: tabStack.implicitHeight
-
-            Loader {
-                id: tabStack
-                anchors.fill: parent
-                anchors.bottomMargin: -anchors.topMargin
-
-                Component.onCompleted: {
-                    tabStack.source = root.tabs[root.selectedTab].widget;
-                }
-
-                Connections {
-                    target: root
-                    function onSelectedTabChanged() {
-                        if (root.currentTab > root.previousIndex)
-                            tabSwitchBehavior.animation.down = true;
-                        else if (root.currentTab < root.previousIndex)
-                            tabSwitchBehavior.animation.down = false;
-                        tabStack.source = root.tabs[root.selectedTab].widget;
-                    }
-                }
-
-                Behavior on source {
-                    id: tabSwitchBehavior
-                    animation: TabSwitchAnim {
-                        id: upAnim
-                        down: true
-                    }
-                }
+        Loader {
+            id: page
+            property int last: root.selectedTab
+            property real shift: 0
+            x: root.narrow ? 54 : 138
+            y: 10 + shift
+            width: parent.width - x - 10
+            height: 280
+            active: root.wanted && !root.collapsed
+            sourceComponent: root.tabs[root.selectedTab]?.page
+            onSourceComponentChanged: {
+                shift = Theme.reduceMotion ? 0 : root.selectedTab > last ? 10 : -10;
+                last = root.selectedTab;
+                appear.restart();
+            }
+            ParallelAnimation {
+                id: appear
+                NumberAnimation { target: page; property: "opacity"; from: 0; to: 1; duration: Theme.duration(200) }
+                NumberAnimation { target: page; property: "shift"; to: 0; duration: Theme.duration(260); easing.type: Easing.OutCubic }
             }
         }
     }
 
-    component SidebarRow: RippleButton { // Row of a List(.sidebar)
-        id: sidebarRow
-        required property int index
-        required property var modelData
-        toggled: root.selectedTab === index
-        implicitWidth: 112
-        implicitHeight: Appearance.sizes.controlHeightLarge
-        horizontalPadding: 8
-        buttonRadius: Appearance.rounding.verysmall
-        colBackgroundHover: Appearance.colors.colFill
-        colRipple: Appearance.colors.colFillActive
-        colBackgroundToggled: Appearance.colors.colFillHover
-        colBackgroundToggledHover: Appearance.colors.colFillHover
-        colRippleToggled: Appearance.colors.colFillActive
-        Accessible.name: modelData.name
-        downAction: () => {
-            root.selectedTab = index;
-            Persistent.states.sidebar.bottomGroup.tab = index;
-        }
-        onClicked: downAction() // Keyboard
-        contentItem: RowLayout {
-            spacing: 6
-            MaterialSymbol {
-                text: sidebarRow.modelData.icon
-                iconSize: 18
-                color: Appearance.colors.colPrimary
-            }
-            StyledText {
-                Layout.fillWidth: true
-                elide: Text.ElideRight
-                font.pixelSize: Appearance.font.pixelSize.smallie
-                color: Appearance.colors.colOnLayer1
-                text: sidebarRow.modelData.name
-            }
-        }
-    }
-
-    component TabSwitchAnim: SequentialAnimation {
-        id: switchAnim
-        property bool down: false
-        ParallelAnimation {
-            PropertyAnimation {
-                target: tabStack
-                properties: "opacity"
-                to: 0
-                duration: Appearance.animation.elementMoveFast.duration
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Appearance.animation.elementMoveFast.bezierCurve
-            }
-            PropertyAnimation {
-                target: tabStack.anchors
-                properties: "topMargin"
-                to: 10 * (switchAnim.down ? -1 : 1)
-                duration: Appearance.animation.elementMoveFast.duration
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Appearance.animation.elementMoveFast.bezierCurve
-            }
-        }
-        PropertyAction {
-            target: tabStack
-            property: "source"
-            value: root.tabs[root.selectedTab].widget
-        } // The source change happens here
-        ParallelAnimation {
-            PropertyAnimation {
-                target: tabStack.anchors
-                properties: "topMargin"
-                from: 10 * -(switchAnim.down ? -1 : 1)
-                to: 0
-                duration: Appearance.animation.elementMoveFast.duration
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Appearance.animation.elementMoveEnter.bezierCurve
-            }
-            PropertyAnimation {
-                target: tabStack
-                properties: "opacity"
-                to: 1
-                duration: Appearance.animation.elementMoveFast.duration
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Appearance.animation.elementMoveEnter.bezierCurve
-            }
-        }
-        ScriptAction {
-            script: {
-                root.previousIndex = root.selectedTab;
-            }
-        }
+    component FoldButton: SButton {
+        width: 28
+        height: 28
+        borderShape: "circle"
+        buttonStyle: "borderless"
     }
 }

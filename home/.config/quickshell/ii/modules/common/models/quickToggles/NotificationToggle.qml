@@ -8,7 +8,7 @@ import qs.modules.common.widgets
 
 QuickToggleModel {
     name: Translation.tr("Notifications")
-    statusText: toggled ? Translation.tr("Show") : Translation.tr("Silent")
+    statusText: toggled ? Translation.tr("Shown") : Translation.tr("Do not disturb")
     toggled: !Notifications.silent
     icon: toggled ? "notifications_active" : "notifications_paused"
 

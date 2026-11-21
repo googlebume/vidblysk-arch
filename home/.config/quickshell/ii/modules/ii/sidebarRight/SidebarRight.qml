@@ -10,10 +10,13 @@ import Quickshell.Hyprland
 Scope {
     id: root
     property int sidebarWidth: Appearance.sizes.sidebarWidth
+    property bool lingers: false // The content is needed until the panel is gone
 
     PanelWindow {
         id: panelWindow
-        visible: GlobalStates.sidebarRightOpen
+        readonly property bool open: GlobalStates.sidebarRightOpen
+        readonly property bool leaving: sidebarContentLoader.item?.flow.leaving ?? false // Flows back into the button
+        visible: open || (sidebarContentLoader.item?.flow.held ?? false) // Not `leaving`: it is false for a moment when `open` turns
 
         function hide() {
             GlobalStates.sidebarRightOpen = false;
@@ -36,6 +39,9 @@ Scope {
             GlobalFocusGrab.update(panelWindow, GlobalStates.sidebarRightOpen, peeking);
         }
         onVisibleChanged: updateGrab()
+        onOpenChanged: if (visible) updateGrab()
+        mask: leaving ? nowhere : null
+        Region { id: nowhere }
         onPeekingChanged: updateGrab()
         Connections {
             target: GlobalFocusGrab
@@ -46,7 +52,7 @@ Scope {
 
         Loader {
             id: sidebarContentLoader
-            active: GlobalStates.sidebarRightOpen || Config?.options.sidebar.keepRightSidebarLoaded
+            active: GlobalStates.sidebarRightOpen || root.lingers || Config?.options.sidebar.keepRightSidebarLoaded
             anchors {
                 fill: parent
                 margins: Appearance.sizes.hyprlandGapsOut
@@ -62,10 +68,13 @@ Scope {
                 }
             }
 
-            sourceComponent: SidebarRightContent {}
+            sourceComponent: SidebarRightContent {
+                flow.onHeldChanged: root.lingers = flow.held
+                Component.onDestruction: root.lingers = false
+            }
 
             HoverHandler {
-                parent: sidebarContentLoader.parent // Also the gap at the screen edge
+                parent: sidebarContentLoader.parent ?? sidebarContentLoader // Also the gap at the screen edge
                 enabled: panelWindow.visible // Forgets the pointer when the sidebar hides under it
                 onHoveredChanged: GlobalStates.sidebarRightPeek.inPanel = hovered
             }
@@ -75,6 +84,7 @@ Scope {
             anchors.fill: parent
             enabled: panelWindow.peeking
             acceptedButtons: Qt.AllButtons
+            cursorShape: undefined // Of what is below
             onPressed: event => {
                 event.accepted = false;
                 GlobalStates.sidebarRightPeek.pin();

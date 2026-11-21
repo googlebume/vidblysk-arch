@@ -1,6 +1,5 @@
-import qs
+import qs.kit
 import qs.services
-import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.ii.sidebarRight
 import QtQuick
@@ -14,71 +13,51 @@ ColumnLayout {
     readonly property list<var> appPwNodes: isSink ? Audio.outputAppNodes : Audio.inputAppNodes
     readonly property list<var> devices: isSink ? Audio.outputDevices : Audio.inputDevices
     readonly property bool hasApps: appPwNodes.length > 0
-    spacing: 16
+    spacing: 12
 
     DialogListFrame {
-        Layout.topMargin: Appearance.apple ? 0 : -22
-        DialogSectionListView {
+        StyledListView {
             anchors.fill: parent
-            topMargin: Appearance.apple ? 8 : 14
-
+            topMargin: 8
+            bottomMargin: 8
+            leftMargin: 12
+            rightMargin: 12
+            clip: true
+            spacing: 8
+            animateAppearance: false
             model: ScriptModel {
                 values: root.appPwNodes
             }
             delegate: VolumeMixerEntry {
-                anchors {
-                    left: parent?.left
-                    right: parent?.right
-                }
                 required property var modelData
+                width: ListView.view.width - 24
                 node: modelData
             }
-            PagePlaceholder {
-                icon: "widgets"
-                title: Translation.tr("No applications")
-                shown: !root.hasApps
-                shape: MaterialShape.Shape.Cookie7Sided
-            }
+        }
+        SContentUnavailable {
+            anchors.fill: parent
+            visible: !root.hasApps
+            icon: "widgets"
+            title: Translation.tr("No app is playing sound")
         }
     }
 
-    StyledComboBox {
-        id: deviceSelector
-        Layout.fillHeight: false
+    SPopUpButton {
+        opaque: true // The menu lies over the panel itself
         Layout.fillWidth: true
-        Layout.bottomMargin: 6
-        model: root.devices.map(node => Audio.friendlyDeviceName(node))
-        currentIndex: root.devices.findIndex(item => {
-            if (root.isSink) {
-                return item.id === Pipewire.defaultAudioSink?.id
-            } else {
-                return item.id === Pipewire.defaultAudioSource?.id
-            }
-        })
-        onActivated: (index) => {
-            print(index)
-            const item = root.devices[index]
-            if (root.isSink) {
-                Audio.setDefaultSink(item)
-            } else {
-                Audio.setDefaultSource(item)
-            }
+        controlSize: "large"
+        title: root.isSink ? Translation.tr("Output") : Translation.tr("Input")
+        placeholder: Translation.tr("No devices")
+        enabled: root.devices.length > 0
+        options: root.devices.map(node => ({ text: Audio.friendlyDeviceName(node), value: node.id }))
+        selection: (root.isSink ? Pipewire.defaultAudioSink : Pipewire.defaultAudioSource)?.id
+        onActivated: id => {
+            const node = root.devices.find(device => device.id === id);
+            if (root.isSink) Audio.setDefaultSink(node);
+            else Audio.setDefaultSource(node);
         }
-    }
-
-    component DialogSectionListView: StyledListView {
-        topMargin: 12
-        bottomMargin: Appearance.apple ? 8 : 12
-        leftMargin: Appearance.apple ? 12 : 20
-        rightMargin: leftMargin
-
-        clip: true
-        spacing: 4
-        animateAppearance: false
-    }
-
-    Component {
-        id: listElementComp
-        ListElement {}
+        // The choice writes `selection` itself when the service answers later
+        readonly property var actual: (root.isSink ? Pipewire.defaultAudioSink : Pipewire.defaultAudioSource)?.id
+        onActualChanged: selection = actual
     }
 }

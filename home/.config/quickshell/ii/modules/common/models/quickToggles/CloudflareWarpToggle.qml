@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.functions
@@ -10,31 +11,61 @@ QuickToggleModel {
     id: root
     name: Translation.tr("Cloudflare WARP")
 
-    toggled: false
+    available: false // Until warp-cli answers
+    toggled: false // Only what warp-cli says
     icon: "cloud_lock"
-    
+    statusText: connecting ? Translation.tr("Connecting…") : ""
+
+    property bool connecting: false
+    property bool registered: true
+    property int checksLeft: 0 // "warp-cli connect" returns before there is a connection
+
     mainAction: () => {
-        if (toggled) {
-            root.toggled = false
-            Quickshell.execDetached(["warp-cli", "disconnect"])
+        if (toggled || connecting) {
+            root.checksLeft = 0;
+            disconnectProc.running = true;
+        } else if (registered) {
+            connectProc.running = true;
         } else {
-            root.toggled = true
-            Quickshell.execDetached(["warp-cli", "connect"])
+            registrationProc.running = true;
         }
+    }
+
+    function connectionFailed(): void {
+        Quickshell.execDetached(["notify-send", 
+            Translation.tr("Cloudflare WARP"), 
+            Translation.tr("Cannot connect. Examine the connection with the <tt>warp-cli</tt> command.")
+            , "-a", Translation.tr("Shell")
+        ])
+    }
+
+    Connections { // It can be switched outside of the shell
+        target: GlobalStates
+        function onSidebarRightOpenChanged() {
+            if (GlobalStates.sidebarRightOpen) fetchActiveState.running = true;
+        }
+    }
+
+    Process {
+        id: disconnectProc
+        command: ["warp-cli", "disconnect"]
+        onExited: fetchActiveState.running = true
     }
 
     Process {
         id: connectProc
         command: ["warp-cli", "connect"]
         onExited: (exitCode, exitStatus) => {
-            if (exitCode !== 0) {
-                Quickshell.execDetached(["notify-send", 
-                    Translation.tr("Cloudflare WARP"), 
-                    Translation.tr("Connection failed. Please inspect manually with the <tt>warp-cli</tt> command")
-                    , "-a", "Shell"
-                ])
-            }
+            if (exitCode !== 0) root.connectionFailed();
+            else root.checksLeft = 10;
+            fetchActiveState.running = true;
         }
+    }
+
+    Timer {
+        id: checkTimer
+        interval: 1000
+        onTriggered: fetchActiveState.running = true
     }
 
     Process {
@@ -47,8 +78,8 @@ QuickToggleModel {
             } else {
                 Quickshell.execDetached(["notify-send", 
                     Translation.tr("Cloudflare WARP"), 
-                    Translation.tr("Registration failed. Please inspect manually with the <tt>warp-cli</tt> command"),
-                    "-a", "Shell"
+                    Translation.tr("Cannot register. Examine the registration with the <tt>warp-cli</tt> command."),
+                    "-a", Translation.tr("Shell")
                 ])
             }
         }
@@ -64,12 +95,17 @@ QuickToggleModel {
                 if (warpStatusCollector.text.length > 0) {
                     root.available = true
                 }
-                if (warpStatusCollector.text.includes("Unable")) {
-                    registrationProc.running = true
-                } else if (warpStatusCollector.text.includes("Connected")) {
-                    root.toggled = true
-                } else if (warpStatusCollector.text.includes("Disconnected")) {
-                    root.toggled = false
+                const text = warpStatusCollector.text;
+                root.registered = !text.includes("Registration Missing");
+                root.toggled = text.includes("Connected"); // Not in "Disconnected"
+                root.connecting = !root.toggled && (text.includes("Connecting") || root.checksLeft > 0);
+                if (root.toggled || root.checksLeft === 0) {
+                    root.checksLeft = 0;
+                } else if (--root.checksLeft > 0) {
+                    checkTimer.restart();
+                } else {
+                    root.connecting = false;
+                    root.connectionFailed();
                 }
             }
         }

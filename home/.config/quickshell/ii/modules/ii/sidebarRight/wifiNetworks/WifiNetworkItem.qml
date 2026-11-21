@@ -1,137 +1,74 @@
 import qs
-import qs.modules.common
-import qs.modules.common.widgets
+import qs.kit
 import qs.services
 import qs.services.network
+import qs.modules.ii.sidebarRight
 import QtQuick
-import QtQuick.Layouts
 
-DialogListItem {
+DialogRow {
     id: root
     required property WifiAccessPoint wifiNetwork
-    enabled: !(Network.wifiConnectTarget === root.wifiNetwork && !wifiNetwork?.active)
+    readonly property bool connecting: Network.wifiConnectTarget === wifiNetwork && !wifiNetwork?.active
+    readonly property bool asking: wifiNetwork?.askingPassword ?? false
+    readonly property bool open: (wifiNetwork?.active && (wifiNetwork?.security ?? "").trim().length === 0) ?? false // Often behind a login page
+    readonly property int strength: wifiNetwork?.strength ?? 0
+    property bool tried: false // A password was sent, so a new question means that it did not work
 
-    active: (wifiNetwork?.askingPassword || wifiNetwork?.active) ?? false
-    onClicked: {
-        Network.connectToWifiNetwork(wifiNetwork);
-    }
+    icon: strength > 80 ? "signal_wifi_4_bar" : strength > 60 ? "network_wifi_3_bar" : strength > 40 ? "network_wifi_2_bar" : strength > 20 ? "network_wifi_1_bar" : "signal_wifi_0_bar"
+    title: wifiNetwork?.ssid ?? Translation.tr("Unknown network")
+    status: connecting ? Translation.tr("Connecting…") : wifiNetwork?.active ? Translation.tr("Connected") : ""
+    mark: wifiNetwork?.active ? "check" : wifiNetwork?.isSecure ? "lock" : ""
+    markColor: wifiNetwork?.active ? Theme.accent : Theme.label2
+    selected: wifiNetwork?.active ?? false
+    working: connecting
+    rowEnabled: !connecting
+    expanded: asking || open
+    onClicked: if (!asking) Network.connectToWifiNetwork(wifiNetwork)
+    onSelectedChanged: if (selected) tried = false
 
-    // Apple: rows of an inset grouped list
-    leftInset: Appearance.apple ? 4 : 0
-    horizontalPadding: Appearance.apple ? 12 : Appearance.rounding.large
-    verticalPadding: Appearance.apple ? 9 : 12
-    buttonRadius: Appearance.apple ? Appearance.rounding.verysmall : 0
-
-    Rectangle { // Separator
-        visible: Appearance.apple
-        anchors {
-            left: parent.left
-            right: parent.right
-            leftMargin: root.horizontalPadding
-        }
-        height: 1
-        color: root.y > 0 ? Appearance.colors.colSeparator : "transparent"
-    }
-
-    contentItem: ColumnLayout {
-        anchors {
-            fill: parent
-            topMargin: root.verticalPadding
-            bottomMargin: root.verticalPadding
-            leftMargin: root.horizontalPadding
-            rightMargin: root.horizontalPadding
-        }
-        spacing: 0
-
-        RowLayout {
-            // Name
-            spacing: 10
-            MaterialSymbol {
-                iconSize: Appearance.font.pixelSize.larger
-                property int strength: root.wifiNetwork?.strength ?? 0
-                text: strength > 80 ? "signal_wifi_4_bar" : strength > 60 ? "network_wifi_3_bar" : strength > 40 ? "network_wifi_2_bar" : strength > 20 ? "network_wifi_1_bar" : "signal_wifi_0_bar"
-                color: Appearance.colors.colOnSurfaceVariant
+    Loader {
+        width: parent.width
+        active: root.asking
+        visible: active
+        onLoaded: item.focusField()
+        sourceComponent: Column {
+            spacing: 8
+            function focusField(): void { Qt.callLater(() => field.input?.forceActiveFocus(Qt.TabFocusReason)); }
+            function send(): void {
+                if (field.text === "") return;
+                root.tried = true;
+                Network.changePassword(root.wifiNetwork, field.text);
             }
-            StyledText {
-                Layout.fillWidth: true
-                color: Appearance.colors.colOnSurfaceVariant
-                elide: Text.ElideRight
-                text: root.wifiNetwork?.ssid ?? Translation.tr("Unknown")
-                textFormat: Text.PlainText
+            SSecureField {
+                id: field
+                width: parent.width
+                title: Translation.tr("Password")
+                error: root.tried && text === "" ? Translation.tr("Cannot connect. Make sure that the password is correct.") : ""
+                onSubmitted: parent.send()
             }
-            MaterialSymbol {
-                visible: (root.wifiNetwork?.isSecure || root.wifiNetwork?.active) ?? false
-                text: root.wifiNetwork?.active ? "check" : Network.wifiConnectTarget === root.wifiNetwork ? "settings_ethernet" : "lock"
-                iconSize: Appearance.font.pixelSize.larger
-                color: Appearance.apple ? (root.wifiNetwork?.active ? Appearance.colors.colPrimary : Appearance.colors.colSubtext) : Appearance.colors.colOnSurfaceVariant
-            }
-        }
-
-        ColumnLayout { // Password
-            id: passwordPrompt
-            Layout.topMargin: 8
-            visible: root.wifiNetwork?.askingPassword ?? false
-
-            MaterialTextField {
-                id: passwordField
-                Layout.fillWidth: true
-                placeholderText: Translation.tr("Password")
-
-                // Password
-                echoMode: TextInput.Password
-                inputMethodHints: Qt.ImhSensitiveData
-
-                onAccepted: {
-                    Network.changePassword(root.wifiNetwork, passwordField.text);
-                }
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-
-                Item {
-                    Layout.fillWidth: true
-                }
-
-                DialogButton {
-                    buttonText: Translation.tr("Cancel")
-                    onClicked: {
+            Row {
+                anchors.right: parent.right
+                spacing: 8
+                SButton {
+                    text: Translation.tr("Cancel")
+                    borderShape: "capsule"
+                    onTriggered: {
+                        root.tried = false;
                         root.wifiNetwork.askingPassword = false;
                     }
                 }
-
-                DialogButton {
-                    buttonText: Translation.tr("Connect")
-                    primary: true
-                    onClicked: {
-                        Network.changePassword(root.wifiNetwork, passwordField.text);
-                    }
-                }
+                SButton { text: Translation.tr("Connect"); buttonStyle: "borderedProminent"; borderShape: "capsule"; enabled: field.text !== ""; onTriggered: parent.parent.send() }
             }
         }
-
-        ColumnLayout { // Public wifi login page
-            id: publicWifiPortal
-            Layout.topMargin: 8
-            visible: (root.wifiNetwork?.active && (root.wifiNetwork?.security ?? "").trim().length === 0) ?? false
-
-            RowLayout {
-                DialogButton {
-                    Layout.fillWidth: true
-                    buttonText: Translation.tr("Open network portal")
-                    colBackground: Appearance.apple ? Appearance.colors.colFill : Appearance.colors.colLayer4
-                    colBackgroundHover: Appearance.apple ? Appearance.colors.colFillHover : Appearance.colors.colLayer4Hover
-                    colRipple: Appearance.apple ? Appearance.colors.colFillActive : Appearance.colors.colLayer4Active
-                    onClicked: {
-                        Network.openPublicWifiPortal()
-                        GlobalStates.sidebarRightOpen = false
-                    }
-                }
-            }
-        }
-
-        Item {
-            Layout.fillHeight: true
+    }
+    SButton { // Public Wi-Fi login page
+        visible: root.open
+        width: parent.width
+        text: Translation.tr("Open the sign-in page of the network")
+        borderShape: "capsule"
+        onTriggered: {
+            Network.openPublicWifiPortal();
+            GlobalStates.sidebarRightOpen = false;
         }
     }
 }

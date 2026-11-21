@@ -1,7 +1,7 @@
 pragma ComponentBehavior: Bound
 import qs.services
 import qs.modules.common
-import qs.modules.common.widgets
+import qs.kit
 import QtQuick
 import QtQuick.Layouts
 
@@ -18,20 +18,16 @@ AbstractQuickPanel {
     Layout.fillWidth: true
 
     // Sizes
-    readonly property real spacing: Appearance.apple ? 8 : 6
-    readonly property real padding: Appearance.apple ? 0 : 6
+    readonly property real spacing: 8
+    readonly property real padding: 0
     readonly property real baseCellWidth: (width - padding * 2 - spacing * (columns - 1)) / columns
     readonly property real baseCellHeight: 56
     readonly property real nameHeight: 18 // Under the tiles that are not in use
     readonly property real headerHeight: 40 // The line and the hint between the two groups
     implicitHeight: (editMode ? plan.height : plan.usedHeight) + padding * 2
-    Behavior on implicitHeight {
-        animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-    }
+    Behavior on implicitHeight { SSpring { response: 0.35; epsilon: 0.5 } }
     property real editProgress: editMode ? 1 : 0
-    Behavior on editProgress {
-        animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-    }
+    Behavior on editProgress { NumberAnimation { duration: Theme.duration(160) } }
     onEditModeChanged: if (!editMode) cancel()
 
     // Tiles
@@ -96,6 +92,13 @@ AbstractQuickPanel {
         save(list);
     }
 
+    function focusNext(type: string, offset: int): void { // Arrows go over the tiles in their order
+        const tiles = Array.from(tileArea.children);
+        for (let i = plan.tiles[type].index + offset; i >= 0 && i < arranged.length; i += offset) {
+            const next = tiles.find(item => item.type === arranged[i].type);
+            if (next?.enabled) return next.forceActiveFocus(Qt.TabFocusReason); // One that is not available would lose the focus
+        }
+    }
     function hold(type: string, drag: bool): void {
         heldSize = plan.tiles[type].size;
         draft = [...saved];
@@ -143,15 +146,15 @@ AbstractQuickPanel {
             Rectangle {
                 width: parent.width
                 height: 1
-                color: Appearance.apple ? Appearance.colors.colSeparator : Appearance.colors.colOutlineVariant
+                color: Theme.separator
             }
-            StyledText {
+            SText {
                 width: parent.width
                 elide: Text.ElideRight
-                font.pixelSize: Appearance.font.pixelSize.smaller
-                color: Appearance.colors.colSubtext
-                text: root.dragging ? (root.plan.tiles[root.held]?.used ? Translation.tr("Drag below the line to remove") : Translation.tr("Drag above the line to add"))
-                    : Translation.tr("Drag tiles to add, move or remove them")
+                style: "subheadline"
+                level: "secondary"
+                text: root.dragging ? (root.plan.tiles[root.held]?.used ? Translation.tr("Drag a tile below the line to remove it") : Translation.tr("Drag a tile above the line to add it"))
+                    : Translation.tr("Drag a tile to add, move or remove it")
             }
         }
 
@@ -163,9 +166,9 @@ AbstractQuickPanel {
             width: place?.width ?? 0
             height: root.baseCellHeight
             radius: height / 2
-            color: Appearance.colors.colFill
+            color: Theme.fill2
             border.width: 1
-            border.color: Appearance.colors.colSeparator
+            border.color: Theme.separator
         }
 
         Repeater { // The model never changes: a tile is loaded once it is needed and stays the same object while it moves
@@ -177,8 +180,8 @@ AbstractQuickPanel {
                 readonly property string file: modelData === "notifications" ? "AndroidNotificationToggle" : modelData === "musicRecognition" ? "AndroidMusicRecognition" : modelData === "github" ? "AndroidGitHubToggle"
                     : `Android${modelData[0].toUpperCase()}${modelData.slice(1)}Toggle`
                 readonly property var menus: ({
-                    antiFlashbang: root.openNightLightDialog, nightLight: root.openNightLightDialog, audio: root.openAudioOutputDialog, mic: root.openAudioInputDialog,
-                    bluetooth: root.openBluetoothDialog, network: root.openWifiDialog, github: root.openGitHubDialog
+                    antiFlashbang: "nightLight", nightLight: "nightLight", audio: "audioOutput", mic: "audioInput",
+                    bluetooth: "bluetooth", network: "wifi", github: "github"
                 })
                 function update(): void {
                     if (needed) setSource(`androidStyle/${file}.qml`, { panel: root, type: modelData });
@@ -188,7 +191,8 @@ AbstractQuickPanel {
                 Component.onCompleted: update()
                 onLoaded: {
                     item.parent = tileArea; // Next to the other tiles: their stacking and the press effect depend on it
-                    if (menus[modelData]) item.openMenu.connect(menus[modelData]);
+                    const name = menus[modelData];
+                    if (name) item.openMenu.connect(() => root.openDialog(name));
                 }
             }
         }

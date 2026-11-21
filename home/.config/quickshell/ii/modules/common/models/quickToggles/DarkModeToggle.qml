@@ -7,7 +7,7 @@ import qs.modules.common.functions
 import qs.modules.common.widgets
 
 QuickToggleModel {
-    name: Translation.tr("Dark Mode")
+    name: Translation.tr("Dark theme")
     statusText: Appearance.m3colors.darkmode ? Translation.tr("Dark") : Translation.tr("Light")
 
     toggled: Appearance.m3colors.darkmode
@@ -15,5 +15,5 @@ QuickToggleModel {
     
     mainAction: () => MaterialThemeLoader.toggleLightDark()
 
-    tooltipText: Translation.tr("Dark Mode")
+    tooltipText: Translation.tr("Dark theme")
 }

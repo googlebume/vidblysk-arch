@@ -1,19 +1,14 @@
-import qs.modules.common
-import qs.modules.common.widgets
-import qs.services
+import qs
 import qs.modules.ii.sidebarRight.notifications
-import Qt5Compat.GraphicalEffects
 import QtQuick
-import QtQuick.Controls
-import QtQuick.Layouts
 
-Rectangle {
+/** Notifications. The cards sit right on the glass. They are built at the first opening, not with the shell. */
+Loader {
     id: root
-    radius: Appearance.rounding.normal
-    color: Appearance.apple ? "transparent" : Appearance.colors.colLayer1 // Notification cards sit right on the glass
-
-    NotificationList {
-        anchors.fill: parent
-        anchors.margins: Appearance.apple ? 0 : 5
-    }
+    property bool wanted: false
+    readonly property bool opened: GlobalStates.sidebarRightOpen
+    onOpenedChanged: if (opened) wanted = true
+    Component.onCompleted: if (opened) wanted = true
+    active: wanted
+    sourceComponent: NotificationList {}
 }

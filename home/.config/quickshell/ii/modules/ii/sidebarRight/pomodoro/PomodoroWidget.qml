@@ -1,75 +1,25 @@
 import qs.services
-import qs.modules.common
-import qs.modules.common.widgets
+import qs.modules.ii.sidebarRight
 import QtQuick
-import QtQuick.Controls
-import QtQuick.Layouts
 
-Item {
+PagedTabs {
     id: root
-    property var tabButtonList: [
-        {"name": Translation.tr("Pomodoro"), "icon": "search_activity"},
-        {"name": Translation.tr("Stopwatch"), "icon": "timer"}
+    tabs: [{ name: Translation.tr("Pomodoro"), icon: "search_activity" }, { name: Translation.tr("Stopwatch"), icon: "timer" }]
+    pages: [
+        Component { PomodoroTimer {} },
+        Component { Stopwatch {} }
     ]
-
-    // These are keybinds for stopwatch and pomodoro
-    Keys.onPressed: (event) => {
-        if ((event.key === Qt.Key_PageDown || event.key === Qt.Key_PageUp) && event.modifiers === Qt.NoModifier) { // Switch tabs
-            if (event.key === Qt.Key_PageDown) {
-                tabBar.incrementCurrentIndex();
-            } else if (event.key === Qt.Key_PageUp) {
-                tabBar.decrementCurrentIndex();
-            }
-            event.accepted = true
-        } else if (event.key === Qt.Key_Space || event.key === Qt.Key_S) { // Pause/resume with Space or S
-            if (tabBar.currentIndex === 0) {
-                TimerService.togglePomodoro()
-            } else {
-                TimerService.toggleStopwatch()
-            }
-            event.accepted = true
-        } else if (event.key === Qt.Key_R) { // Reset with R
-            if (tabBar.currentIndex === 0) {
-                TimerService.resetPomodoro()
-            } else {
-                TimerService.stopwatchReset()
-            }
-            event.accepted = true
-        } else if (event.key === Qt.Key_L) { // Record lap with L
-            TimerService.stopwatchRecordLap()
-            event.accepted = true
-        }
+    // Come here only when no button of the page took the key
+    Keys.priority: Keys.AfterItem
+    Keys.onSpacePressed: toggle()
+    Keys.onPressed: event => {
+        const by = event.key === Qt.Key_PageDown ? 1 : event.key === Qt.Key_PageUp ? -1 : 0;
+        if (by && event.modifiers === Qt.NoModifier) step(by);
+        else if (event.key === Qt.Key_S) toggle();
+        else if (event.key === Qt.Key_R) currentIndex === 0 ? TimerService.resetPomodoro() : TimerService.stopwatchReset();
+        else if (event.key === Qt.Key_L) TimerService.stopwatchRecordLap();
+        else return;
+        event.accepted = true;
     }
-
-    ColumnLayout {
-        anchors.fill: parent
-        spacing: 0
-
-        SecondaryTabBar {
-            id: tabBar
-            currentIndex: swipeView.currentIndex
-
-            Repeater {
-                model: root.tabButtonList
-                delegate: SecondaryTabButton {
-                    buttonText: modelData.name
-                    buttonIcon: modelData.icon
-                }
-            }
-        }
-
-        SwipeView {
-            id: swipeView
-            Layout.topMargin: 10
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            spacing: 10
-            clip: true
-            currentIndex: tabBar.currentIndex
-
-            // Tabs
-            PomodoroTimer {}
-            Stopwatch {}
-        }
-    }
+    function toggle(): void { currentIndex === 0 ? TimerService.togglePomodoro() : TimerService.toggleStopwatch(); }
 }

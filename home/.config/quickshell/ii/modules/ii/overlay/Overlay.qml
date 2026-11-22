@@ -1,10 +1,6 @@
 import qs
-import qs.modules.common
-import qs.modules.common.widgets
-import qs.services
+import qs.kit
 import QtQuick
-import QtQuick.Controls
-import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -12,11 +8,13 @@ import Quickshell.Hyprland
 
 Scope {
     id: root
-
-    property Component regionComponent: Component {
-        Region {}
+    Binding { // The menus of text fields lie over the content of the same window, and Hyprland does not blur that
+        target: Theme
+        property: "glassFill"
+        value: 1
+        when: GlobalStates.overlayOpen
     }
-    
+
     Loader {
         id: overlayLoader
         active: GlobalStates.overlayOpen || OverlayContext.hasPinnedWidgets
@@ -32,9 +30,15 @@ Scope {
 
             mask: Region {
                 item: GlobalStates.overlayOpen ? overlayContent : null
-                regions: OverlayContext.clickableWidgets.map((widget) => regionComponent.createObject(this, {
-                    item: widget
-                }));
+                regions: clickableRegions.instances
+            }
+            Variants { // Regions made by hand would pile up until the window is gone
+                id: clickableRegions
+                model: OverlayContext.clickableWidgets
+                Region {
+                    required property var modelData
+                    item: modelData
+                }
             }
 
             anchors {
@@ -62,7 +66,7 @@ Scope {
 
             Timer {
                 id: delayedGrabTimer
-                interval: Appearance.animation.elementMoveFast.duration
+                interval: Theme.duration(160)
                 onTriggered: {
                     grab.active = GlobalStates.overlayOpen;
                 }

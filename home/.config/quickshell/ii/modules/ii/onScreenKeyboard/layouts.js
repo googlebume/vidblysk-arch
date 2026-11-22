@@ -216,3 +216,20 @@ const byName = {
         ]
     },
 }
+
+// Labels of the xkb layout "ua" by keycode: [key, key with shift]. The keys themselves are those of the US layout
+const ukrainianLabels = {
+    41: "'ʼ", 2: "1!", 3: "2\"", 4: "3№", 5: "4;", 6: "5%", 7: "6:", 8: "7?", 9: "8*", 10: "9(", 11: "0)", 12: "-_", 13: "=+",
+    16: "йЙ", 17: "цЦ", 18: "уУ", 19: "кК", 20: "еЕ", 21: "нН", 22: "гГ", 23: "шШ", 24: "щЩ", 25: "зЗ", 26: "хХ", 27: "їЇ", 43: "ґҐ",
+    30: "фФ", 31: "іІ", 32: "вВ", 33: "аА", 34: "пП", 35: "рР", 36: "оО", 37: "лЛ", 38: "дД", 39: "жЖ", 40: "єЄ",
+    44: "яЯ", 45: "чЧ", 46: "сС", 47: "мМ", 48: "иИ", 49: "тТ", 50: "ьЬ", 51: "бБ", 52: "юЮ", 53: ".,"
+};
+byName["Ukrainian"] = {
+    name_short: "UA",
+    description: "ЙЦУКЕН - Full",
+    comment: "Like the xkb layout",
+    keys: byName[defaultLayout].keys.map(row => row.map(key => {
+        const labels = ukrainianLabels[key.keycode];
+        return labels ? Object.assign({}, key, { label: labels[0], labelShift: labels[1] }) : key;
+    }))
+};

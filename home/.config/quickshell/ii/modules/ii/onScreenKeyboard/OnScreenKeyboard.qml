@@ -2,8 +2,9 @@ import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.ii.overlay
+import qs.kit
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell.Io
 import Quickshell
@@ -13,27 +14,27 @@ import Quickshell.Hyprland
 Scope { // Scope
     id: root
     property bool pinned: Config.options?.osk.pinnedOnStartup ?? false
+    property bool lingers: false // The window is needed until the panel is gone
 
-    component OskControlButton: GroupButton { // Pin button
-        baseWidth: 40
-        baseHeight: 40
-        clickedWidth: baseWidth
-        clickedHeight: baseHeight + 10
-        buttonRadius: Appearance.apple ? Appearance.rounding.small : Appearance.rounding.normal // Apple: same as the keys
+    component OskControlButton: OverlayButton {
+        Layout.alignment: Qt.AlignHCenter
+        size: 40
+        radius: Theme.concentric(Appearance.rounding.large, 10) // Same as the keys
+        focusable: false
     }
 
     Loader {
         id: oskLoader
-        active: GlobalStates.oskOpen
-        onActiveChanged: {
-            if (!oskLoader.active) {
-                Ydotool.releaseAllKeys();
-            }
+        active: GlobalStates.oskOpen || root.lingers
+        Connections {
+            target: GlobalStates
+            function onOskOpenChanged() { if (!GlobalStates.oskOpen) Ydotool.releaseAllKeys(); }
         }
         
         sourceComponent: PanelWindow { // Window
             id: oskRoot
             visible: oskLoader.active && !GlobalStates.screenLocked
+            readonly property bool leaving: flow.leaving
 
             anchors {
                 bottom: true
@@ -44,7 +45,7 @@ Scope { // Scope
             function hide() {
                 GlobalStates.oskOpen = false
             }
-            exclusiveZone: root.pinned ? implicitHeight - Appearance.sizes.hyprlandGapsOut : 0
+            exclusiveZone: root.pinned && !leaving ? implicitHeight - Appearance.sizes.hyprlandGapsOut : 0
             implicitWidth: oskBackground.width + Appearance.sizes.elevationMargin * 2
             implicitHeight: oskBackground.height + Appearance.sizes.elevationMargin * 2
             WlrLayershell.namespace: "quickshell:osk"
@@ -53,8 +54,12 @@ Scope { // Scope
             // WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
             color: "transparent"
 
-            mask: Region {
-                item: oskBackground
+            mask: leaving ? nowhere : shape
+            Region { id: nowhere }
+            Region { // Not `item`: that would count the transform of the drop
+                id: shape
+                x: oskBackground.x; y: oskBackground.y
+                width: oskBackground.width; height: oskBackground.height
             }
 
             // Make it usable with other panels
@@ -63,18 +68,39 @@ Scope { // Scope
             }
             Component.onDestruction: {
                 GlobalFocusGrab.removePersistent(oskRoot);
+                root.lingers = false;
+            }
+            onLeavingChanged: {
+                if (leaving) GlobalFocusGrab.removePersistent(oskRoot);
+                else if (GlobalStates.oskOpen) GlobalFocusGrab.addPersistent(oskRoot);
             }
 
             // Background
             StyledRectangularShadow {
                 target: oskBackground
+                visible: !flow.on
+            }
+            PanelFlow {
+                id: flow
+                target: oskBackground
+                kind: "keyboard"
+                shown: GlobalStates.oskOpen
+                color: Appearance.glass.osk.color
+                edge: "bottom"
+                gap: Appearance.sizes.elevationMargin
+                depth: Appearance.sizes.elevationMargin / 2 // The window ends there, a larger shadow would be cut
+                onHeldChanged: root.lingers = held
             }
             Rectangle {
                 id: oskBackground
                 anchors.centerIn: parent
-                color: Appearance.glass.osk.color
-                radius: Appearance.apple ? Appearance.rounding.large : Appearance.rounding.windowRounding
-                border.width: Appearance.apple ? 1 : 0
+                color: flow.on ? "transparent" : Appearance.glass.osk.color
+                layer.enabled: flow.moving
+                layer.smooth: true
+                opacity: flow.contentOpacity
+                transform: flow.contentTransform
+                radius: Appearance.rounding.large
+                border.width: flow.on ? 0 : 1
                 border.color: Appearance.colors.colLayer0Border
                 property real padding: 10
 
@@ -93,26 +119,25 @@ Scope { // Scope
                     id: oskRowLayout
                     anchors.centerIn: parent
                     spacing: 5
-                    VerticalButtonGroup {
-                        OskControlButton { // Pin button
+                    ColumnLayout {
+                        spacing: 5
+                        OskControlButton {
+                            icon: "keep"
+                            label: Translation.tr("Pin")
+                            checkable: true
                             toggled: root.pinned
-                            downAction: () => root.pinned = !root.pinned
-                            contentItem: MaterialSymbol {
-                                text: "keep"
-                                horizontalAlignment: Text.AlignHCenter
-                                iconSize: Appearance.font.pixelSize.larger
-                                color: root.pinned ? Appearance.m3colors.m3onPrimary : Appearance.colors.colOnLayer0
-                            }
+                            onClicked: root.pinned = !root.pinned
                         }
                         OskControlButton {
-                            onClicked: () => {
-                                oskRoot.hide()
-                            }
-                            contentItem: MaterialSymbol {
-                                horizontalAlignment: Text.AlignHCenter
-                                text: "keyboard_hide"
-                                iconSize: Appearance.font.pixelSize.larger
-                            }
+                            visible: HyprlandXkb.layoutCodes.length > 1
+                            icon: "language"
+                            label: Translation.tr("Next keyboard layout")
+                            onClicked: Quickshell.execDetached(["hyprctl", "switchxkblayout", "all", "next"])
+                        }
+                        OskControlButton {
+                            icon: "keyboard_hide"
+                            label: Translation.tr("Hide keyboard")
+                            onClicked: oskRoot.hide()
                         }
                     }
                     Rectangle {
@@ -120,11 +145,12 @@ Scope { // Scope
                         Layout.bottomMargin: 20
                         Layout.fillHeight: true
                         implicitWidth: 1
-                        color: Appearance.apple ? Appearance.colors.colSeparator : Appearance.colors.colOutlineVariant
+                        color: Theme.separator
                     }
                     OskContent {
                         id: oskContent
                         Layout.fillWidth: true
+                        keyRadius: Theme.concentric(oskBackground.radius, oskBackground.padding)
                     }
                 }
             }

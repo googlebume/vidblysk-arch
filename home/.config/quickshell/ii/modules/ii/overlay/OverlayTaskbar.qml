@@ -5,9 +5,8 @@ import Quickshell
 import qs
 import qs.services
 import qs.modules.common
-import qs.modules.common.functions
 import qs.modules.common.widgets
-import qs.modules.common.widgets.widgetCanvas
+import qs.kit
 
 Rectangle {
     id: root
@@ -17,16 +16,14 @@ Rectangle {
     opacity: GlobalStates.overlayOpen ? 1 : 0
     implicitWidth: contentRow.implicitWidth + (padding * 2)
     implicitHeight: contentRow.implicitHeight + (padding * 2)
-    color: Appearance.apple ? Appearance.glass.overlay.color : Appearance.m3colors.m3surfaceContainer
+    color: Appearance.glass.overlay.color
     radius: Appearance.rounding.large
-    border.color: Appearance.apple ? Appearance.colors.colLayer0Border : Appearance.colors.colOutlineVariant
+    border.color: Appearance.colors.colLayer0Border
     border.width: 1
 
     GlassRim {}
 
-    Behavior on opacity {
-        animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-    }
+    Behavior on opacity { NumberAnimation { duration: Theme.duration(160) } }
 
     RowLayout {
         id: contentRow
@@ -42,11 +39,7 @@ Rectangle {
                 model: ScriptModel {
                     values: OverlayContext.availableWidgets
                 }
-                delegate: WidgetButton {
-                    required property var modelData
-                    identifier: modelData.identifier
-                    materialSymbol: modelData.materialSymbol
-                }
+                delegate: WidgetButton {}
             }
         }
 
@@ -62,91 +55,64 @@ Rectangle {
 
     component Separator: Rectangle {
         implicitWidth: 1
-        color: Appearance.apple ? Appearance.colors.colSeparator : Appearance.colors.colOutlineVariant
+        color: Theme.separator
         Layout.fillHeight: true
         Layout.topMargin: 10
         Layout.bottomMargin: 10
     }
 
-    component TimeWidget: StyledText {
+    component TimeWidget: SText {
         Layout.alignment: Qt.AlignVCenter
         Layout.leftMargin: 8
         Layout.rightMargin: 6
-
         text: DateTime.time
-        color: Appearance.colors.colOnSurface
-        font {
-            family: Appearance.font.family.numbers
-            variableAxes: Appearance.font.variableAxes.numbers
-            pixelSize: 22
-        }
+        style: "title"
+        font.features: ({ tnum: 1 })
     }
-    
+
     component BatteryWidget: Row {
         id: batteryWidget
         Layout.alignment: Qt.AlignVCenter
         Layout.leftMargin: 6
         Layout.rightMargin: 6
         spacing: 2
-        property color colText: Battery.isLowAndNotCharging ? Appearance.colors.colError : Appearance.colors.colOnSurface
+        readonly property color ink: Battery.isLowAndNotCharging ? Theme.destructive : Theme.label
 
-        MaterialSymbol {
-            id: boltIcon
+        SIcon {
             anchors.verticalCenter: parent.verticalCenter
-            fill: 1
-            text: Battery.isCharging ? "bolt" : "battery_android_full"
-            color: batteryWidget.colText
-            iconSize: 24
-            animateChange: true
+            filled: true
+            name: Battery.isCharging ? "bolt" : "battery_android_full"
+            color: batteryWidget.ink
+            size: 24
         }
-        
-        StyledText {
-            id: batteryText
+        SText {
             anchors.verticalCenter: parent.verticalCenter
             text: Math.round(Battery.percentage * 100) + "%"
-            color: batteryWidget.colText
-            font {
-                family: Appearance.font.family.numbers
-                variableAxes: Appearance.font.variableAxes.numbers
-                pixelSize: 18
-            }
+            color: batteryWidget.ink
+            style: "title2"
+            font.features: ({ tnum: 1 })
         }
     }
 
-    component WidgetButton: RippleButton {
+    component WidgetButton: OverlayButton {
         id: widgetButton
-        required property string identifier
-        required property string materialSymbol
+        required property var modelData
+        readonly property string identifier: modelData.identifier
 
-        Layout.alignment: Qt.AlignVCenter
-
+        icon: modelData.materialSymbol
+        label: modelData.title
+        checkable: true
         toggled: Persistent.states.overlay.open.includes(identifier)
-        altAction: () => OverlayContext.requestCenter(identifier)
+        size: 44
+        iconSize: 24
+        radius: Theme.concentric(root.radius, root.padding)
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onRightClicked: OverlayContext.requestCenter(identifier)
         onClicked: {
             if (widgetButton.toggled) {
                 Persistent.states.overlay.open = Persistent.states.overlay.open.filter(type => type !== identifier);
             } else {
                 Persistent.states.overlay.open.push(identifier);
-            }
-        }
-        implicitWidth: implicitHeight
-
-        colBackgroundToggled: Appearance.apple ? Appearance.colors.colFillHover : Appearance.colors.colSecondaryContainer
-        colBackgroundToggledHover: Appearance.apple ? Appearance.colors.colFillActive : Appearance.colors.colSecondaryContainerHover
-        colRippleToggled: Appearance.apple ? Appearance.colors.colFillActive : Appearance.colors.colSecondaryContainerActive
-
-        buttonRadius: root.radius - (root.height - height) / 2
-
-        contentItem: Item {
-            anchors.centerIn: parent
-            implicitWidth: 32
-            implicitHeight: 32
-            MaterialSymbol {
-                id: iconWidget
-                anchors.centerIn: parent
-                iconSize: 24
-                text: widgetButton.materialSymbol
-                color: widgetButton.toggled ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnSurfaceVariant
             }
         }
     }

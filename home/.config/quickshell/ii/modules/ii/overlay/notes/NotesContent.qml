@@ -1,292 +1,129 @@
+pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Controls
-import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
-import qs
 import qs.services
 import qs.modules.common
-import qs.modules.common.widgets
 import qs.modules.ii.overlay
+import qs.kit
 
 OverlayBackground {
     id: root
 
-    property alias content: textInput.text
-    property bool pendingReload: false
-    property var copyListEntries: []
-    property string lastParsedCopylistText: ""
-    property var parsedCopylistLines: []
+    property alias content: editor.text
     property bool isClickthrough: false
-    property real maxCopyButtonSize: 20
-
-    Component.onCompleted: {
-        noteFile.reload();
-        updateCopyListEntries();
-    }
-
-    function saveContent() {
-        if (!textInput)
-            return;
-        noteFile.setText(root.content);
-    }
-
-    function focusAtEnd() {
-        if (!textInput)
-            return;
-        textInput.forceActiveFocus();
-        const endPos = root.content.length;
-        applySelection(endPos, endPos);
-    }
-
-    function applySelection(cursorPos, anchorPos) {
-        if (!textInput)
-            return;
-        const textLength = root.content.length;
-        const cursor = Math.max(0, Math.min(cursorPos, textLength));
-        const anchor = Math.max(0, Math.min(anchorPos, textLength));
-        textInput.select(anchor, cursor);
-        if (cursor === anchor)
-            textInput.deselect();
-    }
-
-    function scheduleCopylistUpdate(immediate = false) {
-        if (!textInput)
-            return;
-        if (immediate) {
-            copyListDebounce?.stop();
-            updateCopyListEntries();
-        } else {
-            copyListDebounce.restart();
-        }
-    }
-
-    function updateCopyListEntries() {
-        if (!textInput)
-            return;
-        const textValue = root.content;
-        if (!textValue || textValue.length === 0) {
-            lastParsedCopylistText = "";
-            parsedCopylistLines = [];
-            root.copyListEntries = [];
-            return;
-        }
-
-        if (textValue !== lastParsedCopylistText) {
-            const lineRegex = /(.*?)(\r?\n|$)/g;
-            let match = null;
-            const parsed = [];
-            while ((match = lineRegex.exec(textValue)) !== null) {
-                const lineText = match[1];
-                const newlineText = match[2];
-                const lineStart = match.index;
-                const lineEnd = lineStart + lineText.length;
-                const bulletMatch = lineText.match(/^\s*-\s+(.*\S)\s*$/);
-                if (bulletMatch) {
-                    parsed.push({
-                        content: bulletMatch[1].trim(),
-                        start: lineStart,
-                        end: lineEnd
-                    });
-                }
-                if (newlineText === "")
-                    break;
-            }
-            lastParsedCopylistText = textValue;
-            parsedCopylistLines = parsed;
-            if (parsed.length === 0) {
-                root.copyListEntries = [];
-                return;
-            }
-        }
-
-        updateCopylistPositions();
-    }
-
-    function updateCopylistPositions() {
-        if (!textInput || parsedCopylistLines.length === 0)
-            return;
-        const rawSelectionStart = textInput.selectionStart;
-        const rawSelectionEnd = textInput.selectionEnd;
-        const selectionStart = rawSelectionStart === -1 ? textInput.cursorPosition : rawSelectionStart;
-        const selectionEnd = rawSelectionEnd === -1 ? textInput.cursorPosition : rawSelectionEnd;
-        const rangeStart = Math.min(selectionStart, selectionEnd);
-        const rangeEnd = Math.max(selectionStart, selectionEnd);
-
-        const entries = parsedCopylistLines.map(line => {
-            // Don't show copy button if line is (partially) selected
-            const caretIntersects = rangeEnd > line.start && rangeStart <= line.end;
-            if (caretIntersects)
-                return null;
-            const startRect = textInput.positionToRectangle(line.start);
-            let endRect = textInput.positionToRectangle(line.end);
-            if (!isFinite(startRect.y))
-                return null;
-            if (!isFinite(endRect.y))
-                endRect = startRect;
-            const lineBottom = endRect.y + endRect.height;
-            const rectHeight = Math.max(lineBottom - startRect.y, textInput.font.pixelSize + 8);
-            return {
-                content: line.content,
-                y: startRect.y,
-                height: rectHeight
-            };
-        }).filter(entry => entry !== null);
-
-        root.copyListEntries = entries;
-    }
+    property var copyListEntries: [] // Lines that begin with "-", with their place in the text
+    property bool copied: false
 
     implicitWidth: 300
     implicitHeight: 200
 
-    ColumnLayout {
-        id: contentItem
-        anchors.fill: parent
-        spacing: -16
+    function saveContent(): void {
+        saveDebounce.stop();
+        noteFile.setText(root.content);
+    }
+    Component.onDestruction: { // Closed right after typing
+        if (!saveDebounce.running) return;
+        noteFile.blockWrites = true;
+        saveContent();
+    }
 
-        ScrollView {
-            id: editorScrollView
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            clip: true
-            ScrollBar.vertical.policy: ScrollBar.AsNeeded
-            onWidthChanged: root.scheduleCopylistUpdate(true)
-
-            StyledTextArea { // This has to be a direct child of ScrollView for proper scrolling
-                id: textInput
-                anchors {
-                    left: parent.left
-                    right: parent.right
-                }
-                wrapMode: TextEdit.Wrap
-                placeholderText: Translation.tr("Write something here...\nUse '-' to create copyable bullet points, like this:\n\nSheep fricker\n- 4x Slab\n- 1x Boat\n- 4x Redstone Dust\n- 1x Sticky Piston\n- 1x End Rod\n- 4x Redstone Repeater\n- 1x Redstone Torch\n- 1x Sheep")
-                selectByMouse: true
-                persistentSelection: true
-                textFormat: TextEdit.PlainText
-                background: null
-                padding: 24
-
-                onTextChanged: {
-                    if (textInput.activeFocus) {
-                        saveDebounce.restart();
-                    }
-                    root.scheduleCopylistUpdate(true);
-                }
-                
-                onHeightChanged: root.scheduleCopylistUpdate(true)
-                onContentHeightChanged: root.scheduleCopylistUpdate(true)
-                onCursorPositionChanged: root.scheduleCopylistUpdate()
-                onSelectionStartChanged: root.scheduleCopylistUpdate()
-                onSelectionEndChanged: root.scheduleCopylistUpdate()
+    function updateCopyListEntries(): void {
+        const input = editor.input, entries = [];
+        const from = Math.min(input.selectionStart, input.selectionEnd), to = Math.max(input.selectionStart, input.selectionEnd);
+        let start = 0;
+        for (const line of root.content.split("\n")) {
+            const end = start + line.length, bullet = line.match(/^\s*-\s+(.*\S)\s*$/);
+            // No button on the line that is being edited or is selected
+            if (bullet && !(input.activeFocus && to >= start && from <= end)) {
+                const first = input.positionToRectangle(start), last = input.positionToRectangle(end);
+                entries.push({ content: bullet[1], y: first.y, height: last.y + last.height - first.y });
             }
+            start = end + 1;
+        }
+        if (entries.length || copyListEntries.length) copyListEntries = entries;
+    }
+    function scheduleCopyList(): void { Qt.callLater(root.updateCopyListEntries); }
 
-            Item {
-                anchors.fill: parent
-                visible: root.copyListEntries.length > 0
-                clip: true
+    STextEditor {
+        id: editor
+        anchors {
+            fill: parent
+            bottomMargin: status.height + 10
+        }
+        textEditorStyle: "plain"
+        contentMargin: 16
+        textStyle: "title3"
+        title: Translation.tr("Notes")
+        prompt: Translation.tr("Write a note here.\nTo make items that you can copy, start a line with \"-\":\n\nShopping list\n- 2x Bread\n- 1x Milk\n- 6x Apples")
+        onEdited: if (input.activeFocus) saveDebounce.restart()
+        onTextChanged: root.scheduleCopyList()
+        onWidthChanged: root.scheduleCopyList()
 
-                Repeater {
-                    model: ScriptModel {
-                        values: root.copyListEntries
+        Connections {
+            target: editor.input
+            function onCursorPositionChanged(): void { root.scheduleCopyList(); }
+            function onSelectedTextChanged(): void { root.scheduleCopyList(); }
+            function onActiveFocusChanged(): void { root.scheduleCopyList(); }
+            function onContentHeightChanged(): void { root.scheduleCopyList(); }
+        }
+        Item {
+            parent: editor.input.parent // Scrolls with the text
+            width: editor.width
+            Repeater {
+                model: ScriptModel { values: root.copyListEntries }
+                delegate: OverlayButton {
+                    id: copyButton
+                    required property var modelData
+                    property bool justCopied: false
+                    x: editor.width - width - 12
+                    y: modelData.y
+                    size: Math.min(modelData.height, 24) // Lines are close together
+                    iconSize: 16
+                    icon: justCopied ? "check" : "content_copy"
+                    label: Translation.tr("Copy")
+                    onClicked: {
+                        Quickshell.clipboardText = modelData.content;
+                        justCopied = true;
+                        reset.restart();
                     }
-                    delegate: RippleButton {
-                        id: copyButton
-                        required property var modelData
-                        readonly property real lineHeight: Math.min(Math.max(modelData.height, Appearance.font.pixelSize.normal + 6), root.maxCopyButtonSize)
-                        readonly property real iconSizeLocal: Appearance.font.pixelSize.normal
-                        readonly property real hitPadding: 6
-                        property bool justCopied: false
-
-                        implicitHeight: lineHeight
-                        implicitWidth: lineHeight
-                        buttonRadius: height / 2
-                        y: modelData.y
-                        anchors.right: parent.right
-                        anchors.rightMargin: 10
-                        z: 5
-
-                        Timer {
-                            id: resetState
-                            interval: 700
-                            onTriggered: {
-                                copyButton.justCopied = false;
-                            }
-                        }
-
-                        onClicked: {
-                            Quickshell.clipboardText = copyButton.modelData.content;
-                            justCopied = true;
-                            resetState.start();
-                        }
-
-                        contentItem: Item {
-                            anchors.centerIn: parent
-                            MaterialSymbol {
-                                id: iconItem
-                                anchors.centerIn: parent
-                                text: copyButton.justCopied ? "check" : "content_copy"
-                                iconSize: copyButton.iconSizeLocal
-                                color: Appearance.colors.colOnLayer1
-                            }
-                        }
-                    }
+                    Timer { id: reset; interval: 700; onTriggered: copyButton.justCopied = false }
                 }
             }
         }
+    }
 
-        StyledText {
-            id: statusLabel
-            Layout.fillWidth: true
-            Layout.margins: 16
-            horizontalAlignment: Text.AlignRight
-            text: saveDebounce.running ? Translation.tr("Saving...") : Translation.tr("Saved    ")
-            color: Appearance.colors.colSubtext
+    SText {
+        id: status
+        anchors {
+            right: parent.right
+            bottom: parent.bottom
+            margins: 8
+            rightMargin: 14
         }
+        text: saveDebounce.running ? Translation.tr("Saving…") : noteFile.failed ? Translation.tr("Cannot save") : Translation.tr("Saved")
+        color: noteFile.failed ? Theme.destructive : Theme.label2
+        style: "subheadline"
+        Accessible.role: Accessible.StaticText
+        Accessible.name: text
     }
 
     Timer {
         id: saveDebounce
         interval: 500
-        repeat: false
-        onTriggered: saveContent()
-    }
-
-    Timer {
-        id: copyListDebounce
-        interval: 100
-        repeat: false
-        onTriggered: updateCopylistPositions()
+        onTriggered: root.saveContent()
     }
 
     FileView {
         id: noteFile
+        property bool failed: false
         path: Qt.resolvedUrl(Directories.notesPath)
-        onLoaded: {
-            root.content = noteFile.text();
-            if (root.content !== root.content) {
-                const previousCursor = textInput.cursorPosition;
-                const previousAnchor = textInput.selectionStart;
-                root.content = root.content;
-                applySelection(previousCursor, previousAnchor);
-            }
-            if (pendingReload) {
-                pendingReload = false;
-                Qt.callLater(root.focusAtEnd);
-            }
-            Qt.callLater(root.updateCopyListEntries);
-        }
+        onLoaded: if (!saveDebounce.running && root.content !== text()) root.content = text()
+        onSaved: failed = false
+        onSaveFailed: failed = true
         onLoadFailed: error => {
-            if (error === FileViewError.FileNotFound) {
-                root.content = "";
-                noteFile.setText(root.content);
-                if (pendingReload) {
-                    pendingReload = false;
-                    Qt.callLater(root.focusAtEnd);
-                }
-                Qt.callLater(root.updateCopyListEntries);
-            } else {
-                console.log("[Overlay Notes] Error loading file: " + error);
-            }
+            if (error === FileViewError.FileNotFound) noteFile.setText("");
+            else console.log("[Overlay Notes] Error loading file: " + error);
         }
     }
 }

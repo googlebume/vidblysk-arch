@@ -1,12 +1,10 @@
 import QtQuick
 import QtQuick.Layouts
-import Qt5Compat.GraphicalEffects
-import Quickshell.Services.UPower
+import qs.kit
 import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
-import qs.modules.common.functions
 import qs.modules.common.panels.lock
 import qs.modules.ii.bar as Bar
 import Quickshell
@@ -16,12 +14,14 @@ MouseArea {
     id: root
     required property LockContext context
     property bool active: false
-    property bool showInputField: active || context.currentText.length > 0
     readonly property bool requirePasswordToPower: Config.options.lock.security.requirePasswordToPower
 
     // Force focus on entry
     function forceFieldFocus() {
         passwordBox.forceActiveFocus();
+    }
+    function unlock(alsoInhibitIdle: bool): void {
+        if (!root.context.unlockInProgress) root.context.tryUnlock(alsoInhibitIdle);
     }
     Connections {
         target: context
@@ -41,16 +41,8 @@ MouseArea {
     // Toolbar appearing animation
     property real toolbarScale: 0.9
     property real toolbarOpacity: 0
-    Behavior on toolbarScale {
-        NumberAnimation {
-            duration: Appearance.animation.elementMove.duration
-            easing.type: Appearance.animation.elementMove.type
-            easing.bezierCurve: Appearance.animationCurves.expressiveFastSpatial
-        }
-    }
-    Behavior on toolbarOpacity {
-        animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-    }
+    Behavior on toolbarScale { SSpring { dampingFraction: 0.8; epsilon: 0.001 } }
+    Behavior on toolbarOpacity { NumberAnimation { duration: Theme.duration(160) } }
 
     // Init
     Component.onCompleted: {
@@ -78,34 +70,13 @@ MouseArea {
         forceFieldFocus();
     }
 
-    // RippleButton {
-    //     anchors {
-    //         top: parent.top
-    //         left: parent.left
-    //         leftMargin: 10
-    //         topMargin: 10
-    //     }
-    //     implicitHeight: 40
-    //     colBackground: Appearance.colors.colLayer2
-    //     onClicked: {
-    //         context.unlocked(LockContext.ActionEnum.Unlock);
-    //         GlobalStates.screenLocked = false;
-    //     }
-    //     contentItem: StyledText {
-    //         text: "[[ DEBUG BYPASS ]]"
-    //     }
-    // }
-
     // Main toolbar: password box
     Toolbar {
         id: mainIsland
         anchors {
             horizontalCenter: parent.horizontalCenter
             bottom: parent.bottom
-            bottomMargin: Appearance.apple ? 72 : 20
-        }
-        Behavior on anchors.bottomMargin {
-            animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
+            bottomMargin: 72
         }
 
         scale: root.toolbarScale
@@ -119,114 +90,77 @@ MouseArea {
             active: root.context.fingerprintsConfigured
             visible: active
 
-            sourceComponent: MaterialSymbol {
-                id: fingerprintIcon
-                fill: 1
-                text: "fingerprint"
-                iconSize: Appearance.font.pixelSize.hugeass
-                color: Appearance.colors.colOnSurfaceVariant
+            sourceComponent: SIcon {
+                name: "fingerprint"
+                filled: true
+                size: 24
+                color: Theme.label2
             }
         }
 
-        ToolbarTextField {
+        SSecureField {
             id: passwordBox
-            focusRing: false // Always focused
-            Layout.rightMargin: -Layout.leftMargin
-            placeholderText: GlobalStates.screenUnlockFailed ? Translation.tr("Incorrect password") : Translation.tr("Enter password")
+            readonly property bool failed: GlobalStates.screenUnlockFailed && text === ""
+            Layout.preferredWidth: 220
+            Layout.alignment: Qt.AlignVCenter
+            textFieldStyle: "plain" // The toolbar is the capsule
+            controlSize: "large"
+            reservesMessage: false // No room below, a wrong password is said in the field
+            title: Translation.tr("Password")
+            prompt: failed ? Translation.tr("Incorrect password") : Translation.tr("Enter the password")
+            leadingItems: SIcon { // Never without a width: the kit does not lay out an empty row again
+                width: passwordBox.failed ? 18 : 1
+                opacity: passwordBox.failed ? 1 : 0
+                name: "error"
+                filled: true
+                size: 18
+                color: Theme.destructive
+                Accessible.ignored: !passwordBox.failed
+                Accessible.role: Accessible.AlertMessage
+                Accessible.name: Translation.tr("Incorrect password")
+            }
 
-            // Style
-            clip: true
-            colBackground: Appearance.apple ? "transparent" : Appearance.colors.colLayer1 // The toolbar is the capsule
-            font.pixelSize: Appearance.font.pixelSize.small
-            selectedTextColor: materialShapeChars ? "transparent" : Appearance.colors.colOnSecondaryContainer
-            selectionColor: materialShapeChars ? "transparent" : Appearance.colors.colSecondaryContainer
-
-            // Password
-            enabled: !root.context.unlockInProgress
-            echoMode: TextInput.Password
-            inputMethodHints: Qt.ImhSensitiveData
+            // Read only, not disabled: the focus stays for the next try
+            readOnly: root.context.unlockInProgress
+            working: root.context.unlockInProgress
 
             // Synchronizing (across monitors) and unlocking
-            onTextChanged: root.context.currentText = this.text
-            onAccepted: {
-                root.context.tryUnlock(ctrlHeld);
-            }
+            onTextChanged: root.context.currentText = text
+            onSubmitted: root.unlock(root.ctrlHeld)
+            onKeyPressed: root.context.resetClearTimer()
             Connections {
                 target: root.context
                 function onCurrentTextChanged() {
                     passwordBox.text = root.context.currentText;
                 }
             }
-
-            Keys.onPressed: event => {
-                root.context.resetClearTimer();
-            }
-            
-            layer.enabled: !Appearance.apple
-            layer.effect: OpacityMask {
-                maskSource: Rectangle {
-                    width: passwordBox.width - 8
-                    height: passwordBox.height
-                    radius: height / 2
+            Connections { // The field selects its text when the focus comes back, the next letter would replace the password
+                target: passwordBox.input
+                function onActiveFocusChanged() {
+                    if (passwordBox.input.activeFocus) passwordBox.input.cursorPosition = passwordBox.input.length;
                 }
             }
 
-            // Shake when wrong password
-            ErrorShakeAnimation {
-                id: wrongPasswordShakeAnim
-                target: passwordBox
+            SShake {
+                id: no
+                target: mainIsland
             }
             Connections {
                 target: GlobalStates
                 function onScreenUnlockFailedChanged() {
-                    if (GlobalStates.screenUnlockFailed) wrongPasswordShakeAnim.restart();
-                }
-            }
-
-            // We're drawing dots manually
-            property bool materialShapeChars: Config.options.lock.materialShapeChars && !Appearance.apple // Apple: plain dots of the field itself
-            color: ColorUtils.transparentize(Appearance.colors.colOnLayer1, materialShapeChars ? 1 : 0)
-            Loader {
-                active: passwordBox.materialShapeChars
-                anchors {
-                    fill: parent
-                    leftMargin: passwordBox.padding
-                    rightMargin: passwordBox.padding
-                }
-                sourceComponent: PasswordChars {
-                    length: root.context.currentText.length
-                    selectionStart: passwordBox.selectionStart
-                    selectionEnd: passwordBox.selectionEnd
-                    cursorPosition: passwordBox.cursorPosition
+                    if (GlobalStates.screenUnlockFailed) no.start();
                 }
             }
         }
 
-        ToolbarButton {
-            id: confirmButton
-            implicitWidth: height
-            toggled: true
+        RoundButton {
+            isDefault: true
             enabled: !root.context.unlockInProgress
-            colBackgroundToggled: Appearance.colors.colPrimary
-
-            onClicked: root.context.tryUnlock()
-
-            contentItem: MaterialSymbol {
-                anchors.centerIn: parent
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-                iconSize: 24
-                text: {
-                    if (root.context.targetAction === LockContext.ActionEnum.Unlock) {
-                        return root.ctrlHeld ? "coffee" : "arrow_right_alt";
-                    } else if (root.context.targetAction === LockContext.ActionEnum.Poweroff) {
-                        return "power_settings_new";
-                    } else if (root.context.targetAction === LockContext.ActionEnum.Reboot) {
-                        return "restart_alt";
-                    }
-                }
-                color: confirmButton.enabled ? Appearance.colors.colOnPrimary : Appearance.colors.colSubtext
-            }
+            label: Translation.tr("Unlock")
+            icon: root.context.targetAction === LockContext.ActionEnum.Poweroff ? "power_settings_new"
+                : root.context.targetAction === LockContext.ActionEnum.Reboot ? "restart_alt"
+                : root.ctrlHeld ? "coffee" : "arrow_right_alt"
+            onTriggered: root.unlock(false)
         }
     }
 
@@ -250,33 +184,9 @@ MouseArea {
         }
 
         // Keyboard layout (Xkb)
-        Loader {
-            Layout.rightMargin: 8
-            Layout.fillHeight: true
-
-            active: true
-            visible: active
-
-            sourceComponent: Row {
-                spacing: 8
-
-                MaterialSymbol {
-                    id: keyboardIcon
-                    anchors.verticalCenter: parent.verticalCenter
-                    fill: 1
-                    text: "keyboard_alt"
-                    iconSize: Appearance.font.pixelSize.huge
-                    color: Appearance.colors.colOnSurfaceVariant
-                }
-                Loader {
-                    anchors.verticalCenter: parent.verticalCenter
-                    sourceComponent: StyledText {
-                        text: HyprlandXkb.currentLayoutCode
-                        color: Appearance.colors.colOnSurfaceVariant
-                        animateChange: true
-                    }
-                }
-            }
+        IconAndTextPair {
+            icon: "keyboard_alt"
+            text: HyprlandXkb.currentLayoutCode
         }
 
         // Keyboard layout (Fcitx)
@@ -307,35 +217,42 @@ MouseArea {
             visible: Battery.available
             icon: Battery.isCharging ? "bolt" : "battery_android_full"
             text: Math.round(Battery.percentage * 100)
-            color: (Battery.isLow && !Battery.isCharging) ? Appearance.colors.colError : Appearance.colors.colOnSurfaceVariant
+            color: (Battery.isLow && !Battery.isCharging) ? Theme.destructive : Theme.label2
         }
 
-        IconToolbarButton {
-            id: sleepButton
-            onClicked: Session.suspend()
-            text: "dark_mode"
+        RoundButton {
+            icon: "dark_mode"
+            label: Translation.tr("Sleep")
+            onTriggered: Session.suspend()
         }
-
-        PasswordGuardedIconToolbarButton {
-            id: powerButton
-            text: "power_settings_new"
+        PasswordGuardedButton {
+            icon: "power_settings_new"
+            label: Translation.tr("Shut down")
             targetAction: LockContext.ActionEnum.Poweroff
         }
-
-        PasswordGuardedIconToolbarButton {
-            id: rebootButton
-            text: "restart_alt"
+        PasswordGuardedButton {
+            icon: "restart_alt"
+            label: Translation.tr("Restart")
             targetAction: LockContext.ActionEnum.Reboot
         }
     }
 
-    component PasswordGuardedIconToolbarButton: IconToolbarButton {
+    component RoundButton: SButton {
+        Layout.preferredWidth: 40
+        Layout.preferredHeight: 40
+        controlSize: "large"
+        borderShape: "circle"
+        focusable: false // The keyboard belongs to the password
+    }
+
+    component PasswordGuardedButton: RoundButton {
         id: guardedBtn
         required property var targetAction
+        intent: "destructive"
 
         toggled: root.context.targetAction === guardedBtn.targetAction
 
-        onClicked: {
+        onTriggered: {
             if (!root.requirePasswordToPower) {
                 root.context.unlocked(guardedBtn.targetAction);
                 return;
@@ -353,23 +270,21 @@ MouseArea {
         id: pair
         required property string icon
         required property string text
-        property color color: Appearance.colors.colOnSurfaceVariant
+        property color color: Theme.label2
 
-        spacing: 4
-        Layout.fillHeight: true
+        spacing: 6
+        Layout.alignment: Qt.AlignVCenter
         Layout.leftMargin: 10
         Layout.rightMargin: 10
-        
 
-        MaterialSymbol {
+        SIcon {
             anchors.verticalCenter: parent.verticalCenter
-            fill: 1
-            text: pair.icon
-            iconSize: Appearance.font.pixelSize.huge
-            animateChange: true
+            name: pair.icon
+            filled: true
+            size: 20
             color: pair.color
         }
-        StyledText {
+        SText {
             anchors.verticalCenter: parent.verticalCenter
             text: pair.text
             color: pair.color

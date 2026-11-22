@@ -1,10 +1,10 @@
 import qs.services
-import QtQuick
 import qs.modules.ii.onScreenDisplay
 
 OsdValueIndicator {
-    id: osdValues
     value: Audio.sink?.audio.volume ?? 0
-    icon: Audio.sink?.audio.muted ? "volume_off" : "volume_up"
+    off: Audio.sink?.audio.muted ?? false
+    icon: off || value <= 0.001 ? "volume_off" : value < 0.5 ? "volume_down" : "volume_up"
     name: Translation.tr("Volume")
+    onMoved: at => Audio.setLevel(Audio.sink, at)
 }

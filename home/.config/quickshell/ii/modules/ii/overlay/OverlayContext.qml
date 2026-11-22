@@ -1,6 +1,7 @@
 pragma Singleton
 pragma ComponentBehavior: Bound
 import Quickshell
+import qs.services
 
 Singleton {
     id: root
@@ -8,13 +9,13 @@ Singleton {
     signal requestCenter(string identifier)
 
     readonly property list<var> availableWidgets: [
-        { identifier: "crosshair", materialSymbol: "point_scan" },
-        { identifier: "fpsLimiter", materialSymbol: "animation" },
-        { identifier: "floatingImage", materialSymbol: "imagesmode" },
-        { identifier: "recorder", materialSymbol: "screen_record" },
-        { identifier: "resources", materialSymbol: "browse_activity" },
-        { identifier: "notes", materialSymbol: "note_stack" },
-        { identifier: "volumeMixer", materialSymbol: "volume_up" },
+        { identifier: "crosshair", materialSymbol: "point_scan", title: Translation.tr("Crosshair") },
+        { identifier: "fpsLimiter", materialSymbol: "animation", title: Translation.tr("FPS limit") },
+        { identifier: "floatingImage", materialSymbol: "imagesmode", title: Translation.tr("Image on top") },
+        { identifier: "recorder", materialSymbol: "screen_record", title: Translation.tr("Screen recording") },
+        { identifier: "resources", materialSymbol: "browse_activity", title: Translation.tr("System load") },
+        { identifier: "notes", materialSymbol: "note_stack", title: Translation.tr("Notes") },
+        { identifier: "volumeMixer", materialSymbol: "volume_up", title: Translation.tr("Volume mixer") },
     ]
     
     readonly property bool hasPinnedWidgets: root.pinnedWidgetIdentifiers.length > 0
@@ -27,7 +28,7 @@ Singleton {
             if (!root.pinnedWidgetIdentifiers.includes(identifier)) {
                 root.pinnedWidgetIdentifiers.push(identifier)
             }
-        } else {
+        } else if (root.pinnedWidgetIdentifiers.includes(identifier)) {
             root.pinnedWidgetIdentifiers = root.pinnedWidgetIdentifiers.filter(id => id !== identifier)
         }
     }
@@ -37,7 +38,7 @@ Singleton {
             if (!root.clickableWidgets.includes(widget)) {
                 root.clickableWidgets.push(widget)
             }
-        } else {
+        } else if (root.clickableWidgets.includes(widget)) {
             root.clickableWidgets = root.clickableWidgets.filter(w => w !== widget)
         }
     }

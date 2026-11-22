@@ -1,119 +1,84 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Layouts
 import Quickshell
 import qs
 import qs.services
 import qs.modules.common
-import qs.modules.common.functions
-import qs.modules.common.widgets
 import qs.modules.ii.overlay
+import qs.kit
 
 StyledOverlayWidget {
     id: root
-    minimumWidth: 310
+    minimumWidth: Math.max(310, column.implicitWidth + 24)
     minimumHeight: 130
 
     contentItem: OverlayBackground {
-        id: contentItem
         radius: root.contentRadius
-        property real padding: 8
-        ColumnLayout {
-            id: contentColumn
+        Column {
+            id: column
             anchors.centerIn: parent
             spacing: 10
 
             Row {
-                Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
+                anchors.horizontalCenter: parent.horizontalCenter
                 spacing: 10
 
                 BigRecorderButton {
-                    materialSymbol: "screenshot_region"
-                    name: "Screenshot region"
-                    onClicked: {
-                        GlobalStates.overlayOpen = false;
-                        Quickshell.execDetached(["qs", "-p", Quickshell.shellPath(""), "ipc", "call", "region", "screenshot"]);
-                    }
+                    symbol: "screenshot_region"
+                    label: Translation.tr("Screenshot of an area")
+                    onTriggered: root.region("screenshot")
                 }
-
                 BigRecorderButton {
-                    materialSymbol: "photo_camera"
-                    name: "Screenshot"
-                    onClicked: {
+                    symbol: "photo_camera"
+                    label: Translation.tr("Screenshot")
+                    onTriggered: {
                         GlobalStates.overlayOpen = false;
                         Quickshell.execDetached(["bash", "-c", "grim - | wl-copy"]);
                     }
                 }
-
                 BigRecorderButton {
-                    materialSymbol: "screen_record"
-                    name: "Record region"
-                    onClicked: {
-                        GlobalStates.overlayOpen = false;
-                        Quickshell.execDetached(["qs", "-p", Quickshell.shellPath(""), "ipc", "call", "region", "recordWithSound"]);
-                    }
+                    symbol: "screen_record"
+                    label: Translation.tr("Record region")
+                    onTriggered: root.region("recordWithSound")
                 }
-                
                 BigRecorderButton {
-                    materialSymbol: "capture"
-                    name: "Record screen"
-                    onClicked: {
+                    symbol: "capture"
+                    label: Translation.tr("Record the screen")
+                    onTriggered: {
                         GlobalStates.overlayOpen = false;
                         Quickshell.execDetached([Directories.recordScriptPath, "--fullscreen", "--sound"]);
                     }
                 }
             }
-
-            RippleButton {
-                Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
-                Layout.fillWidth: false
-                buttonRadius: height / 2
-                colBackground: Appearance.apple ? Appearance.colors.colFill : Appearance.colors.colLayer3
-                colBackgroundHover: Appearance.apple ? Appearance.colors.colFillHover : Appearance.colors.colLayer3Hover
-                colRipple: Appearance.apple ? Appearance.colors.colFillActive : Appearance.colors.colLayer3Active
-                onClicked: {
+            SButton {
+                anchors.horizontalCenter: parent.horizontalCenter
+                controlSize: "large"
+                borderShape: "capsule"
+                icon: "animated_images"
+                text: Translation.tr("Open the recordings folder")
+                onTriggered: {
                     GlobalStates.overlayOpen = false;
                     Launch.command(["xdg-open", Config.options.screenRecord.savePath], "");
-                }
-                contentItem: Row {
-                    anchors.centerIn: parent
-                    spacing: 6
-                    MaterialSymbol {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: "animated_images"
-                        iconSize: 20
-                    }
-                    StyledText {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: Translation.tr("Open recordings folder")
-                    }
                 }
             }
         }
     }
 
-    component BigRecorderButton: RippleButton {
+    function region(name: string): void {
+        GlobalStates.overlayOpen = false;
+        Quickshell.execDetached(["qs", "-p", Quickshell.shellPath(""), "ipc", "call", "region", name]);
+    }
+
+    component BigRecorderButton: SButton {
         id: bigButton
-        required property string materialSymbol
-        required property string name
+        property string symbol // The symbols of SButton are smaller
         implicitHeight: 66
-        implicitWidth: 66
-        buttonRadius: height / 2
-
-        colBackground: Appearance.apple ? Appearance.colors.colFill : Appearance.colors.colLayer3
-        colBackgroundHover: Appearance.apple ? Appearance.colors.colFillHover : Appearance.colors.colLayer3Hover
-        colRipple: Appearance.apple ? Appearance.colors.colFillActive : Appearance.colors.colLayer3Active
-
-        contentItem: MaterialSymbol {
+        borderShape: "circle"
+        SIcon {
             anchors.centerIn: parent
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            text: bigButton.materialSymbol
-            iconSize: 28
+            name: bigButton.symbol
+            size: 28
         }
-
-        StyledToolTip {
-            text: bigButton.name
-        }
+        SHelpTag { text: bigButton.label }
     }
 }

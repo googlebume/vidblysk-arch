@@ -1,96 +1,68 @@
-import qs.services
 import QtQuick
-import QtQuick.Layouts
-import QtQuick.Controls
 import Quickshell
-import Quickshell.Io
-import qs.modules.common
-import qs.modules.common.widgets
+import qs.services
 import qs.modules.ii.overlay
+import qs.kit
 
 OverlayBackground {
     id: root
 
-    enum State { Normal, Success, Error }
-
     property real padding: 16
-    property var currentState: FpsLimiterContent.State.Normal
-    implicitWidth: content.implicitWidth + (padding * 2)
-    implicitHeight: content.implicitHeight + (padding * 2)
+    implicitWidth: 260
+    implicitHeight: content.implicitHeight + padding * 2
 
-    Timer {
-        id: iconResetTimer
-        interval: 1000
-        onTriggered: {
-            root.currentState = FpsLimiterContent.State.Normal;
-        }
-    }
-
-    function applyLimit() {
-        var fpsValue = parseInt(fpsField.text);
-        if (isNaN(fpsValue) || fpsValue < 0) {
-            root.currentState = FpsLimiterContent.State.Error;
-            iconResetTimer.restart();
-            fpsField.text = "";
+    function applyLimit(): void {
+        if (!/^\d+$/.test(fpsField.text.trim())) {
+            fpsField.error = Translation.tr("Enter a number");
+            shake.start();
             return;
         }
-
-        var cfgPaths = [
-            "~/.config/MangoHud/MangoHud.conf",
-        ]; // MangoHud config files
-
-        var updateCommands = cfgPaths.map(path => {
-            return "if grep -q '^fps_limit=' " + path + "; " +
-            "then sed -i 's/^fps_limit=.*/fps_limit=" + fpsValue + "/' " + path + "; " +
-            "else echo 'fps_limit=" + fpsValue + "' >> " + path + "; fi";
-        }).join("; ");
-
-        var cmd = updateCommands + "; pkill -SIGUSR2 mangohud";
-
-        fpsSetter.command = ["bash", "-c", cmd];
-        fpsSetter.startDetached();
-
-        root.currentState = FpsLimiterContent.State.Success;
-        iconResetTimer.restart();
-
-        // Clear the field after applying
+        const limit = parseInt(fpsField.text);
+        const path = "~/.config/MangoHud/MangoHud.conf";
+        Quickshell.execDetached(["bash", "-c", `if grep -q '^fps_limit=' ${path}; `
+            + `then sed -i 's/^fps_limit=.*/fps_limit=${limit}/' ${path}; `
+            + `else echo 'fps_limit=${limit}' >> ${path}; fi; pkill -SIGUSR2 mangohud`]);
         fpsField.text = "";
+        done.restart();
     }
 
-    Process {
-        id: fpsSetter
-    }
+    Timer { id: done; interval: 1000 }
+    SShake { id: shake; target: fpsField }
 
-    RowLayout {
+    Row {
         id: content
-        anchors.centerIn: parent
-        spacing: 4
+        anchors {
+            left: parent.left
+            right: parent.right
+            margins: root.padding
+            verticalCenter: parent.verticalCenter
+        }
+        spacing: 8
 
-        ToolbarTextField {
+        STextField {
             id: fpsField
-            Layout.fillWidth: true
-            Layout.preferredWidth: 200
-            placeholderText: root.currentState === FpsLimiterContent.State.Error ? Translation.tr("Enter a valid number") : Translation.tr("Set FPS limit")
+            width: content.width - applyButton.width - content.spacing
+            controlSize: "large"
+            borderShape: "capsule"
+            title: Translation.tr("FPS limit")
             inputMethodHints: Qt.ImhDigitsOnly
             focus: true
-
-            onAccepted: {
-                root.applyLimit();
-            }
+            reservesMessage: true
+            valid: done.running
+            showsStatus: true
+            onTextChanged: if (text !== "") error = ""
+            onSubmitted: root.applyLimit()
         }
-
-        IconToolbarButton {
+        SButton {
             id: applyButton
-            text: switch (root.currentState) {
-                case FpsLimiterContent.State.Error: return "close";
-                case FpsLimiterContent.State.Success: return "check";
-                case FpsLimiterContent.State.Normal:
-                default: return "save";
-            }
-            enabled: root.currentState === FpsLimiterContent.State.Normal && fpsField.text.length > 0
-            onClicked: {
-                root.applyLimit();
-            }
+            controlSize: "large"
+            borderShape: "circle"
+            buttonStyle: "borderedProminent"
+            icon: "check"
+            label: Translation.tr("Apply")
+            enabled: fpsField.text.length > 0
+            onTriggered: root.applyLimit()
+            SHelpTag { text: applyButton.label }
         }
     }
 }

@@ -1,20 +1,18 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
-import Quickshell
-import Qt5Compat.GraphicalEffects
 import qs
+import qs.services
 import qs.modules.common
-import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.modules.common.widgets.widgetCanvas
+import qs.kit
 
 /*
  * To make an overlay widget:
- * 1. Create a modules/overlay/<yourWidget>/<YourWidget>.qml, using this as the base class and declare your widget content as contentItem
- * 2. Add an entry to OverlayContext.availableWidgets with identifier=<yourWidgetIdentifier>
+ * 1. Create a modules/ii/overlay/<yourWidget>/<YourWidget>.qml, using this as the base class and declare your widget content as contentItem
+ * 2. Add an entry to OverlayContext.availableWidgets with identifier=<yourWidget>
  * 3. Add an entry in Persistent.states.overlay.<yourWidgetIdentifier> with x, y, width, height, pinned, clickthrough properties set to reasonable defaults
- * 4. Add an entry in OverlayWidgetDelegateChooser with roleValue=<yourWidgetIdentifier> and Declare your widget in there
  * Use existing entries as reference.
  */
 AbstractOverlayWidget {
@@ -30,14 +28,14 @@ AbstractOverlayWidget {
     required property var modelData
     readonly property string identifier: modelData.identifier
     readonly property string materialSymbol: modelData.materialSymbol ?? "widgets"
-    property string title: identifier.replace(/([A-Z])/g, " $1").replace(/^./, function(str){ return str.toUpperCase(); })
+    property string title: modelData.title ?? identifier
     property var persistentStateEntry: Persistent.states.overlay[identifier]
     property real radius: Appearance.rounding.windowRounding
     property real minimumWidth: contentItem.implicitWidth
     property real minimumHeight: contentItem.implicitHeight
     property real resizeMargin: 8
     property real padding: 6
-    property real contentRadius: radius - padding
+    property real contentRadius: Theme.concentric(radius, padding)
 
     // Resizing
     function getXResizeDirection(x) {
@@ -85,9 +83,10 @@ AbstractOverlayWidget {
         maximumY: root.parent?.height - root.height
     }
     opacity: (GlobalStates.overlayOpen || !clickthrough) ? 1.0 : Config.options.overlay.clickthroughOpacity
+    Behavior on opacity { NumberAnimation { duration: Theme.duration(160) } }
 
     // Guarded states & registration funcs
-    property bool open: Persistent.states.overlay.open
+    property bool open: Persistent.states.overlay.open.includes(identifier)
     property bool actuallyPinned: pinned && open
     property bool actuallyClickable: !clickthrough && actuallyPinned && open
     onActuallyPinnedChanged: reportPinnedState();
@@ -103,6 +102,10 @@ AbstractOverlayWidget {
     Component.onCompleted: {
         reportPinnedState();
         reportClickableState();
+    }
+    Component.onDestruction: { // A closed widget must not keep the window of the overlay alive
+        OverlayContext.pin(identifier, false);
+        OverlayContext.registerClickableWidget(contentItem, false);
     }
 
     Connections {
@@ -195,31 +198,23 @@ AbstractOverlayWidget {
 
     Rectangle {
         id: border
+        readonly property bool framed: root.fancyBorders && GlobalStates.overlayOpen
         anchors {
             fill: parent
             margins: root.resizeMargin
         }
-        color: ColorUtils.transparentize(Appearance.apple ? Appearance.glass.overlay.color : Appearance.colors.colLayer1Base, (root.fancyBorders && GlobalStates.overlayOpen) ? 0 : 1)
+        color: Qt.alpha(Appearance.glass.overlay.color, framed ? Appearance.glass.overlay.color.a : 0)
         radius: root.radius
-        border.color: ColorUtils.transparentize(Appearance.apple ? Appearance.colors.colLayer0Border : Appearance.colors.colOutlineVariant, GlobalStates.overlayOpen ? 0 : 1)
+        border.color: GlobalStates.overlayOpen ? Appearance.colors.colLayer0Border : "transparent"
         border.width: 1
 
         Loader {
-            active: Appearance.apple && root.fancyBorders && GlobalStates.overlayOpen
+            active: border.framed
             anchors.fill: parent
             anchors.margins: border.border.width
             z: 100
             sourceComponent: GlassRim {
-                radius: border.radius - border.border.width
-            }
-        }
-
-        layer.enabled: GlobalStates.overlayOpen && !(Appearance.apple && root.fancyBorders) // Nothing reaches the corners with fancy borders
-        layer.effect: OpacityMask {
-            maskSource: Rectangle {
-                width: border.width
-                height: border.height
-                radius: root.radius
+                radius: Theme.concentric(border.radius, border.border.width)
             }
         }
 
@@ -233,13 +228,14 @@ AbstractOverlayWidget {
             Rectangle {
                 id: titleBar
                 opacity: GlobalStates.overlayOpen ? 1 : 0
+                enabled: GlobalStates.overlayOpen
                 Layout.fillWidth: true
                 implicitWidth: titleBarRow.implicitWidth + root.padding * 2
                 implicitHeight: titleBarRow.implicitHeight + root.padding * 2
                 color: root.fancyBorders ? "transparent" : Appearance.colors.colLayer1Base
-                // border.color: Appearance.colors.colOutlineVariant
-                // border.width: 1
-                
+                topLeftRadius: border.radius
+                topRightRadius: border.radius
+
                 RowLayout {
                     id: titleBarRow
                     anchors {
@@ -248,55 +244,49 @@ AbstractOverlayWidget {
                     }
                     spacing: 2
 
-                    MaterialSymbol {
-                        text: root.materialSymbol
+                    SIcon {
+                        name: root.materialSymbol
+                        size: 20
                         Layout.leftMargin: 6
-                        iconSize: 20
-                        Layout.alignment: Qt.AlignVCenter
                         Layout.rightMargin: 4
                     }
-                    
-                    StyledText {
+
+                    SText {
                         Layout.fillWidth: true
                         text: root.title
+                        style: "title3"
+                        emphasized: true
                         elide: Text.ElideRight
-                        font.variableAxes: Appearance.apple ? Appearance.font.variableAxes.title : Appearance.font.variableAxes.main
                     }
 
-                    TitlebarButton {
+                    OverlayButton {
                         visible: root.showCenterButton
-                        materialSymbol: "recenter"
+                        icon: "recenter"
+                        label: Translation.tr("Center")
                         onClicked: root.center()
-                        StyledToolTip {
-                            text: "Center"
-                        }
                     }
 
-                    TitlebarButton {
+                    OverlayButton {
                         visible: (root.pinned && root.showClickabilityButton)
-                        materialSymbol: "mouse"
+                        icon: "mouse"
+                        label: Translation.tr("Accept clicks when pinned")
+                        checkable: true
                         toggled: !root.clickthrough
                         onClicked: root.toggleClickthrough()
-                        StyledToolTip {
-                            text: "Clickable when pinned"
-                        }
                     }
 
-                    TitlebarButton {
-                        materialSymbol: "keep"
+                    OverlayButton {
+                        icon: "keep"
+                        label: Translation.tr("Pin")
+                        checkable: true
                         toggled: root.pinned
                         onClicked: root.togglePinned()
-                        StyledToolTip {
-                            text: "Pin"
-                        }
                     }
 
-                    TitlebarButton {
-                        materialSymbol: "close"
+                    OverlayButton {
+                        icon: "close"
+                        label: Translation.tr("Close")
                         onClicked: root.close()
-                        StyledToolTip {
-                            text: "Close"
-                        }
                     }
                 }
             }
@@ -312,35 +302,6 @@ AbstractOverlayWidget {
                 implicitWidth: Math.max(root.persistentStateEntry.width, root.minimumWidth)
                 implicitHeight: Math.max(root.persistentStateEntry.height, root.minimumHeight)
                 children: [root.contentItem]
-            }
-        }
-    }
-
-
-    component TitlebarButton: RippleButton {
-        id: titlebarButton
-        required property string materialSymbol
-        buttonRadius: height / 2
-        implicitHeight: contentItem.implicitHeight
-        implicitWidth: implicitHeight
-        padding: 0
-
-        colBackgroundToggled: Appearance.apple ? Appearance.colors.colFillHover : Appearance.colors.colSecondaryContainer
-        colBackgroundToggledHover: Appearance.apple ? Appearance.colors.colFillActive : Appearance.colors.colSecondaryContainerHover
-        colRippleToggled: Appearance.apple ? Appearance.colors.colFillActive : Appearance.colors.colSecondaryContainerActive
-
-        contentItem: Item {
-            anchors.centerIn: parent
-            implicitWidth: 30
-            implicitHeight: 30
-
-            MaterialSymbol {
-                id: iconWidget
-                anchors.centerIn: parent
-                iconSize: 20
-                text: titlebarButton.materialSymbol
-                fill: titlebarButton.toggled
-                color: titlebarButton.toggled ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnSurface
             }
         }
     }

@@ -2,8 +2,8 @@ pragma ComponentBehavior: Bound
 import qs
 import qs.services
 import qs.modules.common
+import qs.kit
 import qs.modules.common.widgets
-import qs.modules.common.functions
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -22,13 +22,25 @@ Scope {
     readonly property real widgetWidth: Appearance.sizes.mediaControlsWidth
     readonly property real widgetHeight: Appearance.sizes.mediaControlsHeight
     property real popupRounding: Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 1
-    property list<real> visualizerPoints: []
 
     // Where the hovered item was when the popup opened, so it stays put when the title changes
     property var peekScreen: null
     property real peekCenter: -1
     readonly property real center: peekCenter >= 0 ? peekCenter : GlobalStates.mediaControlsCenter
     readonly property HoverPeek peek: GlobalStates.mediaControlsPeek
+    property int flowing: 0 // Cards that are not back in the button. The window stays for them
+
+    component Flowing: QtObject { // One of them. Its card may go at any time, together with its player
+        property bool held: false
+        property bool counted: false
+        function count(on: bool): void {
+            if (on === counted) return;
+            counted = on;
+            root.flowing += on ? 1 : -1;
+        }
+        onHeldChanged: count(held)
+        Component.onDestruction: count(false)
+    }
 
     Connections {
         target: root.peek
@@ -68,27 +80,9 @@ Scope {
         return filtered;
     }
 
-    Process {
-        id: cavaProc
-        running: mediaControlsLoader.active && !Appearance.apple // Only the Material card has a visualizer
-        onRunningChanged: {
-            if (!cavaProc.running) {
-                root.visualizerPoints = [];
-            }
-        }
-        command: ["cava", "-p", `${FileUtils.trimFileProtocol(Directories.scriptPath)}/cava/raw_output_config.txt`]
-        stdout: SplitParser {
-            onRead: data => {
-                // Parse `;`-separated values into the visualizerPoints array
-                let points = data.split(";").map(p => parseFloat(p.trim())).filter(p => !isNaN(p));
-                root.visualizerPoints = points;
-            }
-        }
-    }
-
     Loader {
         id: mediaControlsLoader
-        active: GlobalStates.mediaControlsOpen
+        active: GlobalStates.mediaControlsOpen || root.flowing > 0
         onActiveChanged: {
             if (mediaControlsLoader.active) return;
             root.peekScreen = null;
@@ -98,6 +92,7 @@ Scope {
         sourceComponent: PanelWindow {
             id: panelWindow
             visible: true
+            readonly property bool open: GlobalStates.mediaControlsOpen
             screen: root.peekScreen // null: the compositor picks the focused one
 
             exclusionMode: ExclusionMode.Ignore
@@ -122,7 +117,13 @@ Scope {
             }
 
             mask: Region {
-                item: playerColumnLayout
+                item: panelWindow.open ? playerColumnLayout : null
+            }
+
+            readonly property rect spot: { // The button, behind the edge of the window
+                const vertical = Config.options.bar.vertical, w = 40, h = 24;
+                if (vertical) return Qt.rect(anchors.right ? width : -w, (height - h) / 2, w, h);
+                return Qt.rect((root.center >= 0 ? root.center - margins.left : width / 2) - w / 2, anchors.bottom ? height : -h, w, h);
             }
 
             readonly property bool peeking: root.peek.active
@@ -130,6 +131,7 @@ Scope {
                 GlobalFocusGrab.update(panelWindow, GlobalStates.mediaControlsOpen, peeking);
             }
             onPeekingChanged: updateGrab()
+            onOpenChanged: updateGrab()
             Component.onCompleted: updateGrab()
             Component.onDestruction: GlobalFocusGrab.update(panelWindow, false, false)
             Connections {
@@ -152,32 +154,21 @@ Scope {
                     model: ScriptModel {
                         values: root.meaningfulPlayers
                     }
-                    delegate: Loader {
-                        id: playerLoader
+                    delegate: ApplePlayerControl {
+                        id: card
                         required property MprisPlayer modelData
+                        player: modelData
                         Layout.preferredWidth: root.widgetWidth
                         Layout.preferredHeight: root.widgetHeight
-                        sourceComponent: Appearance.apple ? applePlayer : materialPlayer
-
-                        Component {
-                            id: applePlayer
-                            ApplePlayerControl {
-                                player: playerLoader.modelData
-                                radius: root.popupRounding
-                            }
-                        }
-                        Component {
-                            id: materialPlayer
-                            PlayerControl {
-                                player: playerLoader.modelData
-                                visualizerPoints: root.visualizerPoints
-                                radius: root.popupRounding
-                            }
-                        }
+                        radius: root.popupRounding
+                        shown: panelWindow.open
+                        spot: Qt.rect(panelWindow.spot.x - x, panelWindow.spot.y - y, panelWindow.spot.width, panelWindow.spot.height)
+                        readonly property Flowing flowing: Flowing { held: card.flow.held }
                     }
                 }
 
                 Item {
+                    id: placeholder
                     // No player placeholder
                     Layout.alignment: {
                         if (panelWindow.anchors.left)
@@ -194,14 +185,27 @@ Scope {
 
                     StyledRectangularShadow {
                         target: placeholderBackground
+                        visible: !flow.on
                     }
+                    PanelFlow {
+                        id: flow
+                        target: placeholderBackground
+                        kind: "player"
+                        depth: Appearance.sizes.elevationMargin / 2 // Or the window would cut the shadow
+                        shown: panelWindow.open && placeholder.visible
+                        color: Appearance.glass.mediaControls.color
+                        spot: Qt.rect(panelWindow.spot.x - placeholder.x, panelWindow.spot.y - placeholder.y, panelWindow.spot.width, panelWindow.spot.height)
+                    }
+                    readonly property Flowing flowing: Flowing { held: flow.held }
 
                     Rectangle {
                         id: placeholderBackground
                         anchors.centerIn: parent
-                        color: Appearance.glass.mediaControls.color
+                        color: flow.on ? "transparent" : Appearance.glass.mediaControls.color
+                        opacity: flow.contentOpacity
+                        transform: flow.contentTransform
                         radius: root.popupRounding
-                        border.width: Appearance.apple ? 1 : 0
+                        border.width: flow.on ? 0 : 1
                         border.color: Appearance.colors.colLayer0Border
 
                         GlassRim {}
@@ -214,17 +218,22 @@ Scope {
                             id: placeholderLayout
                             anchors.centerIn: parent
 
-                            StyledText {
-                                Layout.alignment: Appearance.apple ? Qt.AlignHCenter : Qt.AlignLeft
-                                text: Translation.tr("No active player")
-                                font.pixelSize: Appearance.apple ? Appearance.font.pixelSize.normal : Appearance.font.pixelSize.large
-                                font.variableAxes: Appearance.apple ? Appearance.font.variableAxes.title : Appearance.font.variableAxes.main
+                            SIcon {
+                                Layout.alignment: Qt.AlignHCenter
+                                name: "music_off"
+                                size: 34
+                                color: Theme.label3
                             }
-                            StyledText {
-                                color: Appearance.colors.colSubtext
-                                text: Translation.tr("Make sure your player has MPRIS support\nor try turning off duplicate player filtering")
-                                horizontalAlignment: Appearance.apple ? Text.AlignHCenter : Text.AlignLeft
-                                font.pixelSize: Appearance.apple ? Appearance.font.pixelSize.smallie : Appearance.font.pixelSize.small
+                            SText {
+                                Layout.alignment: Qt.AlignHCenter
+                                text: Translation.tr("Nothing is playing")
+                                style: "headline"
+                            }
+                            SText {
+                                Layout.alignment: Qt.AlignHCenter
+                                horizontalAlignment: Text.AlignHCenter
+                                level: "secondary"
+                                text: Translation.tr("Make sure that the player supports MPRIS,\nor turn off the filter of duplicate players")
                             }
                         }
                     }

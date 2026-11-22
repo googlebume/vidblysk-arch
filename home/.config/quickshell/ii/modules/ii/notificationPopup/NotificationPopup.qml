@@ -1,4 +1,5 @@
 import qs
+import qs.kit
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.services
@@ -13,7 +14,17 @@ Scope {
 
     PanelWindow {
         id: root
-        visible: (Notifications.popupList.length > 0) && !GlobalStates.screenLocked
+        readonly property var motion: Config.options.appearance.apple.motion
+        readonly property bool flows: (motion.notificationStyle === "general" ? motion.panelStyle : motion.notificationStyle) === "flow" && motion.windowAnimations && !Theme.reduceMotion // As in PanelFlow
+        readonly property bool filled: Notifications.popupList.length > 0
+        property bool lingers: false // Hyprland does not animate the window then: it stays until the last card has moved out
+        onFilledChanged: if (filled) lingers = true; else if (!flows) lingers = false
+        Timer {
+            running: root.lingers && !root.filled
+            interval: Appearance.animation.elementMove.duration
+            onTriggered: root.lingers = false
+        }
+        visible: (filled || (flows && lingers)) && !GlobalStates.screenLocked
         screen: Quickshell.screens.find(s => Config.options.notifications.monitor.enable ? s.name === Config.options.notifications.monitor.name : s.name === Hyprland.focusedMonitor?.name) ?? null
 
         WlrLayershell.namespace: "quickshell:notificationPopup"
@@ -27,7 +38,7 @@ Scope {
         }
 
         mask: Region {
-            item: listview.contentItem
+            item: root.filled ? listview.contentItem : null
         }
 
         color: "transparent"
@@ -44,6 +55,13 @@ Scope {
             }
             implicitWidth: parent.width - Appearance.sizes.elevationMargin * 2
             popup: true
+            keepsLeaving: root.flows
+            Binding { // The drop is the appearance
+                target: listview.add
+                property: "enabled"
+                value: false
+                when: root.flows
+            }
         }
     }
 }

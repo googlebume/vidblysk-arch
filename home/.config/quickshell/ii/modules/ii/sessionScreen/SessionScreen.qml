@@ -1,10 +1,10 @@
 import qs
 import qs.services
 import qs.modules.common
-import qs.modules.common.widgets
 import qs.modules.common.functions
+import qs.modules.common.widgets
+import qs.kit
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
@@ -14,10 +14,16 @@ import Quickshell.Hyprland
 Scope {
     id: root
     property var focusedScreen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name)
+    property bool lingers: false // The window is needed until the drop is gone
+
+    function vanish(): void { // At once, without the way back
+        lingers = false;
+        GlobalStates.sessionOpen = false;
+    }
 
     Loader {
         id: sessionLoader
-        active: GlobalStates.sessionOpen
+        active: GlobalStates.sessionOpen || root.lingers
         onActiveChanged: {
             if (sessionLoader.active)
                 SessionWarnings.refresh();
@@ -27,7 +33,7 @@ Scope {
             target: GlobalStates
             function onScreenLockedChanged() {
                 if (GlobalStates.screenLocked) {
-                    GlobalStates.sessionOpen = false;
+                    root.vanish();
                 }
             }
         }
@@ -44,8 +50,11 @@ Scope {
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.namespace: "quickshell:session"
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
-            color: Appearance.glass.session.color
+            WlrLayershell.keyboardFocus: flow.leaving ? WlrKeyboardFocus.None : WlrKeyboardFocus.Exclusive
+            color: flow.on ? "transparent" : Appearance.glass.session.color
+            mask: flow.leaving ? nowhere : null
+            Region { id: nowhere }
+            Component.onDestruction: root.lingers = false
 
             anchors {
                 top: true
@@ -56,6 +65,21 @@ Scope {
             implicitWidth: root.focusedScreen?.width ?? 0
             implicitHeight: root.focusedScreen?.height ?? 0
 
+            Item { // Its outline stays outside of the screen
+                id: whole
+                anchors { fill: parent; margins: -2 }
+            }
+            PanelFlow {
+                id: flow
+                target: whole
+                kind: "screen"
+                shown: GlobalStates.sessionOpen
+                color: Appearance.glass.session.color
+                radius: 0
+                depth: 1
+                edge: "middle"
+                onHeldChanged: root.lingers = held
+            }
             MouseArea {
                 id: sessionMouseArea
                 anchors.fill: parent
@@ -64,273 +88,155 @@ Scope {
                 }
             }
 
-            ColumnLayout { // Content column
-                id: contentColumn
-                anchors.centerIn: parent
-                spacing: 15
+            function run(action: string): void {
+                Session[action]();
+                root.vanish();
+            }
 
+            component Action: SessionActionButton {
+                required property var modelData
+                buttonIcon: modelData.icon
+                buttonText: modelData.text
+                intent: Theme.intentOfItem(modelData)
+                onClicked: sessionRoot.run(modelData.action)
+            }
+
+            FocusScope {
+                id: keys
+                anchors.fill: parent
+                focus: true
+                opacity: flow.contentOpacity
+                transform: flow.contentTransform
+                Keys.onEscapePressed: sessionRoot.hide()
+                Component.onCompleted: mainActions.itemAt(0)?.forceActiveFocus()
+
+                // Arrows: along the row and from there down to the rare actions
                 Keys.onPressed: event => {
-                    if (event.key === Qt.Key_Escape) {
-                        sessionRoot.hide();
-                    }
+                    const row = [], rare = [];
+                    for (let i = 0; i < mainActions.count; i++) row.push(mainActions.itemAt(i));
+                    if (moreActions.expanded) for (let i = 0; i < rareActions.count; i++) rare.push(rareActions.itemAt(i));
+                    rare.push(moreButton);
+                    const all = row.concat(rare), at = all.findIndex(b => b.activeFocus);
+                    const to = event.key === Qt.Key_Left ? Math.max(0, at - 1) : event.key === Qt.Key_Right ? Math.min(all.length - 1, at + 1)
+                        : event.key === Qt.Key_Down ? (at < row.length ? all.length - 1 : at) : event.key === Qt.Key_Up ? (at >= row.length ? row.length - 1 : at) : -1;
+                    if (to < 0) return;
+                    all[to].forceActiveFocus(Qt.TabFocusReason);
+                    event.accepted = true;
                 }
 
-                ColumnLayout {
-                    Layout.alignment: Qt.AlignHCenter
-                    spacing: 0
-                    StyledText {
-                        // Title
+                ColumnLayout { // Content column
+                    id: contentColumn
+                    anchors.centerIn: parent
+                    spacing: 15
+
+                    SText {
                         Layout.alignment: Qt.AlignHCenter
-                        horizontalAlignment: Text.AlignHCenter
-                        font {
-                            family: Appearance.font.family.title
-                            pixelSize: Appearance.font.pixelSize.title
-                            variableAxes: Appearance.font.variableAxes.title
-                        }
+                        style: "largeTitle"
+                        emphasized: true
                         text: Translation.tr("Session")
                     }
-
-                    StyledText {
-                        // Small instruction
+                    SText {
                         Layout.alignment: Qt.AlignHCenter
                         horizontalAlignment: Text.AlignHCenter
-                        font.pixelSize: Appearance.font.pixelSize.normal
-                        color: Appearance.apple ? Appearance.colors.colSubtext : Appearance.m3colors.m3onBackground
-                        text: Translation.tr("Arrow keys to navigate, Enter to select\nEsc or click anywhere to cancel")
+                        level: "secondary"
+                        text: Translation.tr("Use the arrow keys to move. Press Enter to select.\nPress Esc or click anywhere to cancel.")
+                    }
+
+                    RowLayout {
+                        Layout.alignment: Qt.AlignHCenter
+                        spacing: 40
+                        Layout.topMargin: 20
+                        Layout.bottomMargin: 47 // Labels are under the buttons
+
+                        Repeater {
+                            id: mainActions
+                            model: [
+                                { action: "lock", icon: "lock", text: Translation.tr("Lock") },
+                                { action: "suspend", icon: "dark_mode", text: Translation.tr("Sleep") },
+                                { action: "logout", intent: "destructive", icon: "logout", text: Translation.tr("Sign out") },
+                                { action: "reboot", intent: "destructive", icon: "restart_alt", text: Translation.tr("Restart") },
+                                { action: "poweroff", intent: "destructive", icon: "power_settings_new", text: Translation.tr("Shut down") }
+                            ]
+                            Action {}
+                        }
                     }
                 }
 
-                RowLayout {
-                    Layout.alignment: Qt.AlignHCenter
-                    spacing: Appearance.apple ? 40 : 15
-                    Layout.topMargin: Appearance.apple ? 20 : 0
-                    Layout.bottomMargin: Appearance.apple ? 47 : 0 // Labels are under the buttons
+                ColumnLayout { // Why it is better to wait
+                    anchors {
+                        top: contentColumn.bottom
+                        topMargin: 10
+                        horizontalCenter: contentColumn.horizontalCenter
+                    }
+                    spacing: 10
+                    Warning {
+                        shown: SessionWarnings.downloadRunning
+                        icon: "download"
+                        text: Translation.tr("A download is possibly in progress. Examine the Downloads folder.")
+                    }
+                    Warning {
+                        shown: SessionWarnings.packageManagerRunning
+                        icon: "deployed_code_update"
+                        text: Translation.tr("The package manager is in use")
+                    }
+                }
 
-                    SessionActionButton {
-                        id: sessionLock
-                        focus: sessionRoot.visible
-                        buttonIcon: "lock"
-                        buttonText: Translation.tr("Lock")
-                        onClicked: {
-                            Session.lock();
-                            sessionRoot.hide();
-                        }
-                        onFocusChanged: {
-                            if (focus)
-                                sessionRoot.subtitle = buttonText;
-                        }
-                        KeyNavigation.right: sessionSleep
-                        KeyNavigation.down: moreButton
+                RowLayout { // Rare and risky actions, away from the main row so they can't be hit by accident
+                    id: moreActions
+                    property bool expanded: false
+                    anchors {
+                        right: parent.right
+                        bottom: parent.bottom
+                        rightMargin: 40
+                        bottomMargin: 80
                     }
-                    SessionActionButton {
-                        id: sessionSleep
-                        buttonIcon: "dark_mode"
-                        buttonText: Translation.tr("Sleep")
-                        onClicked: {
-                            Session.suspend();
-                            sessionRoot.hide();
+                    spacing: 62 // Their names are wider than they
+
+                    Repeater {
+                        id: rareActions
+                        model: [
+                            { action: "launchTaskManager", icon: "browse_activity", text: Translation.tr("Task manager") },
+                            { action: "hibernate", icon: "downloading", text: Translation.tr("Hibernate") },
+                            { action: "rebootToFirmware", intent: "destructive", icon: "settings_applications", text: Translation.tr("Restart to firmware settings") }
+                        ]
+                        Action {
+                            visible: moreActions.expanded
+                            size: 60
                         }
-                        onFocusChanged: {
-                            if (focus)
-                                sessionRoot.subtitle = buttonText;
-                        }
-                        KeyNavigation.left: sessionLock
-                        KeyNavigation.right: sessionLogout
-                        KeyNavigation.down: moreButton
-                    }
-                    SessionActionButton {
-                        id: sessionLogout
-                        buttonIcon: "logout"
-                        buttonText: Translation.tr("Logout")
-                        onClicked: {
-                            Session.logout();
-                            sessionRoot.hide();
-                        }
-                        onFocusChanged: {
-                            if (focus)
-                                sessionRoot.subtitle = buttonText;
-                        }
-                        KeyNavigation.left: sessionSleep
-                        KeyNavigation.right: sessionReboot
-                        KeyNavigation.down: moreButton
-                    }
-                    SessionActionButton {
-                        id: sessionReboot
-                        buttonIcon: "restart_alt"
-                        buttonText: Translation.tr("Reboot")
-                        onClicked: {
-                            Session.reboot();
-                            sessionRoot.hide();
-                        }
-                        onFocusChanged: {
-                            if (focus)
-                                sessionRoot.subtitle = buttonText;
-                        }
-                        KeyNavigation.left: sessionLogout
-                        KeyNavigation.right: sessionShutdown
-                        KeyNavigation.down: moreButton
                     }
                     SessionActionButton {
-                        id: sessionShutdown
-                        buttonIcon: "power_settings_new"
-                        buttonText: Translation.tr("Shutdown")
-                        onClicked: {
-                            Session.poweroff();
-                            sessionRoot.hide();
-                        }
-                        onFocusChanged: {
-                            if (focus)
-                                sessionRoot.subtitle = buttonText;
-                        }
-                        KeyNavigation.left: sessionReboot
-                        KeyNavigation.right: moreButton
-                        KeyNavigation.down: moreButton
-                    }
-                }
-
-                DescriptionLabel {
-                    visible: !Appearance.apple
-                    Layout.alignment: Qt.AlignHCenter
-                    text: sessionRoot.subtitle
-                }
-            }
-
-            RowLayout { // Rare and risky actions, away from the main row so they can't be hit by accident
-                id: moreActions
-                property bool expanded: false
-                anchors {
-                    right: parent.right
-                    bottom: parent.bottom
-                    rightMargin: 40
-                    bottomMargin: Appearance.apple ? 80 : 40
-                }
-                spacing: Appearance.apple ? 40 : 15
-
-                Keys.onPressed: event => {
-                    if (event.key === Qt.Key_Escape)
-                        sessionRoot.hide();
-                }
-
-                SessionActionButton {
-                    id: sessionTaskManager
-                    visible: moreActions.expanded
-                    size: Appearance.apple ? 60 : 80
-                    buttonIcon: "browse_activity"
-                    buttonText: Translation.tr("Task Manager")
-                    onClicked: {
-                        Session.launchTaskManager();
-                        sessionRoot.hide();
-                    }
-                    onFocusChanged: {
-                        if (focus)
-                            sessionRoot.subtitle = buttonText;
-                    }
-                    KeyNavigation.right: sessionHibernate
-                    KeyNavigation.up: sessionLock
-                }
-                SessionActionButton {
-                    id: sessionHibernate
-                    visible: moreActions.expanded
-                    size: Appearance.apple ? 60 : 80
-                    buttonIcon: "downloading"
-                    buttonText: Translation.tr("Hibernate")
-                    onClicked: {
-                        Session.hibernate();
-                        sessionRoot.hide();
-                    }
-                    onFocusChanged: {
-                        if (focus)
-                            sessionRoot.subtitle = buttonText;
-                    }
-                    KeyNavigation.left: sessionTaskManager
-                    KeyNavigation.right: sessionFirmwareReboot
-                    KeyNavigation.up: sessionLock
-                }
-                SessionActionButton {
-                    id: sessionFirmwareReboot
-                    visible: moreActions.expanded
-                    size: Appearance.apple ? 60 : 80
-                    buttonIcon: "settings_applications"
-                    buttonText: Translation.tr("Reboot to firmware settings")
-                    onClicked: {
-                        Session.rebootToFirmware();
-                        sessionRoot.hide();
-                    }
-                    onFocusChanged: {
-                        if (focus)
-                            sessionRoot.subtitle = buttonText;
-                    }
-                    KeyNavigation.left: sessionHibernate
-                    KeyNavigation.right: moreButton
-                    KeyNavigation.up: sessionLock
-                }
-                SessionActionButton {
-                    id: moreButton
-                    size: Appearance.apple ? 60 : 80
-                    buttonIcon: moreActions.expanded ? "close" : "more_horiz"
-                    buttonText: moreActions.expanded ? Translation.tr("Close") : Translation.tr("More")
-                    onClicked: moreActions.expanded = !moreActions.expanded
-                    onFocusChanged: {
-                        if (focus)
-                            sessionRoot.subtitle = buttonText;
-                    }
-                    KeyNavigation.left: moreActions.expanded ? sessionFirmwareReboot : sessionShutdown
-                    KeyNavigation.up: sessionShutdown
-                }
-            }
-
-            ColumnLayout {
-                anchors {
-                    top: contentColumn.bottom
-                    topMargin: 10
-                    horizontalCenter: contentColumn.horizontalCenter
-                }
-                spacing: 10
-
-                Loader {
-                    Layout.alignment: Qt.AlignHCenter
-                    active: SessionWarnings.downloadRunning
-                    visible: active
-                    sourceComponent: DescriptionLabel {
-                        text: Translation.tr("There might be a download in progress. Check your Downloads folder.")
-                        textColor: Appearance.m3colors.m3onErrorContainer
-                        color: Appearance.m3colors.m3errorContainer
-                    }
-                }
-
-                Loader {
-                    Layout.alignment: Qt.AlignHCenter
-                    active: SessionWarnings.packageManagerRunning
-                    visible: active
-                    sourceComponent: DescriptionLabel {
-                        text: Translation.tr("Your package manager is running")
-                        textColor: Appearance.m3colors.m3onErrorContainer
-                        color: Appearance.m3colors.m3errorContainer
+                        id: moreButton
+                        size: 60
+                        buttonIcon: moreActions.expanded ? "close" : "more_horiz"
+                        buttonText: moreActions.expanded ? Translation.tr("Close") : Translation.tr("More actions")
+                        onClicked: moreActions.expanded = !moreActions.expanded
                     }
                 }
             }
         }
     }
 
-    component DescriptionLabel: Rectangle {
-        id: descriptionLabel
+    component Warning: Rectangle {
+        id: warning
+        property bool shown: false
+        property string icon
         property string text
-        property color textColor: Appearance.colors.colOnTooltip
-        color: Appearance.colors.colTooltip
-        clip: true
-        radius: Appearance.rounding.normal
-        implicitHeight: descriptionLabelText.implicitHeight + 10 * 2
-        implicitWidth: descriptionLabelText.implicitWidth + 15 * 2
-
-        Behavior on implicitWidth {
-            animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
-        }
-
-        StyledText {
-            id: descriptionLabelText
+        Layout.alignment: Qt.AlignHCenter
+        visible: shown
+        radius: Theme.radius.card
+        color: Qt.alpha(Theme.orange, 0.18)
+        border.width: Theme.increaseContrast ? 1 : 0
+        border.color: Theme.orange
+        implicitWidth: row.implicitWidth + 28
+        implicitHeight: row.implicitHeight + 20
+        Accessible.role: Accessible.AlertMessage
+        Accessible.name: text
+        Row {
+            id: row
             anchors.centerIn: parent
-            color: descriptionLabel.textColor
-            text: descriptionLabel.text
+            spacing: 8
+            SIcon { anchors.verticalCenter: parent.verticalCenter; name: warning.icon; filled: true; size: 16; color: Theme.orange }
+            SText { anchors.verticalCenter: parent.verticalCenter; text: warning.text }
         }
     }
 

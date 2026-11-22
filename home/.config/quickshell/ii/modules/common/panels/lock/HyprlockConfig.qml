@@ -98,18 +98,23 @@ Scope {
 
     // --- Time
 
+    // A day or a month by its number. The system often has no locale of the interface language, so `date` cannot name it
+    function named(count: int, name: var, number: string): string {
+        const names = Array.from({ length: count }, (_, i) => `'${name(i).replace(/'/g, "’")}'`).join(" ");
+        return `$(set -- ${names}; shift ${number}; echo -n "$1")`;
+    }
     // A format of Qt for the command `date`
     function strftime(format: string): string {
         const twelve = /ap/i.test(format);
         return format.replace(/'[^']*'|d{1,4}|M{1,4}|yyyy|yy|[Hh]{1,2}|m{1,2}|s{1,2}|ap|AP|[%"`$\\']/g, part => ({
-            "d": "%-d", "dd": "%d", "ddd": "%a", "dddd": "%A", "M": "%-m", "MM": "%m", "MMM": "%b", "MMMM": "%B", "yy": "%y", "yyyy": "%Y",
+            "d": "%-d", "dd": "%d", "ddd": root.named(7, i => Translation.locale.dayName(i, Locale.ShortFormat), "$(date +%w)"), "dddd": root.named(7, i => Translation.locale.dayName(i, Locale.LongFormat), "$(date +%w)"), "M": "%-m", "MM": "%m", "MMM": root.named(12, i => Translation.locale.monthName(i, Locale.ShortFormat), "$(($(date +%-m) - 1))"), "MMMM": root.named(12, i => Translation.locale.monthName(i, Locale.LongFormat), "$(($(date +%-m) - 1))"), "yy": "%y", "yyyy": "%Y",
             "H": "%-H", "HH": "%H", "h": twelve ? "%-I" : "%-H", "hh": twelve ? "%I" : "%H", "m": "%-M", "mm": "%M", "s": "%-S", "ss": "%S",
             "ap": "@half@", "AP": "@HALF@"
         })[part] ?? "");
     }
     function dated(format: string, style: var, period: int, half = true): string {
-        const am = half ? Qt.locale().amText : "", pm = half ? Qt.locale().pmText : "";
-        const command = (lower, upper) => `LC_ALL=${Qt.locale().name}.UTF-8 date +"${root.markup(root.strftime(format).replace(/@half@/g, lower).replace(/@HALF@/g, upper), style)}"`;
+        const am = half ? Translation.locale.amText : "", pm = half ? Translation.locale.pmText : "";
+        const command = (lower, upper) => `LC_ALL=${Translation.locale.name}.UTF-8 date +"${root.markup(root.strftime(format).replace(/@half@/g, lower).replace(/@HALF@/g, upper), style)}"`;
         const halves = /ap/i.test(format) ? `if [ $(date +%-H) -lt 12 ]; then ${command(am.toLowerCase(), am.toUpperCase())}; else ${command(pm.toLowerCase(), pm.toUpperCase())}; fi`
             : command("", "");
         return `cmd[update:${period}] ${halves}`;
@@ -189,7 +194,7 @@ Scope {
             size: `${root.px(200)}, ${field}`, outline_thickness: 0, rounding: 0, inner_color: "rgba(00000000)", outer_color: "rgba(00000000)",
             check_color: "rgba(00000000)", fail_color: "rgba(00000000)", capslock_color: "rgba(00000000)", font_color: root.rgba(root.colors.colOnLayer1),
             dots_size: (8 * root.ratio / field).toFixed(3), dots_spacing: 0.2, dots_center: false, fade_on_empty: false,
-            placeholder_text: hint(Translation.tr("Enter password")), fail_text: hint(Translation.tr("Incorrect password"))
+            placeholder_text: hint(Translation.tr("Enter the password")), fail_text: hint(Translation.tr("Incorrect password"))
         }));
         const enterX = width / 2 - 8 - 20;
         const enter = icon => root.markup(icon, enterStyle);
@@ -240,7 +245,7 @@ Scope {
     // --- Clock
 
     readonly property var place: GlobalStates.lockClock ?? ({ x: 0, y: 0, onDark: true }) // Where ClockWidget has put it
-    readonly property bool apple: Appearance.apple && root.lock.centerClock
+    readonly property bool apple: root.lock.centerClock
     readonly property bool cookieLook: root.clock.styleLocked === "cookie" && !root.apple
     readonly property string quote: root.clock.quote.enable ? root.clock.quote.text : ""
     readonly property color colText: root.lock.blur.enable ? root.colors.colOnLayer0 : ColorUtils.colorWithLightness(root.colors.colPrimary, root.place.onDark ? 0.8 : 0.12)
@@ -250,7 +255,7 @@ Scope {
         const format = Config.options.time.format, dateFormat = Config.options.time.dateFormat;
         const lines = []; // text, style, how far the next one overlaps it, width
         let gap = 0;
-        const now = text => Qt.locale().toString(new Date(), text);
+        const now = text => Translation.locale.toString(new Date(), text);
         if (root.apple) {
             lines.push([root.dated(dateFormat, appleDateStyle, 10000), appleDateStyle, 6, appleDateStyle.width(now(dateFormat))]);
             lines.push([root.timed(format, appleTimeStyle), appleTimeStyle, 0, appleTimeStyle.width(now(format))]);
@@ -281,7 +286,7 @@ Scope {
         const statusHeight = Math.max(statusStyle.height, outlineStyle.height);
         const whole = height + 10 + (root.lock.showLockedText ? statusHeight + 10 : 0);
         const left = root.lock.centerClock ? (root.screenWidth - column) / 2 : Math.max(0, Math.min(root.place.x, root.screenWidth - column));
-        const top = root.apple ? root.screenHeight * 0.1 : root.lock.centerClock ? (root.screenHeight - whole) / 2 : Math.max(0, Math.min(root.place.y, root.screenHeight - whole));
+        const top = root.apple ? root.screenHeight * 0.1 : Math.max(0, Math.min(root.place.y, root.screenHeight - whole));
         const center = left + column / 2 - root.screenWidth / 2;
         const side = root.lock.centerClock || root.clock.digital.vertical || !root.clock.digital.adaptiveAlignment ? 0
             : left < root.screenWidth / 3 ? -1 : left > root.screenWidth * 2 / 3 ? 1 : 0;
@@ -402,8 +407,8 @@ Scope {
 
         const text = half => (/AP/.test(format) ? half.toUpperCase() : half.toLowerCase()).replace(/[<>&"]/g, "");
         const ring = `x='115' y='${middle(ringStyle, 25)}' ${font(ringStyle)} ${paint(info)}`;
-        return `<svg xmlns='http://www.w3.org/2000/svg' width='${root.px(250)}' height='${root.px(250)}' viewBox='-10 -10 250 250' data-locale="${Qt.locale().name}" `
-            + `data-AM="${text(Qt.locale().amText)}" data-PM="${text(Qt.locale().pmText)}" data-ring="${ring}">${ringTurns}${out}</svg>`;
+        return `<svg xmlns='http://www.w3.org/2000/svg' width='${root.px(250)}' height='${root.px(250)}' viewBox='-10 -10 250 250' data-locale="${Translation.locale.name}" `
+            + `data-AM="${text(Translation.locale.amText)}" data-PM="${text(Translation.locale.pmText)}" data-ring="${ring}">${ringTurns}${out}</svg>`;
     }
 
     // --- Wallpaper. hyprlock can neither zoom nor blur as much, so save.sh prepares the picture
@@ -432,7 +437,7 @@ Scope {
         return [`${root.px(root.screenWidth)}x${root.px(root.screenHeight)}`, `${width}x${height}+${Math.max(0, x)}+${Math.max(0, y)}`, `${Math.round(sigma)}`];
     }
     readonly property string background: {
-        const veil = Appearance.apple ? ColorUtils.transparentize(root.colors.colLayer0Base, 0.5) : ColorUtils.transparentize(root.colors.colLayer0, 0.7);
+        const veil = ColorUtils.transparentize(root.colors.colLayer0Base, 0.5);
         const base = root.wallpaperHidden ? ColorUtils.mix(root.colors.colLayer0Base, root.colors.colPrimary, 0.75) : root.colors.colLayer0Base;
         return root.block("background", Object.assign({ color: root.rgba(base), blur_passes: 0, zindex: -3 }, root.wallpaperHidden ? {} : { path: `${root.generated}/background.png` }))
             + (root.lock.blur.enable ? root.block("shape", { size: "100%, 100%", rounding: 0, color: root.rgba(veil), zindex: -2 }) : "");

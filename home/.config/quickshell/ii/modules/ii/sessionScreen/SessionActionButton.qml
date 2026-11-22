@@ -1,92 +1,45 @@
-import qs.modules.common
-import qs.modules.common.widgets
 import QtQuick
 import QtQuick.Layouts
+import qs.kit
 
-RippleButton {
-    id: button
-
+/** A round button of the session screen with its name below. Enter and Space work as in every SControl. */
+SControl {
+    id: root
     property string buttonIcon
     property string buttonText
-    property bool keyboardDown: false
-    property real size: Appearance.apple ? 84 : 120
+    property real size: 84
 
-    buttonRadius: (button.focus || button.down || Appearance.apple) ? size / 2 : Appearance.rounding.verylarge
-    colBackground: button.keyboardDown ? Appearance.colors.colSecondaryContainerGlassActive : 
-        (button.focus && !Appearance.apple) ? Appearance.colors.colPrimary : 
-        Appearance.colors.colSecondaryContainerGlass
-    colBackgroundHover: Appearance.apple ? Appearance.colors.colSecondaryContainerGlassHover : Appearance.colors.colPrimary
-    colRipple: Appearance.apple ? Appearance.colors.colSecondaryContainerGlassActive : Appearance.colors.colPrimaryActive
-    property color colText: Appearance.apple ? Appearance.colors.colOnSecondaryContainer : (button.down || button.keyboardDown || button.focus || button.hovered) ?
-        Appearance.m3colors.m3onPrimary : Appearance.colors.colOnLayer0
-
+    label: buttonText
+    implicitWidth: size
+    implicitHeight: size
     Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
-    background.implicitHeight: size
-    background.implicitWidth: size
-
-    Behavior on buttonRadius {
-        animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-    }
-
-    Keys.onPressed: (event) => {
-        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-            keyboardDown = true
-            button.clicked()
-            event.accepted = true;
-        }
-    }
-    Keys.onReleased: (event) => {
-        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-            keyboardDown = false
-            event.accepted = true;
-        }
-    }
-
-    contentItem: MaterialSymbol {
-        id: icon
+    plate: Rectangle {
+        parent: root
         anchors.fill: parent
-        color: button.colText
+        radius: height / 2
+        color: root.down ? root.pressFill(Theme.fillPressed) : root.hovered ? Theme.fillHover : Theme.fill
+        border.width: Theme.increaseContrast ? 1 : 0
+        border.color: Theme.label2
+        Behavior on color { enabled: !root.down; SFade {} }
+        SFocusRing { shown: root.focusVisible; targetRadius: root.size / 2 }
+    }
+    SIcon {
+        anchors.fill: parent
+        name: root.buttonIcon
+        filled: true
+        size: root.size > 70 ? 34 : 24
+    }
+    SText {
+        anchors {
+            top: parent.bottom
+            topMargin: 10
+            horizontalCenter: parent.horizontalCenter
+        }
+        width: 116
         horizontalAlignment: Text.AlignHCenter
-        iconSize: button.size * (Appearance.apple ? 0.4 : 0.375)
-        fill: Appearance.apple ? 1 : 0
-        text: buttonIcon
+        wrapMode: Text.Wrap
+        maximumLineCount: 2
+        elide: Text.ElideRight
+        text: root.buttonText
     }
-
-    StyledToolTip {
-        text: buttonText
-        extraVisibleCondition: !Appearance.apple // There's a label
-    }
-
-    Loader { // Focus ring and label
-        active: Appearance.apple
-        anchors.fill: parent
-        sourceComponent: Item {
-            Rectangle {
-                anchors.fill: parent
-                anchors.margins: -5
-                visible: button.focus
-                radius: height / 2
-                color: "transparent"
-                border.width: 3
-                border.color: Appearance.colors.colPrimary
-            }
-            StyledText {
-                anchors {
-                    top: parent.bottom
-                    topMargin: 10
-                    horizontalCenter: parent.horizontalCenter
-                }
-                width: 116
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignTop
-                wrapMode: Text.Wrap
-                maximumLineCount: 2
-                elide: Text.ElideRight
-                font.pixelSize: Appearance.font.pixelSize.smallie
-                color: Appearance.colors.colOnLayer0
-                text: button.buttonText
-            }
-        }
-    }
-
 }

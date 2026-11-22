@@ -1,12 +1,12 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import Quickshell
 import qs.services
 import qs.modules.common
-import qs.modules.common.widgets
 import qs.modules.ii.overlay
 import qs.modules.ii.sidebarRight.volumeMixer
+import qs.kit
 
 StyledOverlayWidget {
     id: root
@@ -15,65 +15,48 @@ StyledOverlayWidget {
 
     contentItem: OverlayBackground {
         radius: root.contentRadius
-        property real padding: 6
 
         ColumnLayout {
-            id: contentColumn
             anchors {
                 fill: parent
-                margins: parent.padding
+                margins: 12
             }
             spacing: 8
 
-            SecondaryTabBar {
-                id: tabBar
-
-                currentIndex: Persistent.states.overlay.volumeMixer.tabIndex
-                onCurrentIndexChanged: {
-                    Persistent.states.overlay.volumeMixer.tabIndex = tabBar.currentIndex;
-                }
-
-                SecondaryTabButton {
-                    buttonIcon: "media_output"
-                    buttonText: Translation.tr("Output")
-                }
-                SecondaryTabButton {
-                    buttonIcon: "mic"
-                    buttonText: Translation.tr("Input")
+            SPicker {
+                Layout.fillWidth: true
+                pickerStyle: "segmented"
+                controlSize: "large"
+                text: Translation.tr("Volume mixer")
+                labelsHidden: true
+                options: [
+                    { tag: 0, icon: "media_output", text: Translation.tr("Output") },
+                    { tag: 1, icon: "mic", text: Translation.tr("Input") }
+                ]
+                selection: swipeView.currentIndex
+                onPicked: index => {
+                    swipeView.setCurrentIndex(index);
+                    selection = Qt.binding(() => swipeView.currentIndex);
                 }
             }
             SwipeView {
                 id: swipeView
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                currentIndex: Persistent.states.overlay.volumeMixer.tabIndex
-                onCurrentIndexChanged: {
-                    Persistent.states.overlay.volumeMixer.tabIndex = swipeView.currentIndex;
-                }
                 clip: true
-
-                PaddedVolumeDialogContent { 
-                    isSink: true 
+                property bool ready: false // Adding the pages changes the index too
+                Component.onCompleted: {
+                    setCurrentIndex(Persistent.states.overlay.volumeMixer.tabIndex);
+                    ready = true;
                 }
-                PaddedVolumeDialogContent { 
-                    isSink: false 
+                onCurrentIndexChanged: if (ready) Persistent.states.overlay.volumeMixer.tabIndex = currentIndex
+
+                VolumeDialogContent {
+                    isSink: true
                 }
-            }
-        }
-    }
-
-    component PaddedVolumeDialogContent: Item {
-        id: paddedVolumeDialogContent
-        property alias isSink: volDialogContent.isSink
-        property real padding: 12
-        implicitWidth: volDialogContent.implicitWidth + padding * 2
-        implicitHeight: volDialogContent.implicitHeight + padding * 2
-
-        VolumeDialogContent {
-            id: volDialogContent
-            anchors {
-                fill: parent
-                margins: paddedVolumeDialogContent.padding
+                VolumeDialogContent {
+                    isSink: false
+                }
             }
         }
     }

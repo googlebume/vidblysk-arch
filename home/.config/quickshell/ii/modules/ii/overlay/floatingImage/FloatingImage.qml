@@ -1,11 +1,12 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
-import Qt5Compat.GraphicalEffects
+import Quickshell.Widgets
+import qs.services
 import qs.modules.common
-import qs.modules.common.functions
 import qs.modules.common.utils
 import qs.modules.ii.overlay
+import qs.kit
 
 StyledOverlayWidget {
     id: root
@@ -17,6 +18,8 @@ StyledOverlayWidget {
     property real scaleFactor: Config.options.overlay.floatingImage.scale
     property int imageWidth: 0
     property int imageHeight: 0
+    property bool failed: false
+    readonly property bool hasImage: imageWidth > 0 && imageHeight > 0 && !failed
 
     // Override to always save 0 size
     function savePosition(xPos = root.x, yPos = root.y, width = 0, height = 0) {
@@ -27,44 +30,39 @@ StyledOverlayWidget {
     }
 
     onImageSourceChanged: {
+        root.failed = false;
+        root.imageWidth = root.imageHeight = 0;
+        animatedImage.source = "";
         imageDownloader.running = false;
-        imageDownloader.sourceUrl = root.imageSource;
-        imageDownloader.filePath = Qt.resolvedUrl(Directories.tempImages + "/" + Qt.md5(root.imageSource))
-        imageDownloader.running = true;
-    }
-    onScaleFactorChanged: {
-        setSize();
+        imageDownloader.running = root.imageSource !== "";
     }
 
-    function setSize() {
-        bg.implicitWidth = root.imageWidth * root.scaleFactor;
-        bg.implicitHeight = root.imageHeight * root.scaleFactor;
-    }
-
-    contentItem: OverlayBackground {
-        id: bg
-        color: ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainer, root.actuallyPinned ? 1 : 0)
+    contentItem: ClippingRectangle {
+        anchors.fill: parent
+        implicitWidth: root.hasImage ? root.imageWidth * root.scaleFactor : 260
+        implicitHeight: root.hasImage ? root.imageHeight * root.scaleFactor : 160
+        color: root.hasImage && root.actuallyPinned ? "transparent" : Appearance.colors.colLayer1
         radius: root.contentRadius
 
         WheelHandler {
-            onWheel: (event) => {
-                if (event.angleDelta.y < 0) {
-                    Config.options.overlay.floatingImage.scale = Math.max(0.1, Config.options.overlay.floatingImage.scale - 0.1);
-                }
-                else if (event.angleDelta.y > 0) {
-                    Config.options.overlay.floatingImage.scale = Math.min(5.0, Config.options.overlay.floatingImage.scale + 0.1);
-                }
+            onWheel: event => {
+                const step = event.angleDelta.y > 0 ? 0.1 : event.angleDelta.y < 0 ? -0.1 : 0;
+                Config.options.overlay.floatingImage.scale = Math.max(0.1, Math.min(5, Config.options.overlay.floatingImage.scale + step));
             }
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         }
 
-        layer.enabled: true
-        layer.effect: OpacityMask {
-            maskSource: Rectangle {
-                width: bg.width
-                height: bg.height
-                radius: bg.radius
-            }
+        SProgressView {
+            anchors.centerIn: parent
+            visible: !root.hasImage && imageDownloader.running
+            progressViewStyle: "circular"
+            label: Translation.tr("Loading…")
+        }
+        SContentUnavailable {
+            anchors.fill: parent
+            visible: !root.hasImage && !imageDownloader.running
+            icon: root.failed ? "broken_image" : "imagesmode"
+            title: root.failed ? Translation.tr("Cannot load the image") : Translation.tr("No image")
         }
 
         AnimatedImage {
@@ -76,20 +74,21 @@ StyledOverlayWidget {
                 const dpr = (QsWindow.window as QsWindow)?.devicePixelRatio ?? 1;
                 return Qt.size(width * dpr, height * dpr);
             }
-
-            playing: visible
+            playing: visible && root.hasImage
             asynchronous: true
+            cache: false // It would keep every frame decoded
             source: ""
+            onStatusChanged: if (status === AnimatedImage.Error) root.failed = true
 
             ImageDownloaderProcess {
                 id: imageDownloader
+                running: root.imageSource !== ""
                 filePath: Qt.resolvedUrl(Directories.tempImages + "/" + Qt.md5(root.imageSource))
                 sourceUrl: root.imageSource
-
+                onExited: exitCode => { if (exitCode !== 0) root.failed = true; }
                 onDone: (path, width, height) => {
                     root.imageWidth = width;
                     root.imageHeight = height;
-                    root.setSize();
                     animatedImage.source = path;
                 }
             }

@@ -1,10 +1,9 @@
 import qs
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.kit
 import qs.services
 import QtQuick
-import QtQuick.Controls
-import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
@@ -63,7 +62,7 @@ Scope {
                 id: sidebarCornerOpenInteractionLoader
                 // The menu bar does all of this itself, above it this would only take the hover away from its buttons
                 readonly property bool barHasHover: (cornerWidget.isLeft ? GlobalStates.sidebarLeftPeek : GlobalStates.sidebarRightPeek).mode === "hover"
-                    && Appearance.apple && GlobalStates.barOpen && !Config.options.bar.vertical && !Config.options.bar.autoHide.enable
+                    && GlobalStates.barOpen && !Config.options.bar.vertical && !Config.options.bar.autoHide.enable
                     && Config.options.bar.bottom === cornerWidget.isBottom
                 active: {
                     if (!Config.options.sidebar.cornerOpen.enable) return false;
@@ -137,7 +136,7 @@ Scope {
                         active: Config.options.sidebar.cornerOpen.visualize
                         anchors.fill: parent
                         sourceComponent: Rectangle {
-                            color: Appearance.colors.colPrimary
+                            color: Theme.accent
                         }
                     }
                 }
@@ -146,7 +145,8 @@ Scope {
     }
 
     Variants {
-        model: Quickshell.screens
+        // Off: no windows at all. Hidden ones would cost four scenes per screen
+        model: Config.options.appearance.fakeScreenRounding > 0 ? Quickshell.screens : []
 
         Scope {
             id: monitorScope
@@ -154,29 +154,19 @@ Scope {
             property HyprlandMonitor monitor: Hyprland.monitorFor(modelData)
 
             // Hide when fullscreen
-            property list<HyprlandWorkspace> workspacesForMonitor: Hyprland.workspaces.values.filter(workspace => workspace.monitor && workspace.monitor.name == monitor.name)
+            property list<HyprlandWorkspace> workspacesForMonitor: Hyprland.workspaces.values.filter(workspace => workspace.monitor && workspace.monitor.name == monitor?.name)
             property var activeWorkspaceWithFullscreen: workspacesForMonitor.filter(workspace => ((workspace.toplevels.values.filter(window => window.wayland?.fullscreen)[0] != undefined) && workspace.active))[0]
             property bool fullscreen: activeWorkspaceWithFullscreen != undefined
 
-            CornerPanelWindow {
-                screen: modelData
-                corner: RoundCorner.CornerEnum.TopLeft
-                fullscreen: monitorScope.fullscreen
-            }
-            CornerPanelWindow {
-                screen: modelData
-                corner: RoundCorner.CornerEnum.TopRight
-                fullscreen: monitorScope.fullscreen
-            }
-            CornerPanelWindow {
-                screen: modelData
-                corner: RoundCorner.CornerEnum.BottomLeft
-                fullscreen: monitorScope.fullscreen
-            }
-            CornerPanelWindow {
-                screen: modelData
-                corner: RoundCorner.CornerEnum.BottomRight
-                fullscreen: monitorScope.fullscreen
+            Variants {
+                model: [RoundCorner.CornerEnum.TopLeft, RoundCorner.CornerEnum.TopRight, RoundCorner.CornerEnum.BottomLeft, RoundCorner.CornerEnum.BottomRight]
+
+                CornerPanelWindow {
+                    required property var modelData
+                    screen: monitorScope.modelData
+                    corner: modelData
+                    fullscreen: monitorScope.fullscreen
+                }
             }
         }
     }

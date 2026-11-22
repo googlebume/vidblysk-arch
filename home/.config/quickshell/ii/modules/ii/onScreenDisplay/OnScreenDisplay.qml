@@ -1,9 +1,9 @@
 import qs
 import qs.services
 import qs.modules.common
+import qs.kit
 import qs.modules.common.widgets
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
@@ -31,9 +31,27 @@ Scope {
         },
     ]
 
+    // Volume, brightness and gamma as they were last seen here: the knob starts from there
+    property var known: ({})
+    property real before: 0
+    property bool lingers: false // The window is needed until the plate is gone
+    onLingersChanged: if (!lingers) protectionMessage = ""
+    property bool held: false // The knob, by the pointer
+    onHeldChanged: if (held) osdTimeout.stop(); else if (GlobalStates.osdVolumeOpen) osdTimeout.restart()
+    function level(indicator: string): real {
+        return indicator === "volume" ? Audio.value : indicator === "gamma" ? Hyprsunset.gamma / 100 : Brightness.getMonitorForScreen(focusedScreen)?.brightness ?? 0;
+    }
+    function show(indicator: string): void {
+        const now = level(indicator);
+        before = known[indicator] ?? now;
+        known[indicator] = now;
+        currentIndicator = indicator;
+        triggerOsd();
+    }
+
     function triggerOsd() {
         GlobalStates.osdVolumeOpen = true;
-        osdTimeout.restart();
+        if (!held) osdTimeout.restart();
     }
 
     Timer {
@@ -43,16 +61,19 @@ Scope {
         running: false
         onTriggered: {
             GlobalStates.osdVolumeOpen = false;
-            root.protectionMessage = "";
+            if (!root.lingers) root.protectionMessage = "";
         }
+    }
+    Connections {
+        target: Audio
+        function onReadyChanged(): void { if (Audio.ready) root.known.volume = Audio.value; }
     }
 
     Connections {
         target: Brightness
         function onBrightnessChanged() {
             root.protectionMessage = "";
-            root.currentIndicator = "brightness";
-            root.triggerOsd();
+            root.show("brightness");
         }
     }
 
@@ -60,8 +81,7 @@ Scope {
         target: Hyprsunset
         function onGammaChangeAttempt() {
             root.protectionMessage = "";
-            root.currentIndicator = "gamma";
-            root.triggerOsd();
+            root.show("gamma");
         }
     }
 
@@ -71,14 +91,12 @@ Scope {
         function onVolumeChanged() {
             if (!Audio.ready)
                 return;
-            root.currentIndicator = "volume";
-            root.triggerOsd();
+            root.show("volume");
         }
         function onMutedChanged() {
             if (!Audio.ready)
                 return;
-            root.currentIndicator = "volume";
-            root.triggerOsd();
+            root.show("volume");
         }
     }
 
@@ -87,18 +105,26 @@ Scope {
         target: Audio
         function onSinkProtectionTriggered(reason) {
             root.protectionMessage = reason;
-            root.currentIndicator = "volume";
-            root.triggerOsd();
+            root.show("volume");
         }
     }
 
     Loader {
         id: osdLoader
-        active: GlobalStates.osdVolumeOpen
+        active: GlobalStates.osdVolumeOpen || root.lingers
+        onActiveChanged: if (!active) root.held = false
 
         sourceComponent: PanelWindow {
             id: osdRoot
             color: "transparent"
+            readonly property var bar: Config.options.bar
+            readonly property bool upright: Config.options.osd.position === "left" // At the top left
+            readonly property var motion: Config.options.appearance.apple.motion
+            readonly property string style: motion.osdStyle === "general" ? motion.panelStyle : motion.osdStyle
+            // Between the window and the edge of the screen lies the bar. When it is not there the drop comes from the edge itself
+            readonly property real strip: !upright ? Appearance.sizes.barHeight : bar.vertical && !bar.bottom ? Appearance.sizes.verticalBarWidth : 0
+            readonly property bool covered: (upright || !bar.vertical && !(bar.bottom && Config.options.dock.enable)) && !bar.autoHide.enable && !(Hyprland.monitorFor(screen)?.activeWorkspace?.hasFullscreen ?? false)
+            readonly property real reach: flow.on && !covered ? strip : 0
 
             Connections {
                 target: root
@@ -107,21 +133,24 @@ Scope {
                 }
             }
 
-            WlrLayershell.namespace: "quickshell:onScreenDisplay"
+            // Hyprland slides a window at the top upwards. The upright one belongs to the left edge, see rules.lua
+            WlrLayershell.namespace: osdRoot.upright && ["auto", "slide"].includes(osdRoot.style) && !Config.options.appearance.apple.reduceMotion ? "quickshell:onScreenDisplayLeft" : "quickshell:onScreenDisplay"
             WlrLayershell.layer: WlrLayer.Overlay
             anchors {
-                top: !Config.options.bar.bottom
-                bottom: Config.options.bar.bottom
+                top: osdRoot.upright || !osdRoot.bar.bottom
+                bottom: !osdRoot.upright && osdRoot.bar.bottom
+                left: osdRoot.upright
             }
             mask: Region {
-                item: osdValuesWrapper
+                item: flow.leaving ? null : contentColumnLayout
             }
 
             exclusionMode: ExclusionMode.Ignore
             exclusiveZone: 0
             margins {
-                top: Appearance.sizes.barHeight
-                bottom: Appearance.sizes.barHeight
+                top: osdRoot.upright && (osdRoot.bar.vertical || osdRoot.bar.bottom) ? 0 : Appearance.sizes.barHeight - (osdRoot.upright ? 0 : osdRoot.reach)
+                left: osdRoot.upright ? osdRoot.strip - osdRoot.reach : 0
+                bottom: Appearance.sizes.barHeight - (osdRoot.upright ? 0 : osdRoot.reach)
             }
 
             implicitWidth: columnLayout.implicitWidth
@@ -135,65 +164,96 @@ Scope {
                 Item {
                     id: osdValuesWrapper
                     // Extra space for shadow
-                    implicitHeight: contentColumnLayout.implicitHeight
-                    implicitWidth: contentColumnLayout.implicitWidth
+                    implicitHeight: contentColumnLayout.implicitHeight + (osdRoot.upright ? 0 : osdRoot.reach)
+                    implicitWidth: contentColumnLayout.implicitWidth + (osdRoot.upright ? osdRoot.reach : 0)
                     clip: true
 
-                    MouseArea {
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        onEntered: GlobalStates.osdVolumeOpen = false
+                    HoverHandler { // It stays for a pointer that moves over it, not for one that only rests there
+                        property point last: Qt.point(-1, -1)
+                        onPointChanged: { // Also comes without a movement, when something under the pointer moves
+                            const at = point.scenePosition, moved = last.x >= 0 && (at.x !== last.x || at.y !== last.y);
+                            last = hovered ? at : Qt.point(-1, -1);
+                            if (hovered && moved && !root.held) osdTimeout.restart();
+                        }
                     }
 
-                    Column {
+                    Item { // Where the plate is, also while one indicator takes the place of another
+                        id: place
+                        readonly property real margin: Appearance.sizes.elevationMargin
+                        x: contentColumnLayout.x + osdIndicatorLoader.x + margin
+                        y: contentColumnLayout.y + osdIndicatorLoader.y + margin
+                        width: osdIndicatorLoader.width - 2 * margin
+                        height: osdIndicatorLoader.height - 2 * margin
+                    }
+                    PanelFlow {
+                        id: flow
+                        target: place
+                        kind: "osd"
+                        shown: GlobalStates.osdVolumeOpen
+                        color: Appearance.glass.osd.color
+                        radius: osdRoot.upright ? place.width / 2 : Theme.radius.window
+                        edge: osdRoot.upright ? "left" : osdRoot.bar.bottom ? "bottom" : "top"
+                        gap: edge === "left" ? place.x : edge === "top" ? place.y : osdValuesWrapper.height - place.y - place.height
+                        depth: place.margin / 2 // The window ends there
+                        onHeldChanged: root.lingers = held
+                        Component.onDestruction: root.lingers = false
+                    }
+
+                    Grid { // The message is below the plate, or beside the upright one
                         id: contentColumnLayout
                         anchors {
                             top: parent.top
                             left: parent.left
-                            right: parent.right
+                            topMargin: osdRoot.upright || osdRoot.bar.bottom ? 0 : osdRoot.reach
+                            leftMargin: osdRoot.upright ? osdRoot.reach : 0
                         }
-                        spacing: 0
+                        columns: osdRoot.upright ? 2 : 1
+                        horizontalItemAlignment: Grid.AlignHCenter
+                        verticalItemAlignment: Grid.AlignVCenter
 
                         Loader {
                             id: osdIndicatorLoader
                             source: root.indicators.find(i => i.id === root.currentIndicator)?.sourceUrl
+                            onLoaded: {
+                                item.upright = Qt.binding(() => osdRoot.upright);
+                                item.flow = flow;
+                                item.begin(root.before);
+                            }
+                            Binding { target: root; property: "held"; value: osdIndicatorLoader.item?.held ?? false }
                         }
 
                         Item {
-                            id: protectionMessageWrapper
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            implicitHeight: protectionMessageBackground.implicitHeight
-                            implicitWidth: protectionMessageBackground.implicitWidth
-                            opacity: root.protectionMessage !== "" ? 1 : 0
+                            visible: root.protectionMessage !== ""
+                            opacity: flow.contentOpacity
+                            implicitHeight: warning.height + Appearance.sizes.elevationMargin
+                            implicitWidth: warning.width + Appearance.sizes.elevationMargin * 2
 
-                            StyledRectangularShadow {
-                                target: protectionMessageBackground
-                            }
+                            StyledRectangularShadow { target: warning }
                             Rectangle {
-                                id: protectionMessageBackground
-                                anchors.centerIn: parent
-                                color: Appearance.m3colors.m3error
-                                property real padding: 10
-                                implicitHeight: protectionMessageRowLayout.implicitHeight + padding * 2
-                                implicitWidth: protectionMessageRowLayout.implicitWidth + padding * 2
-                                radius: Appearance.rounding.normal
-
-                                RowLayout {
-                                    id: protectionMessageRowLayout
-                                    anchors.centerIn: parent
-                                    MaterialSymbol {
-                                        id: protectionMessageIcon
-                                        text: "dangerous"
-                                        iconSize: Appearance.font.pixelSize.hugeass
-                                        color: Appearance.m3colors.m3onError
-                                    }
-                                    StyledText {
-                                        id: protectionMessageTextWidget
-                                        horizontalAlignment: Text.AlignHCenter
-                                        color: Appearance.m3colors.m3onError
-                                        wrapMode: Text.Wrap
-                                        text: root.protectionMessage
-                                    }
+                                id: warning
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                width: 260
+                                height: message.implicitHeight + 20
+                                radius: Theme.radius.window
+                                color: Theme.destructive
+                                Accessible.role: Accessible.AlertMessage
+                                Accessible.name: message.text
+                                SIcon {
+                                    x: 14
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    name: "dangerous"
+                                    filled: true
+                                    size: 22
+                                    color: message.color
+                                }
+                                SText {
+                                    id: message
+                                    x: 48
+                                    y: 10
+                                    width: parent.width - x - 14
+                                    wrapMode: Text.Wrap
+                                    color: Theme.onColor(warning.color)
+                                    text: root.protectionMessage
                                 }
                             }
                         }
@@ -207,7 +267,7 @@ Scope {
         target: "osdVolume"
 
         function trigger() {
-            root.triggerOsd();
+            root.show(root.currentIndicator);
         }
 
         function hide() {
@@ -223,7 +283,7 @@ Scope {
         description: "Triggers volume OSD on press"
 
         onPressed: {
-            root.triggerOsd();
+            root.show(root.currentIndicator);
         }
     }
     GlobalShortcut {

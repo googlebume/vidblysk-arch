@@ -1,111 +1,164 @@
 import QtQuick
-import QtQuick.Layouts
-import Quickshell
-import Quickshell.Widgets
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
-import qs.modules.common.functions
+import qs.kit
 
-Item {
+/** Asks for the password in the look of SAlert. Unlike SAlert it stays until the answer is checked. */
+FocusScope {
     id: root
     readonly property bool usePasswordChars: !PolkitService.flow?.responseVisible ?? true
+    readonly property bool checking: attempted && !PolkitService.interactionAvailable
+    property bool attempted: false
+    readonly property real pad: 18
 
-    Keys.onPressed: event => { // Esc to close
-        if (event.key === Qt.Key_Escape) {
-            PolkitService.cancel();
-        }
+    function submit(): void {
+        if (!PolkitService.interactionAvailable || !PolkitService.flow) return;
+        field.error = "";
+        attempted = true;
+        PolkitService.submit(field.text);
     }
-
-    function submit() {
-        PolkitService.submit(inputField.text);
+    function ask(): void {
+        field.text = "";
+        field.forceActiveFocus();
+    }
+    Component.onCompleted: {
+        shown = true;
+        ask();
     }
     Connections {
         target: PolkitService
         function onInteractionAvailableChanged() {
             if (!PolkitService.interactionAvailable) return;
-            inputField.text = "";
-            inputField.forceActiveFocus();
+            root.ask();
+            if (!root.attempted) return;
+            root.attempted = false;
+            field.error = root.usePasswordChars ? Translation.tr("Incorrect password") : Translation.tr("Try again");
+            no.start();
         }
     }
+    Keys.onEscapePressed: PolkitService.cancel()
 
+    property bool shown: false
     Rectangle {
-        id: bg
         anchors.fill: parent
         color: Appearance.colors.colScrim
-        opacity: 0
-        Component.onCompleted: {
-            opacity = 1
-        }
-        Behavior on opacity {
-            animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
+        opacity: root.shown ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: Theme.duration(160) } }
+        MouseArea { // Nothing below may be pressed while the question is open
+            anchors.fill: parent
+            acceptedButtons: Qt.AllButtons
+            hoverEnabled: true
+            onPressed: field.forceActiveFocus()
         }
     }
 
-    WindowDialog {
-        anchors.centerIn: parent
-        backgroundWidth: 450
-        show: false
-        Component.onCompleted: {
-            show = true
+    SShake { id: no; target: shaken }
+    Item {
+        id: shaken // The glass and what lies on it
+        anchors.fill: parent
+        PanelFlow {
+            id: flow
+            target: card
+            kind: "dialog"
+            shown: root.shown
+            radius: body.radius
+            color: body.glass
+            edge: "middle"
+            depth: Appearance.sizes.elevationMargin / 2 // Hyprland blurs under a wide shadow on the scrim
         }
+        Item {
+            id: card
+            width: Math.min(320 * Math.max(1, Math.min(1.5, Theme.textScale)), root.width - 32)
+            height: content.implicitHeight + root.pad * 2
+            x: Math.round((root.width - width) / 2)
+            y: Math.round((root.height - height) * 0.42)
+            opacity: flow.on ? flow.contentOpacity : root.shown ? 1 : 0
+            transform: flow.contentTransform
+            scale: root.shown || flow.on || Theme.reduceMotion ? 1 : 0.94
+            Behavior on opacity { enabled: !flow.on; NumberAnimation { duration: Theme.duration(160) } }
+            Behavior on scale { enabled: !flow.on; SSpring { response: 0.32; dampingFraction: 0.78; epsilon: 0.001 } }
+            Accessible.role: Accessible.Dialog
+            Accessible.name: title.text
 
-        MaterialSymbol {
-            Layout.alignment: Qt.AlignHCenter
-            iconSize: Appearance.apple ? 44 : 26
-            fill: Appearance.apple ? 1 : 0
-            text: Appearance.apple ? "lock" : "security"
-            color: Appearance.apple ? Appearance.colors.colOnSurfaceVariant : Appearance.colors.colSecondary
-        }
+            StyledRectangularShadow { target: body; visible: !flow.on }
+            Rectangle {
+                id: body
+                anchors.fill: parent
+                radius: Theme.radius.sheet + 4
+                readonly property color glass: Qt.alpha(Appearance.m3colors.m3surfaceContainerHigh, Theme.glassFillThick) // Like the menus and dialogs of the kit
+                color: flow.on ? "transparent" : glass
+                border.width: flow.on ? 0 : 1
+                border.color: Theme.increaseContrast ? Theme.label2 : Appearance.colors.colLayer0Border
+                GlassRim {}
+            }
+            Column {
+                id: content
+                x: root.pad
+                y: root.pad
+                width: parent.width - root.pad * 2
+                spacing: 6
 
-        WindowDialogTitle {
-            id: titleText
-            Layout.fillWidth: true
-            horizontalAlignment: Text.AlignHCenter
-            text: Translation.tr("Authentication")
-        }
-
-        WindowDialogParagraph {
-            Layout.fillWidth: true
-            horizontalAlignment: Appearance.apple ? Text.AlignHCenter : Text.AlignLeft
-            text: PolkitService.cleanMessage
-        }
-
-        MaterialTextField {
-            id: inputField
-            Layout.fillWidth: true
-            focus: true
-            enabled: PolkitService.interactionAvailable
-            placeholderText: PolkitService.cleanPrompt
-            echoMode: root.usePasswordChars ? TextInput.Password : TextInput.Normal
-            onAccepted: root.submit();
-
-            Keys.onPressed: event => { // Esc to close
-                if (event.key === Qt.Key_Escape) {
-                    PolkitService.cancel();
+                Rectangle {
+                    width: 48
+                    height: 48
+                    radius: Theme.radius.card
+                    color: Qt.alpha(Theme.accent, 0.2)
+                    SIcon { anchors.centerIn: parent; name: "lock"; filled: true; size: 28; color: Theme.accent }
                 }
-            }
-        }
-
-        WindowDialogButtonRow {
-            Layout.bottomMargin: Appearance.apple ? -8 : 10 // I honestly don't know why this is necessary
-            Item {
-                visible: !Appearance.apple
-                Layout.fillWidth: true
-            }
-            DialogButton {
-                Layout.fillWidth: Appearance.apple // Buttons of an alert share its width
-                Layout.preferredWidth: Appearance.apple ? 1 : -1
-                buttonText: Translation.tr("Cancel")
-                onClicked: PolkitService.cancel();
-            }
-            DialogButton {
-                Layout.fillWidth: Appearance.apple // Buttons of an alert share its width
-                Layout.preferredWidth: Appearance.apple ? 1 : -1
-                enabled: PolkitService.interactionAvailable
-                buttonText: Translation.tr("OK")
-                primary: true
-                onClicked: root.submit();
+                SText {
+                    id: title
+                    width: parent.width
+                    topPadding: 4
+                    style: "headline"
+                    wrapMode: Text.Wrap
+                    text: Translation.tr("Confirm your identity")
+                }
+                SText {
+                    width: parent.width
+                    visible: text !== ""
+                    style: "callout"
+                    level: "secondary"
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 8
+                    elide: Text.ElideRight
+                    text: PolkitService.cleanMessage
+                }
+                Item { width: 1; height: 2 }
+                SSecureField {
+                    id: field
+                    width: parent.width
+                    controlSize: "large"
+                    title: PolkitService.cleanPrompt
+                    echoMode: root.usePasswordChars && !revealed ? TextInput.Password : TextInput.Normal
+                    revealButton: root.usePasswordChars
+                    readOnly: root.checking // Not disabled: the focus has to stay
+                    working: root.checking
+                    onEdited: error = ""
+                    onSubmitted: root.submit()
+                }
+                Row {
+                    spacing: 8
+                    SButton {
+                        width: (content.width - parent.spacing) / 2
+                        controlSize: "large"
+                        borderShape: "capsule"
+                        buttonRole: "cancel"
+                        text: Translation.tr("Cancel")
+                        onTriggered: PolkitService.cancel()
+                    }
+                    SButton {
+                        width: (content.width - parent.spacing) / 2
+                        controlSize: "large"
+                        borderShape: "capsule"
+                        isDefault: true
+                        working: root.checking
+                        enabled: PolkitService.interactionAvailable || root.checking
+                        text: Translation.tr("OK")
+                        intent: "change"
+                        onTriggered: root.submit()
+                    }
+                }
             }
         }
     }

@@ -6,6 +6,7 @@ import Quickshell.Io
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.kit
 
 ContentPage {
     id: page
@@ -100,15 +101,15 @@ ContentPage {
         DeviceRow {
             visible: page.touchpads.length === 0
             icon: "trackpad_input"
-            name: page.polled ? Translation.tr("No touchpad found") : Translation.tr("Looking for a touchpad…")
-            status: !page.polled ? "" : page.recovers ? Translation.tr("On this model it sometimes disappears after startup or sleep. The touchpad-recover service tries to bring it back. Changes on this page are saved and take effect once it appears.") : Translation.tr("The system can't see it right now. Changes on this page are saved and take effect once it appears.")
+            name: page.polled ? Translation.tr("No touchpad found") : Translation.tr("Searching for a touchpad…")
+            status: !page.polled ? "" : page.recovers ? Translation.tr("On this computer, the touchpad sometimes disappears after startup or sleep. The touchpad-recover service tries to restore it. The shell saves the changes on this page. They apply when the touchpad appears.") : Translation.tr("The system does not see the touchpad now. The shell saves the changes on this page. They apply when the touchpad appears.")
         }
         SettingsSlider {
             // search: чутливість курсора тачпада sensitivity pointer speed
             enabled: page.names.length > 0
             icon: "speed"
             label: Translation.tr("Pointer speed")
-            note: enabled ? Translation.tr("Separate from the mouse") : Translation.tr("Available once a touchpad is found. Until then the mouse speed applies")
+            note: enabled ? Translation.tr("Different from the mouse") : Translation.tr("You can change this when there is a touchpad. Until then, the speed of the mouse applies.")
             from: -1
             to: 1
             stepSize: 0.05
@@ -121,10 +122,10 @@ ContentPage {
             }
         }
         SettingsOption {
-            // search: вимкнути під час друку disable while typing долоня palm
+            // search: вимкнути під час друку disable while typing долоня palm набір ignore typing
             icon: "keyboard"
-            label: Translation.tr("Ignore while typing")
-            note: Translation.tr("Your palm won't move the pointer as you type")
+            label: Translation.tr("Turn off while you type")
+            note: Translation.tr("Your palm does not move the pointer while you type")
             value: typing.value
             onEdited: newValue => typing.set(newValue)
         }
@@ -148,7 +149,7 @@ ContentPage {
             // search: природний скрол напрямок інвертувати natural scroll reverse direction
             icon: "swap_vert"
             label: Translation.tr("Natural scrolling")
-            note: Translation.tr("Content follows your fingers, like on a phone")
+            note: Translation.tr("The content follows your fingers, as on a phone")
             value: naturalScroll.value
             onEdited: newValue => naturalScroll.set(newValue)
         }
@@ -157,7 +158,7 @@ ContentPage {
             enabled: Config.options.interactions.scrolling.fasterTouchpadScroll
             icon: "side_navigation"
             label: Translation.tr("Speed in panels")
-            note: enabled ? "" : Translation.tr("First turn on “%1” on the page “%2”").arg(Translation.tr("Separate speed in panels")).arg(Translation.tr("Mouse"))
+            note: enabled ? "" : Translation.tr("Turn on “%1” on the page “%2” first").arg(Translation.tr("Custom speed in panels")).arg(Translation.tr("Mouse"))
             from: 50
             to: 1000
             stepSize: 50
@@ -168,44 +169,44 @@ ContentPage {
     }
 
     ContentSection {
-        title: Translation.tr("Clicking")
+        title: Translation.tr("Clicks")
         icon: "touch_app"
         SettingsOption {
             // search: клацання торканням тап tap to click
             icon: "touch_app"
             label: Translation.tr("Tap to click")
-            note: Translation.tr("One finger: left button, two: right, three: middle")
+            note: Translation.tr("One finger is the left button, two are the right button, three are the middle button")
             value: tap.value
             onEdited: newValue => tap.set(newValue)
         }
         SettingsOption {
             // search: перетягування tap and drag
-            enabled: tap.value
+            shown: tap.value
             icon: "drag_pan"
             label: Translation.tr("Tap and drag")
-            note: Translation.tr("Tap twice and move your finger on the second tap")
+            note: Translation.tr("Tap two times. On the second tap, move your finger.")
             value: tapDrag.value
             onEdited: newValue => tapDrag.set(newValue)
         }
         SettingsChoice {
             // search: drag lock фіксація перетягування відпустити палець
-            enabled: tap.value && tapDrag.value
-            title: Translation.tr("When you lift your finger while dragging")
+            shown: tap.value && tapDrag.value
+            title: Translation.tr("When you lift your finger while you drag")
             options: [
-                { displayName: Translation.tr("Drop"), value: 0 },
-                { displayName: Translation.tr("Wait a moment"), value: 1 },
-                { displayName: Translation.tr("Hold until a tap"), value: 2 }
+                { displayName: Translation.tr("Stop"), value: 0 },
+                { displayName: Translation.tr("Wait a short time"), value: 1 },
+                { displayName: Translation.tr("Hold until the next tap"), value: 2 }
             ]
             currentValue: dragLock.value
             onSelected: newValue => dragLock.set(newValue)
         }
         SettingsChoice {
-            // search: права кнопка правий клік right click clickfinger corner
-            title: Translation.tr("Secondary click")
-            note: Translation.tr("When you press the touchpad down until it clicks")
+            // search: права кнопка правий клік right click clickfinger corner secondary click
+            title: Translation.tr("Right click")
+            note: Translation.tr("When you press the touchpad until it clicks")
             options: [
                 { displayName: Translation.tr("Two fingers"), value: true },
-                { displayName: Translation.tr("Bottom-right corner"), value: false }
+                { displayName: Translation.tr("In the bottom right corner"), value: false }
             ]
             currentValue: clickfinger.value
             onSelected: newValue => clickfinger.set(newValue)
@@ -213,7 +214,7 @@ ContentPage {
         SettingsOption {
             // search: середня кнопка емуляція middle button emulation
             icon: "mouse"
-            label: Translation.tr("Middle click with left and right together")
+            label: Translation.tr("Middle click with the left and right buttons")
             value: middleButton.value
             onEdited: newValue => middleButton.set(newValue)
         }
@@ -224,57 +225,57 @@ ContentPage {
         icon: "gesture"
         GestureRow {
             // search: жест перемістити вікно three finger swipe
-            label: Translation.tr("Three fingers, swipe")
+            label: Translation.tr("Swipe with three fingers")
             note: Translation.tr("Move the window")
         }
         GestureRow {
             // search: жест щипок повний екран pinch fullscreen
-            label: Translation.tr("Three fingers, pinch")
+            label: Translation.tr("Pinch with three fingers")
             note: Translation.tr("Full-screen window")
         }
         GestureRow {
             // search: жест робочі столи four finger swipe workspace
-            label: Translation.tr("Four fingers, left or right")
+            label: Translation.tr("Swipe left or right with four fingers")
             note: Translation.tr("Next or previous workspace")
         }
         GestureRow {
             // search: жест огляд four finger overview
-            label: Translation.tr("Four fingers, up or down")
+            label: Translation.tr("Swipe up or down with four fingers")
             note: Translation.tr("Workspace overview")
         }
     }
 
     ContentSection {
-        title: Translation.tr("Swiping between workspaces")
+        title: Translation.tr("Swipe between workspaces")
         icon: "swipe"
         SettingsOption {
-            // search: напрямок свайпу інвертувати workspace swipe invert
+            // search: напрямок свайпу інвертувати workspace swipe invert столи
             icon: "swap_horiz"
             label: Translation.tr("Workspaces follow your fingers")
-            note: Translation.tr("When off, swiping right opens the workspace on the right")
+            note: Translation.tr("When this is off, a swipe to the right opens the workspace on the right")
             value: swipeInvert.value
             onEdited: newValue => swipeInvert.set(newValue)
         }
         SettingsOption {
-            // search: workspace swipe forever свайп далі
+            // search: workspace swipe forever свайп далі столи several
             icon: "keyboard_double_arrow_right"
-            label: Translation.tr("Several workspaces in one swipe")
-            note: Translation.tr("The longer the swipe, the farther it goes")
+            label: Translation.tr("More than one workspace in one swipe")
+            note: Translation.tr("A longer swipe goes farther")
             value: swipeForever.value
             onEdited: newValue => swipeForever.set(newValue)
         }
         SettingsOption {
             // search: workspace swipe create new новий робочий стіл
             icon: "add_to_queue"
-            label: Translation.tr("New workspace after the last one")
+            label: Translation.tr("Add a workspace after the last one")
             value: swipeNew.value
             onEdited: newValue => swipeNew.set(newValue)
         }
         SettingsSlider {
-            // search: workspace swipe distance довжина свайпу чутливість
+            // search: workspace swipe distance довжина свайпу чутливість столи стіл
             icon: "width"
-            label: Translation.tr("Swipe length per workspace")
-            note: Translation.tr("A lower value needs a shorter swipe")
+            label: Translation.tr("Swipe length for one workspace")
+            note: Translation.tr("At a lower value, a shorter swipe is sufficient")
             from: 200
             to: 1500
             stepSize: 50
@@ -283,10 +284,10 @@ ContentPage {
             onCommitted: newValue => swipeDistance.set(newValue)
         }
         SettingsSlider {
-            // search: workspace swipe cancel ratio поріг скасування
+            // search: workspace swipe cancel ratio поріг скасування поріг перемикання threshold
             icon: "undo"
-            label: Translation.tr("Switching threshold")
-            note: Translation.tr("How much of the swipe it takes for the workspace not to spring back")
+            label: Translation.tr("Minimum swipe")
+            note: Translation.tr("The part of the swipe that is necessary to change the workspace")
             from: 0.05
             to: 0.9
             stepSize: 0.05
@@ -296,11 +297,11 @@ ContentPage {
         }
     }
 
-    DialogButton {
+    SButton {
         Layout.alignment: Qt.AlignRight
-        buttonText: Translation.tr("Restore defaults")
+        text: Translation.tr("Restore defaults")
+        intent: "change"
         enabled: page.keys.some(key => HyprSettings.values[key] !== undefined)
-        opacity: enabled ? 1 : 0.4
-        onClicked: HyprSettings.reset(page.keys)
+        onTriggered: HyprSettings.reset(page.keys)
     }
 }

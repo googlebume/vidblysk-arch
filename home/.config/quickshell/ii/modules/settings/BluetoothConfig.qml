@@ -7,6 +7,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
+import qs.kit
 
 ContentPage {
     id: page
@@ -32,26 +33,24 @@ ContentPage {
     component BluetoothRow: DeviceRow {
         id: row
         required property BluetoothDevice modelData
-        property bool confirmForget: false
         readonly property bool busy: modelData?.pairing || modelData?.state === BluetoothDeviceState.Connecting || modelData?.state === BluetoothDeviceState.Disconnecting
         active: modelData?.connected ?? false
         icon: Icons.getBluetoothDeviceMaterialSymbol(modelData?.icon || "")
         name: modelData?.name ?? ""
-        status: busy ? Translation.tr("Please wait…") : !modelData?.paired ? Translation.tr("Not paired") : active ? (modelData.batteryAvailable ? Translation.tr("Connected, battery %1%").arg(Math.round(modelData.battery * 100)) : Translation.tr("Connected")) : Translation.tr("Not connected")
+        status: busy ? Translation.tr("Wait…") : !modelData?.paired ? Translation.tr("Not paired") : active ? (modelData.batteryAvailable ? Translation.tr("Connected, battery %1%").arg(Math.round(modelData.battery * 100)) : Translation.tr("Connected")) : Translation.tr("Not connected")
 
-        DialogButton {
+        ConfirmButton {
             visible: row.modelData?.paired ?? false
-            buttonText: row.confirmForget ? Translation.tr("Really forget?") : Translation.tr("Forget")
-            onClicked: {
-                if (row.confirmForget) row.modelData.forget();
-                row.confirmForget = !row.confirmForget;
-            }
-            onActiveFocusChanged: if (!activeFocus) row.confirmForget = false
+            text: Translation.tr("Forget")
+            question: Translation.tr("Forget “%1”?").arg(row.name)
+            details: Translation.tr("To use this device again, you must pair it again.")
+            onConfirmed: row.modelData.forget()
         }
-        DialogButton {
+        SButton {
             enabled: !row.busy
-            buttonText: row.active ? Translation.tr("Disconnect") : row.modelData?.paired ? Translation.tr("Connect") : Translation.tr("Pair")
-            onClicked: {
+            intent: row.active ? "destructive" : ""
+            text: row.active ? Translation.tr("Disconnect") : row.modelData?.paired ? Translation.tr("Connect") : Translation.tr("Pair")
+            onTriggered: {
                 if (row.active) row.modelData.disconnect();
                 else if (row.modelData.paired) row.modelData.connect();
                 else row.modelData.pair();
@@ -71,7 +70,8 @@ ContentPage {
             onEdited: newValue => page.adapter.enabled = newValue
         }
         SettingsSwitch {
-            visible: page.adapter?.enabled ?? false
+            id: visibleRow
+            readonly property Reveal reveal: Reveal { row: visibleRow; shown: page.adapter?.enabled ?? false }
             buttonIcon: "visibility"
             service: true
             text: Translation.tr("Visible to other devices")
@@ -80,7 +80,7 @@ ContentPage {
         }
     }
     ContentSection {
-        visible: (page.adapter?.enabled ?? false) && page.mine.length > 0
+        shown: (page.adapter?.enabled ?? false) && page.mine.length > 0
         title: Translation.tr("My devices")
         icon: "devices"
         Repeater {
@@ -89,26 +89,22 @@ ContentPage {
         }
     }
     ContentSection {
-        visible: page.adapter?.enabled ?? false
-        title: page.adapter?.discovering ? Translation.tr("Nearby devices: searching…") : Translation.tr("Nearby devices")
+        shown: page.adapter?.enabled ?? false
+        title: page.adapter?.discovering ? Translation.tr("Devices near you: searching…") : Translation.tr("Devices near you")
         icon: "radar"
         Repeater {
             model: ScriptModel { values: page.nearby }
             BluetoothRow {}
         }
-        StyledText {
+        SettingsWait {
             visible: page.nearby.length === 0
-            Layout.leftMargin: 8
-            Layout.rightMargin: 8
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
-            text: Translation.tr("Put the device in pairing mode and it will appear here")
-            color: Appearance.colors.colSubtext
+            text: Translation.tr("Turn on the pairing mode of the device. The device then appears here.")
         }
     }
-    DialogButton {
+    SButton {
         Layout.alignment: Qt.AlignRight
-        buttonText: Translation.tr("More options…")
-        onClicked: Launch.command(["blueman-manager"], "")
+        // search: додаткові параметри options
+        text: Translation.tr("More settings…")
+        onTriggered: Launch.command(["blueman-manager"], "")
     }
 }

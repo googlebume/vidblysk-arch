@@ -43,6 +43,7 @@ Singleton {
         { group: "Devices", id: "power", name: "Power", icon: "battery_android_full", tile: "green", file: "PowerConfig", keywords: "батарея акумулятор сон енергія заряд battery power sleep" },
 
         { group: "Appearance", id: "design", name: "Design", icon: "palette", tile: "purple", file: "AppleDesignConfig", keywords: "тема вигляд колір appearance theme" },
+        { group: "Appearance", id: "controls", name: "Controls", icon: "tune", tile: "pink", file: "ControlsConfig", keywords: "елементи кнопки повзунки кути пружини вигляд рух стиль компоненти controls buttons corners springs look feel style" },
         { group: "Appearance", id: "transparency", name: "Transparency", icon: "blur_on", tile: "blue", file: "TransparencyConfig", keywords: "скло розмиття прозорий transparency opacity glass blur" },
         { group: "Appearance", id: "motion", name: "Animations", icon: "animation", tile: "orange", file: "MotionConfig", keywords: "рух анімація швидкість animation motion speed" },
         { group: "Appearance", id: "wallpaper", name: "Wallpaper", icon: "wallpaper", tile: "green", file: "WallpaperConfig", keywords: "фон тло картинка wallpaper background" },
@@ -51,14 +52,14 @@ Singleton {
         { group: "Desktop", id: "menubar", name: "Menu bar", icon: "toolbar", tile: "blue", file: "BarConfig", keywords: "бар панель bar menubar" },
         { group: "Desktop", id: "dock", name: "Dock", icon: "call_to_action", tile: "blue", file: "DockConfig", keywords: "док панель програм dock" },
         { group: "Desktop", id: "sidebars", name: "Sidebars", icon: "side_navigation", tile: "graphite", file: "SidebarsConfig", keywords: "центр керування швидкі перемикачі sidebar control center" },
-        { group: "Desktop", id: "windows", name: "Windows & workspaces", icon: "select_window", tile: "purple", file: "WindowsConfig", keywords: "відступи робочі столи огляд windows workspaces gaps overview" },
+        { group: "Desktop", id: "windows", name: "Windows and workspaces", icon: "select_window", tile: "purple", file: "WindowsConfig", keywords: "відступи робочі столи простори огляд windows workspaces gaps overview" },
         { group: "Desktop", id: "notifications", name: "Notifications", icon: "notifications", tile: "red", file: "NotificationsConfig", keywords: "повідомлення notifications" },
         { group: "Desktop", id: "lock", name: "Lock screen", icon: "lock", tile: "graphite", file: "LockConfig", keywords: "пароль безпека lock screen security" },
 
         { group: "Apps", id: "apps", name: "Default apps", icon: "apps", tile: "blue", file: "AppsConfig", keywords: "браузер за замовчуванням default apps browser" },
         { group: "Apps", id: "search", name: "Search", icon: "search", tile: "graphite", file: "SearchConfig", keywords: "лаунчер запуск програм launcher search" },
-        { group: "Apps", id: "screenshots", name: "Screenshots & recording", icon: "screenshot_region", tile: "purple", file: "ScreenshotsConfig", keywords: "скріншот запис екрана screenshot recording" },
-        { group: "Apps", id: "assistant", name: "AI & services", icon: "neurology", tile: "orange", file: "ServicesConfig", keywords: "штучний інтелект асистент ai gemini chat" },
+        { group: "Apps", id: "screenshots", name: "Screen capture", icon: "screenshot_region", tile: "purple", file: "ScreenshotsConfig", keywords: "скріншот запис екрана screenshot recording" },
+        { group: "Apps", id: "assistant", name: "AI and services", icon: "neurology", tile: "orange", file: "ServicesConfig", keywords: "штучний інтелект ші асистент сервіси ai gemini chat" },
         { group: "Apps", id: "github", name: "GitHub", icon: "switch_account", tile: "graphite", file: "GitHubConfig", keywords: "гітхаб акаунт git ssh" },
 
         { group: "System", id: "general", name: "Language & time", icon: "language", tile: "blue", file: "GeneralConfig", keywords: "загальні мова час годинник general language time" },
@@ -81,7 +82,7 @@ Singleton {
         onLoaded: root.ukrainian = JSON.parse(text())
     }
     function inAll(text: string): list<string> { // In every language that can be searched in
-        return [...new Set([text, Translation.tr(text), root.ukrainian[text] ?? text])].map(root.normalize);
+        return [...new Set([text, Translation.tr(text), (root.ukrainian[text] ?? text).replace(Translation.translationKeepSuffix, "")])].map(root.normalize);
     }
     readonly property var index: { // Prepared once per language, not for every typed letter
         const pages = {};
@@ -125,7 +126,7 @@ Singleton {
         return text.replace(/\\n/g, "\n").replace(/\\(.)/g, "$1");
     }
     function parsePage(page: var, source: string): list<var> {
-        const plainText = ["StyledText", "SettingsNote", "StyledToolTip", "MaterialSymbol", "Process", "KeyboardKey"];
+        const plainText = ["StyledText", "SText", "SettingsNote", "StyledToolTip", "SHelpTag", "MaterialSymbol", "SContentUnavailable", "SSpinner", "SettingsWait", "Process", "KeyboardKey"];
         const result = [], stack = []; // Components we are inside of: { type, row }
         let section = "";
         const add = (label, icon) => {

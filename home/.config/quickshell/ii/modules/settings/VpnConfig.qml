@@ -7,6 +7,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
+import qs.kit
 
 ContentPage {
     id: page
@@ -28,20 +29,23 @@ ContentPage {
                 error: Vpn.errorUuid === modelData.uuid
                 status: error ? Vpn.error : busy ? (active ? Translation.tr("Disconnecting…") : Translation.tr("Connecting…")) : active ? Translation.tr("Connected") : modelData.type === "wireguard" ? "WireGuard" : Translation.tr("Not connected")
 
-                StyledSwitch {
-                    service: true
+                SToggle {
+                    toggleStyle: "switch"
+                    labelsHidden: true
+                    text: row.name
+                    tint: Appearance.colors.colSwitchOn
                     enabled: Vpn.busyUuid === ""
-                    checked: row.active || row.busy
-                    Accessible.name: row.name
-                    onClicked: {
-                        checked = Qt.binding(() => row.active || row.busy);
+                    isOn: row.active || row.busy
+                    onToggled: {
+                        isOn = Qt.binding(() => row.active || row.busy);
                         if (row.active) Vpn.disconnect(row.modelData.uuid);
                         else if (row.modelData.asksPassword) page.askingUuid = row.modelData.uuid;
                         else Vpn.connect(row.modelData.uuid, "");
                     }
                 }
                 below: PasswordPrompt {
-                    visible: page.askingUuid === row.modelData.uuid
+                    asked: page.askingUuid === row.modelData.uuid
+                    name: row.name
                     onAccepted: password => {
                         page.askingUuid = "";
                         Vpn.connect(row.modelData.uuid, password);
@@ -50,31 +54,34 @@ ContentPage {
                 }
             }
         }
-        StyledText {
+        SContentUnavailable {
             visible: Vpn.connections.length === 0
-            Layout.leftMargin: 8
-            text: Translation.tr("No configurations yet")
-            color: Appearance.colors.colSubtext
+            Layout.fillWidth: true
+            icon: "vpn_key"
+            title: Translation.tr("No configurations")
         }
     }
     StyledText {
         visible: Vpn.errorUuid === "import"
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
-        text: Translation.tr("Couldn't import the file. %1").arg(Vpn.error)
+        text: Translation.tr("Cannot import the file. %1").arg(Vpn.error)
         color: Appearance.colors.colError
     }
     RowLayout {
         Layout.alignment: Qt.AlignRight
         spacing: 6
-        DialogButton {
-            enabled: Vpn.busyUuid === ""
-            buttonText: Translation.tr("Import file…")
-            onClicked: fileDialog.open()
+        SButton {
+            working: Vpn.busyUuid === "import"
+            enabled: Vpn.busyUuid === "" || working
+            text: Translation.tr("Import file…")
+            intent: "create"
+            onTriggered: fileDialog.open()
         }
-        DialogButton {
-            buttonText: Translation.tr("More options…")
-            onClicked: Launch.command(["nm-connection-editor"], "")
+        SButton {
+            // search: додаткові параметри options
+            text: Translation.tr("More settings…")
+            onTriggered: Launch.command(["nm-connection-editor"], "")
         }
     }
     FileDialog {

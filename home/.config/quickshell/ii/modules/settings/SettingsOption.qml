@@ -1,11 +1,14 @@
 import QtQuick
 import QtQuick.Layouts
+import qs.modules.common.widgets
 
 /**
  * SettingsSwitch with an explanation under it
  */
 ColumnLayout {
     id: root
+    property bool shown: true // Opens and closes smoothly, unlike `visible`
+    readonly property Reveal reveal: Reveal { row: root; shown: root.shown }
     property string icon
     property string label
     property string note

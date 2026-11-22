@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import qs.services
 import qs.modules.common
+import qs.kit
 import qs.modules.common.functions
 import qs.modules.common.widgets
 
@@ -142,81 +143,55 @@ ContentPage {
         onTriggered: if (!ledWriter.running) ledReader.running = true
     }
 
-    component SymbolButton: RippleButton {
-        id: symbolButton
-        property string symbol
-        property string name
-        implicitWidth: 28
-        implicitHeight: 28
-        padding: 0
-        buttonRadius: 14
-        opacity: enabled ? 1 : 0.3
-        Accessible.name: name
-        contentItem: MaterialSymbol {
-            horizontalAlignment: Text.AlignHCenter
-            text: symbolButton.symbol
-            iconSize: 18
-            color: Appearance.colors.colOnLayer1
-        }
-        StyledToolTip {
-            text: symbolButton.name
-        }
-    }
-
     ContentSection {
         title: Translation.tr("Layouts")
         icon: "language"
         Repeater {
-            model: page.layouts
+            model: ScriptModel { values: page.layouts.map((item, i) => i) } // Not the list itself: it is new after every read, and the rows would be too
             DeviceRow {
                 id: layoutRow
-                required property var modelData
+                required property int modelData
                 required property int index
+                readonly property var item: page.layouts[index] ?? { layout: "", variant: "" }
                 icon: "keyboard"
                 active: index === 0
-                name: page.layoutName(modelData)
-                status: index === 0 ? Translation.tr("Active after login, used for keyboard shortcuts") : ""
-                SymbolButton {
+                name: page.layoutName(item)
+                status: index === 0 ? Translation.tr("Active after login. Keyboard shortcuts use this layout.") : ""
+                SettingsAction {
                     visible: layoutRow.index > 0
-                    enabled: layoutRow.index > 1 || page.isLatin(layoutRow.modelData)
-                    symbol: "arrow_upward"
+                    enabled: layoutRow.index > 1 || page.isLatin(layoutRow.item)
+                    icon: "arrow_upward"
                     name: Translation.tr("Move up")
-                    onClicked: page.setLayouts(page.movedUp(layoutRow.index))
+                    onTriggered: page.setLayouts(page.movedUp(layoutRow.index))
                 }
-                SymbolButton {
+                SettingsAction {
                     readonly property var rest: page.without(layoutRow.index)
                     enabled: rest.length > 0 && page.isLatin(rest[0])
-                    symbol: "delete"
+                    icon: "delete"
                     name: Translation.tr("Remove")
-                    onClicked: page.setLayouts(rest)
+                    label: `${Translation.tr("Remove")}: ${layoutRow.name}`
+                    onTriggered: page.setLayouts(rest)
                 }
             }
         }
         SettingsNote {
             text: page.layouts.length > 0 && !page.isLatin(page.layouts[0])
-                ? Translation.tr("The first layout isn't Latin, so shortcuts with letters don't work. Put a Latin one first, for example English.")
-                : Translation.tr("A Latin layout always stays first: shortcuts and typing your password depend on it")
+                ? Translation.tr("The first layout is not Latin, so shortcuts with letters do not work. Put a Latin layout first, for example English.")
+                : Translation.tr("A Latin layout is always first. Shortcuts and passwords need it.")
             color: page.layouts.length > 0 && !page.isLatin(page.layouts[0]) ? Appearance.colors.colError : Appearance.colors.colSubtext
         }
         ContentSubsection {
             // search: мова введення нова розкладка add keyboard layout language українська англійська
             title: Translation.tr("Add a layout")
-            note: page.layouts.length >= page.maxLayouts ? Translation.tr("You can have up to four layouts")
+            note: page.layouts.length >= page.maxLayouts ? Translation.tr("The maximum is four layouts")
                 : layoutSearch.text.trim() && page.available.length > 0 && page.found.length === 0 ? Translation.tr("Nothing found") : ""
-            MaterialTextField {
+            SSearchField {
                 id: layoutSearch
                 enabled: page.layouts.length < page.maxLayouts
-                opacity: enabled ? 1 : 0.4
-                showLabel: false
                 Layout.fillWidth: true
                 Layout.leftMargin: 8
                 Layout.rightMargin: 8
-                placeholderText: Translation.tr("Language or country")
-                Accessible.name: Translation.tr("Search layouts")
-                Keys.onEscapePressed: event => {
-                    event.accepted = text.length > 0;
-                    clear();
-                }
+                prompt: Translation.tr("Language or country")
             }
         }
         Repeater {
@@ -227,9 +202,10 @@ ContentPage {
                 icon: "add"
                 name: modelData.name
                 status: modelData.variant ? `${modelData.layout}, ${modelData.variant}` : modelData.layout
-                DialogButton {
-                    buttonText: Translation.tr("Add")
-                    onClicked: {
+                SButton {
+                    text: Translation.tr("Add")
+                    intent: "create"
+                    onTriggered: {
                         const added = { layout: foundRow.modelData.layout, variant: foundRow.modelData.variant };
                         layoutSearch.clear();
                         // Repairs a list that starts with a non-Latin one
@@ -241,8 +217,8 @@ ContentPage {
         SettingsPicker {
             // search: зміна мови перемикання розкладки switch layout shortcut alt shift caps win space
             enabled: page.layouts.length > 1
-            title: Translation.tr("Switch layouts with")
-            note: enabled ? "" : Translation.tr("Needs at least two layouts")
+            title: Translation.tr("Keys to change the layout")
+            note: enabled ? "" : Translation.tr("At least two layouts are necessary")
             options: page.withCurrent([
                 { displayName: "Alt + Shift", value: "grp:alt_shift_toggle" },
                 { displayName: "Ctrl + Shift", value: "grp:ctrl_shift_toggle" },
@@ -265,14 +241,14 @@ ContentPage {
             // search: капслок caps lock escape ctrl
             enabled: !page.capsSwitches
             title: Translation.tr("Caps Lock key")
-            note: enabled ? "" : Translation.tr("It switches layouts now")
+            note: enabled ? "" : Translation.tr("Now this key changes the layout")
             options: page.withCurrent([
                 { displayName: Translation.tr("Capital letters"), value: "" },
-                { displayName: Translation.tr("Acts as Esc"), value: "caps:escape" },
-                { displayName: Translation.tr("Esc, capitals with Shift"), value: "caps:escape_shifted_capslock" },
-                { displayName: Translation.tr("Acts as Ctrl"), value: "ctrl:nocaps" },
-                { displayName: Translation.tr("Swapped with Ctrl"), value: "ctrl:swapcaps" },
-                { displayName: Translation.tr("Acts as Backspace"), value: "caps:backspace" },
+                { displayName: Translation.tr("Works as Esc"), value: "caps:escape" },
+                { displayName: Translation.tr("Esc, or capital letters with Shift"), value: "caps:escape_shifted_capslock" },
+                { displayName: Translation.tr("Works as Ctrl"), value: "ctrl:nocaps" },
+                { displayName: Translation.tr("Changes places with Ctrl"), value: "ctrl:swapcaps" },
+                { displayName: Translation.tr("Works as Backspace"), value: "caps:backspace" },
                 { displayName: Translation.tr("Does nothing"), value: "caps:none" }
             ], page.capsOption)
             currentValue: page.capsOption
@@ -281,8 +257,8 @@ ContentPage {
         SettingsOption {
             // search: намлок цифрова клавіатура numlock numpad
             icon: "dialpad"
-            label: Translation.tr("Num Lock on after login")
-            note: Translation.tr("The number pad types digits right away")
+            label: Translation.tr("Turn on Num Lock after login")
+            note: Translation.tr("The number pad enters digits immediately")
             value: numLock.value
             onEdited: newValue => numLock.set(newValue)
         }
@@ -291,12 +267,12 @@ ContentPage {
             visible: page.fnLock.length > 0
             icon: "function"
             label: "Fn Lock"
-            note: Translation.tr("Changes what the top row does without Fn: F1–F12 or brightness and volume. Same as Fn + Esc")
+            note: Translation.tr("Changes the top row of keys without Fn: F1–F12, or brightness and volume. Fn + Esc does the same.")
             value: (page.leds[page.fnLock]?.value ?? 0) > 0
             onEdited: newValue => page.setLed(page.fnLock, newValue ? 1 : 0)
         }
         SettingsChoice {
-            // search: підсвічування клавіш keyboard backlight brightness light
+            // search: підсвічування клавіш keyboard backlight brightness light підсвітка
             visible: page.backlight.length > 0
             title: Translation.tr("Keyboard backlight")
             options: (page.leds[page.backlight]?.max ?? 2) === 1
@@ -314,7 +290,7 @@ ContentPage {
             // search: затримка повтору утримання клавіші repeat delay
             icon: "timer"
             label: Translation.tr("Delay until repeat")
-            note: Translation.tr("How long to hold a key before it starts repeating")
+            note: Translation.tr("How long to hold a key before it repeats")
             from: 150
             to: 1000
             stepSize: 50
@@ -335,14 +311,13 @@ ContentPage {
         }
         ContentSubsection {
             // search: перевірити тест test
-            title: Translation.tr("Try it")
-            MaterialTextField {
-                showLabel: false
+            title: Translation.tr("Test")
+            STextField {
                 Layout.fillWidth: true
                 Layout.leftMargin: 8
                 Layout.rightMargin: 8
-                placeholderText: Translation.tr("Hold any key here")
-                Accessible.name: Translation.tr("Test field")
+                title: Translation.tr("Test field")
+                prompt: Translation.tr("Hold a key here")
             }
         }
     }
@@ -353,19 +328,19 @@ ContentPage {
         SettingsOption {
             // search: віртуальна клавіатура osk on-screen keyboard pinned закріпити
             icon: "keep"
-            label: Translation.tr("Pinned from the start")
-            note: Translation.tr("Windows make room for it, so it covers nothing. You can also pin it with the button on the keyboard itself")
+            label: Translation.tr("Pin at startup")
+            note: Translation.tr("Windows make space for the keyboard, so it does not cover them. You can also pin it with its button.")
             value: Config.options.osk.pinnedOnStartup
             onEdited: newValue => Config.options.osk.pinnedOnStartup = newValue
         }
     }
 
     ContentSection {
-        title: Translation.tr("Shortcut cheat sheet")
+        title: Translation.tr("List of keyboard shortcuts")
         icon: "help"
         SettingsPicker {
             // search: cheat sheet super key symbol windows значок
-            title: Translation.tr("Super key symbol")
+            title: Translation.tr("Symbol of the Super key")
             options: [
                 "󰖳", "", "󰨡", "", "󰌽", "󰣇", "", "", "",
                 "", "", "󱄛", "", "", "", "⌘", "󰀲", "󰟍", ""
@@ -377,7 +352,7 @@ ContentPage {
             // search: cheat sheet mac symbols modifiers макос
             icon: "keyboard_command_key"
             label: Translation.tr("Symbols for Ctrl, Alt and Shift")
-            note: Translation.tr("Like on Mac keyboards")
+            note: Translation.tr("Same as on Mac keyboards")
             value: Config.options.cheatsheet.useMacSymbol
             onEdited: newValue => Config.options.cheatsheet.useMacSymbol = newValue
         }
@@ -396,26 +371,26 @@ ContentPage {
             onEdited: newValue => Config.options.cheatsheet.useMouseSymbol = newValue
         }
         SettingsOption {
-            // search: cheat sheet split buttons
+            // search: cheat sheet split buttons keycaps
             icon: "splitscreen_left"
-            label: Translation.tr("Separate keycaps")
-            note: Translation.tr("“Ctrl + A” as two keys instead of one")
+            label: Translation.tr("Separate keys")
+            note: Translation.tr("“Ctrl + A” is two keys, not one")
             value: Config.options.cheatsheet.splitButtons
             onEdited: newValue => Config.options.cheatsheet.splitButtons = newValue
         }
         SettingsNumber {
             // search: cheat sheet keybind font size шрифт
             icon: "format_size"
-            label: Translation.tr("Key text size")
+            label: Translation.tr("Text size of keys")
             from: 8
             to: 30
             value: Config.options.cheatsheet.fontSize.key
             onEdited: newValue => Config.options.cheatsheet.fontSize.key = newValue
         }
         SettingsNumber {
-            // search: cheat sheet description font size шрифт
+            // search: cheat sheet description font size шрифт пояснення
             icon: "text_fields"
-            label: Translation.tr("Description text size")
+            label: Translation.tr("Text size of descriptions")
             from: 8
             to: 30
             value: Config.options.cheatsheet.fontSize.comment
@@ -423,11 +398,11 @@ ContentPage {
         }
     }
 
-    DialogButton {
+    SButton {
         Layout.alignment: Qt.AlignRight
-        buttonText: Translation.tr("Restore defaults")
+        text: Translation.tr("Restore defaults")
+        intent: "change"
         enabled: page.keys.some(key => HyprSettings.values[key] !== undefined)
-        opacity: enabled ? 1 : 0.4
-        onClicked: HyprSettings.reset(page.keys)
+        onTriggered: HyprSettings.reset(page.keys)
     }
 }

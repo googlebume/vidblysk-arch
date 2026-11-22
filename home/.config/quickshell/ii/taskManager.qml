@@ -15,6 +15,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
+import qs.kit
 
 /**
  * System monitor, like Activity Monitor in macOS. A process of its own, so it uses nothing while closed.
@@ -26,12 +27,10 @@ ApplicationWindow {
     property var system: null
     property var history: ({ cpu: [], memory: [], down: [], up: [], read: [], write: [] })
     property bool grouped: true
-    property string sortKey: "cpu"
-    property bool ascending: false
-    property string selectedKey: ""
+    readonly property string selectedKey: table.selection[0] ?? ""
     property string error: ""
-    readonly property var rows: buildRows(system?.processes ?? [], grouped, sortKey, ascending, search.text.trim().toLowerCase())
-    readonly property var selectedRow: rows.find(row => row.key === selectedKey) ?? null
+    readonly property var rows: buildRows(system?.processes ?? [], grouped, search.text.trim().toLowerCase())
+    readonly property var selectedRow: rows.find(row => row.id === selectedKey) ?? null
     // Closing these ends the session or the shell itself
     readonly property list<string> vital: ["Hyprland", "qs", "quickshell", ".quickshell-wrapped", "systemd", "dbus-broker", "dbus-broker-launch", "dbus-daemon", "Xwayland", "pipewire", "wireplumber"]
 
@@ -41,7 +40,7 @@ ApplicationWindow {
     height: 760
     minimumWidth: 720
     minimumHeight: 560
-    color: Appearance.m3colors.m3background
+    color: Theme.windowBg
     onClosing: Qt.quit()
 
     Component.onCompleted: MaterialThemeLoader.reapplyTheme()
@@ -62,7 +61,7 @@ ApplicationWindow {
             onRead: line => {
                 const data = JSON.parse(line);
                 if (data.failed) {
-                    root.error = Translation.tr("No permission to quit this process");
+                    root.error = Translation.tr("You do not have permission to quit this process");
                     return;
                 }
                 root.system = data;
@@ -77,30 +76,29 @@ ApplicationWindow {
         }
     }
 
-    function buildRows(processes: var, grouped: bool, key: string, ascending: bool, query: string): var {
+    function buildRows(processes: var, grouped: bool, query: string): var {
         let rows;
         if (grouped) {
             const groups = new Map();
             for (const p of processes) {
                 const id = `${p.user}/${p.name}`;
                 let group = groups.get(id);
-                if (!group) groups.set(id, group = { key: id, name: p.name, args: "", user: p.user, mine: p.mine, cpu: 0, memory: 0, threads: 0, pid: p.pid, members: [] });
+                if (!group) groups.set(id, group = { id: id, name: p.name, args: "", user: p.user, mine: p.mine, cpu: 0, memory: 0, threads: 0, pid: p.pid, count: 0, members: [] });
                 group.cpu += p.cpu;
                 group.memory += p.memory;
                 group.threads += p.threads;
+                group.count++;
                 group.members.push([p.pid, p.start]);
             }
             rows = [...groups.values()];
         } else {
-            rows = processes.map(p => Object.assign({ key: `${p.pid}/${p.start}`, members: [[p.pid, p.start]] }, p));
+            rows = processes.map(p => Object.assign({ id: `${p.pid}/${p.start}`, members: [[p.pid, p.start]], count: 1 }, p));
         }
         if (query) {
             const found = rows.filter(r => r.name.toLowerCase().includes(query) || r.args.toLowerCase().includes(query) || String(r.pid) === query);
             rows = found.length === 0 && Config.options.search.sloppy ? Levendist.search(rows, query, r => r.name) : found;
         }
-        const value = key === "pid" && grouped ? (r => r.members.length) : (r => r[key]);
-        const sign = ascending ? 1 : -1;
-        return rows.sort((a, b) => sign * (typeof value(a) === "string" ? value(a).localeCompare(value(b)) : value(a) - value(b)) || a.name.localeCompare(b.name) || a.pid - b.pid);
+        return rows;
     }
     function number(value: real, digits: int): string {
         return value.toFixed(digits).replace(".", Qt.locale(Translation.languageCode).decimalPoint);
@@ -118,16 +116,9 @@ ApplicationWindow {
         const d = Math.floor(seconds / 86400), h = Math.floor(seconds / 3600) % 24, m = Math.floor(seconds / 60) % 60;
         return (d ? Translation.tr("%1 d").arg(d) + " " : "") + (d || h ? Translation.tr("%1 h").arg(h) + " " : "") + Translation.tr("%1 min").arg(m);
     }
-    function select(step: int): void {
-        const index = root.rows.findIndex(row => row.key === root.selectedKey);
-        const next = Math.max(0, Math.min(root.rows.length - 1, index + step));
-        root.selectedKey = root.rows[next]?.key ?? "";
-        table.positionViewAtIndex(next, ListView.Contain);
-    }
-
-    component Caption: StyledText {
-        color: Appearance.colors.colSubtext
-        font.pixelSize: Appearance.font.pixelSize.smaller
+    component Caption: SText {
+        style: "callout"
+        level: "secondary"
         elide: Text.ElideRight
     }
     component Card: Rectangle {
@@ -144,10 +135,10 @@ ApplicationWindow {
         Layout.fillWidth: true
         Layout.preferredWidth: 1
         implicitHeight: cardColumn.implicitHeight + 24
-        radius: Appearance.rounding.normal
-        color: Appearance.colors.colLayer1
+        radius: Theme.radius.card
+        color: Theme.groupedBg
         border.width: 1
-        border.color: Appearance.apple ? Appearance.colors.colSeparator : Appearance.colors.colOutlineVariant
+        border.color: Theme.separator
 
         ColumnLayout {
             id: cardColumn
@@ -160,29 +151,29 @@ ApplicationWindow {
             spacing: 6
             RowLayout {
                 spacing: 6
-                MaterialSymbol {
-                    text: card.icon
-                    fill: 1
-                    iconSize: 17
+                SIcon {
+                    name: card.icon
+                    filled: true
+                    size: 17
                     color: card.tint
                 }
-                StyledText {
+                SText {
                     Layout.fillWidth: true
                     elide: Text.ElideRight
                     text: card.title
-                    font.weight: Font.DemiBold
+                    emphasized: true
                 }
-                StyledText {
+                SText {
                     text: card.value
                     font.features: ({ "tnum": 1 })
-                    font.weight: Font.DemiBold
+                    emphasized: true
                 }
             }
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: 72
-                radius: 6
-                color: ColorUtils.applyAlpha(Appearance.colors.colOnSurface, 0.05)
+                radius: Theme.radius.small
+                color: Theme.fill2
                 Repeater {
                     model: 3
                     Rectangle {
@@ -190,7 +181,7 @@ ApplicationWindow {
                         y: Math.round(parent.height * (index + 1) / 4)
                         width: parent.width
                         height: 1
-                        color: ColorUtils.applyAlpha(Appearance.colors.colOnSurface, 0.06)
+                        color: Theme.fill2
                     }
                 }
                 Graph {
@@ -239,45 +230,9 @@ ApplicationWindow {
         Caption {
             text: legend.value
             font.features: ({ "tnum": 1 })
-            color: Appearance.colors.colOnLayer1
+            level: "primary"
         }
     }
-    component HeaderCell: AbstractButton {
-        id: cell
-        required property string key
-        property bool alignRight: true
-        implicitHeight: 28
-        focusPolicy: Qt.NoFocus
-        hoverEnabled: true
-        onClicked: {
-            if (root.sortKey === key) root.ascending = !root.ascending;
-            else {
-                root.sortKey = key;
-                root.ascending = key === "name" || key === "user";
-            }
-        }
-        Accessible.name: Translation.tr("Sort by: %1").arg(text)
-        contentItem: RowLayout {
-            layoutDirection: cell.alignRight ? Qt.RightToLeft : Qt.LeftToRight
-            spacing: 2
-            Caption {
-                text: cell.text
-                font.weight: root.sortKey === cell.key ? Font.DemiBold : Font.Normal
-                color: root.sortKey === cell.key || cell.hovered ? Appearance.colors.colOnLayer1 : Appearance.colors.colSubtext
-            }
-            MaterialSymbol {
-                visible: root.sortKey === cell.key
-                text: root.ascending ? "keyboard_arrow_up" : "keyboard_arrow_down"
-                iconSize: 14
-                color: Appearance.colors.colOnLayer1
-            }
-            Item { Layout.fillWidth: true }
-        }
-    }
-    readonly property var columns: ({ cpu: 80, memory: 100, threads: 80, pid: 90, user: 110 })
-    readonly property var accents: AppleDesign.accents
-    readonly property int shade: Appearance.m3colors.darkmode ? 1 : 0
-
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 16
@@ -287,50 +242,50 @@ ApplicationWindow {
         RowLayout { // Toolbar
             spacing: 10
             WindowControls {
-                visible: Appearance.apple
                 windowActive: root.active
                 onCloseRequested: root.close()
             }
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 0
-                StyledText {
+                SText {
                     Layout.fillWidth: true
                     elide: Text.ElideRight
                     text: root.title
-                    font.pixelSize: Appearance.font.pixelSize.large
-                    font.weight: Font.DemiBold
+                    style: "title3"
+                    emphasized: true
                 }
                 Caption {
                     Layout.fillWidth: true
-                    text: root.system ? Translation.tr("Up for %1").arg(root.uptime(root.system.uptime)) : Translation.tr("Collecting data…")
+                    text: root.system ? Translation.tr("On for %1").arg(root.uptime(root.system.uptime)) : Translation.tr("Collecting data…")
                 }
             }
-            ConfigSelectionArray {
-                Layout.fillWidth: false
-                Layout.preferredWidth: implicitWidth
-                options: [{ displayName: Translation.tr("Apps"), value: true }, { displayName: Translation.tr("Processes"), value: false }]
-                currentValue: root.grouped
-                onSelected: value => root.grouped = value
+            SPicker {
+                pickerStyle: "segmented"
+                controlSize: "large"
+                text: Translation.tr("Show")
+                labelsHidden: true
+                options: [{ text: Translation.tr("Apps"), tag: true }, { text: Translation.tr("Processes"), tag: false }]
+                selection: root.grouped
+                onPicked: tag => root.grouped = tag
             }
-            ToolbarTextField {
+            SSearchField {
                 id: search
-                search: true
                 focus: true
-                Layout.fillHeight: false
-                implicitHeight: 34
-                implicitWidth: 170
-                placeholderText: Translation.tr("Search")
-                Keys.onEscapePressed: clear()
-                Keys.onDownPressed: {
-                    table.forceActiveFocus();
-                    root.selectedKey = root.rows[0]?.key ?? "";
-                }
+                Layout.preferredWidth: 200
+                controlSize: "large"
+                findShortcut: true
+                prompt: Translation.tr("Search")
+                Keys.onDownPressed: table.focusRows()
+                Component.onCompleted: input.Keys.forwardTo = [search] // The field keeps the arrow for its suggestions, here it goes to the table
             }
-            DialogButton {
+            SButton {
+                id: quitButton
+                controlSize: "large"
                 enabled: root.selectedRow !== null && root.selectedRow.mine
-                buttonText: Translation.tr("Quit")
-                onClicked: confirm.ask()
+                text: Translation.tr("Quit…")
+                intent: "destructive"
+                onTriggered: root.askToQuit()
             }
         }
 
@@ -341,7 +296,7 @@ ApplicationWindow {
             Card {
                 icon: "planner_review"
                 title: Translation.tr("Processor")
-                tint: root.accents.blue[root.shade]
+                tint: Theme.blue
                 value: `${Math.round((root.system?.cpu ?? 0) * 100)}%`
                 values: root.history.cpu
                 Legend {
@@ -356,7 +311,7 @@ ApplicationWindow {
             Card {
                 icon: "memory"
                 title: Translation.tr("Memory")
-                tint: root.accents.green[root.shade]
+                tint: Theme.green
                 value: `${Math.round((root.history.memory[root.history.memory.length - 1] ?? 0) * 100)}%`
                 values: root.history.memory
                 Legend {
@@ -371,18 +326,18 @@ ApplicationWindow {
             Card {
                 icon: "swap_vert"
                 title: Translation.tr("Network")
-                tint: root.accents.purple[root.shade]
-                tint2: root.accents.pink[root.shade]
+                tint: Theme.purple
+                tint2: Theme.pink
                 values: root.history.down
                 values2: root.history.up
                 scaleMax: Math.max(10240, ...root.history.down, ...root.history.up) * 1.1
                 Legend {
-                    tint: root.accents.purple[root.shade]
+                    tint: Theme.purple
                     label: Translation.tr("Received")
                     value: Translation.tr("%1/s").arg(root.bytes(root.system?.network[0] ?? 0))
                 }
                 Legend {
-                    tint: root.accents.pink[root.shade]
+                    tint: Theme.pink
                     label: Translation.tr("Sent")
                     value: Translation.tr("%1/s").arg(root.bytes(root.system?.network[1] ?? 0))
                 }
@@ -390,19 +345,19 @@ ApplicationWindow {
             Card {
                 icon: "hard_drive"
                 title: Translation.tr("Disk")
-                tint: root.accents.orange[root.shade]
-                tint2: root.accents.red[root.shade]
+                tint: Theme.orange
+                tint2: Theme.red
                 value: root.system ? `${Math.round(root.system.space[0] / root.system.space[1] * 100)}%` : ""
                 values: root.history.read
                 values2: root.history.write
                 scaleMax: Math.max(102400, ...root.history.read, ...root.history.write) * 1.1
                 Legend {
-                    tint: root.accents.orange[root.shade]
+                    tint: Theme.orange
                     label: Translation.tr("Read")
                     value: Translation.tr("%1/s").arg(root.bytes(root.system?.disk[0] ?? 0))
                 }
                 Legend {
-                    tint: root.accents.red[root.shade]
+                    tint: Theme.red
                     label: Translation.tr("Write")
                     value: Translation.tr("%1/s").arg(root.bytes(root.system?.disk[1] ?? 0))
                 }
@@ -423,20 +378,19 @@ ApplicationWindow {
                     readonly property real load: root.system?.cores[index] ?? 0
                     Layout.fillWidth: true
                     implicitHeight: 18
-                    radius: 4
-                    color: ColorUtils.applyAlpha(Appearance.colors.colOnSurface, 0.07)
-                    clip: true
+                    radius: Math.min(Theme.radius.small, height / 2)
+                    color: Theme.fill
                     Rectangle {
                         width: parent.width * core.load
                         height: parent.height
-                        radius: 4
-                        color: ColorUtils.applyAlpha(root.accents[core.load > 0.85 ? "red" : "blue"][root.shade], 0.55)
+                        radius: Math.min(parent.radius, width / 2)
+                        color: ColorUtils.applyAlpha(Theme.system(core.load > 0.85 ? "red" : "blue"), 0.55)
                     }
                     Caption {
                         anchors.centerIn: parent
                         text: Math.round(core.load * 100)
-                        color: Appearance.colors.colOnLayer1
-                        font.pixelSize: 10
+                        level: "primary"
+                        style: "caption"
                     }
                 }
             }
@@ -445,202 +399,105 @@ ApplicationWindow {
         Rectangle { // Processes
             Layout.fillWidth: true
             Layout.fillHeight: true
-            radius: Appearance.rounding.normal
-            color: Appearance.colors.colLayer1
+            radius: Theme.radius.card
+            color: Theme.contentBg
             border.width: table.activeFocus ? 2 : 1
-            border.color: table.activeFocus ? Appearance.colors.colPrimary : Appearance.apple ? Appearance.colors.colSeparator : Appearance.colors.colOutlineVariant
+            border.color: table.activeFocus ? Theme.focusRing : Theme.separator
 
-            RowLayout {
-                id: tableHeader
-                x: 12
-                width: parent.width - 28
-                spacing: 8
-                HeaderCell {
-                    Layout.fillWidth: true
-                    key: "name"
-                    alignRight: false
-                    text: root.grouped ? Translation.tr("App") : Translation.tr("Process")
-                }
-                HeaderCell { implicitWidth: root.columns.cpu; key: "cpu"; text: Translation.tr("% CPU") }
-                HeaderCell { implicitWidth: root.columns.memory; key: "memory"; text: Translation.tr("Memory") }
-                HeaderCell { implicitWidth: root.columns.threads; key: "threads"; text: Translation.tr("Threads") }
-                HeaderCell { implicitWidth: root.columns.pid; key: "pid"; text: root.grouped ? Translation.tr("Processes") : "PID" }
-                HeaderCell { implicitWidth: root.columns.user; key: "user"; text: Translation.tr("User") }
-            }
-            Rectangle {
-                anchors.top: tableHeader.bottom
-                x: 1
-                width: parent.width - 2
-                height: 1
-                color: Appearance.apple ? Appearance.colors.colSeparator : Appearance.colors.colOutlineVariant
-            }
-            ListView {
+            STable {
                 id: table
-                anchors {
-                    fill: parent
-                    topMargin: tableHeader.height + 1
-                    leftMargin: 6
-                    rightMargin: 6
-                    bottomMargin: 6
+                anchors { fill: parent; margins: 2; topMargin: 6; bottomMargin: 6 } // Clear of the round corners
+                label: Translation.tr("Processes")
+                loading: root.system === null
+                rows: root.rows
+                sortOrder: [{ column: "cpu", order: "reverse" }]
+                columns: [
+                    { id: "name", title: root.grouped ? Translation.tr("App") : Translation.tr("Process"), width: 200, minWidth: 140, maxWidth: 4000, hideable: false,
+                        image: row => root.iconFor(row.name), icon: () => "terminal", compare: (a, b) => a.name.localeCompare(b.name) || a.pid - b.pid,
+                        text: row => row.name + (root.grouped || row.args.length <= row.name.length ? "" : `   ${row.args}`) },
+                    numeric("cpu", Translation.tr("Processor, %"), 90, row => root.number(row.cpu, 1)),
+                    numeric("memory", Translation.tr("Memory"), 105, row => root.bytes(row.memory)),
+                    numeric("threads", Translation.tr("Threads"), 90),
+                    root.grouped ? numeric("count", Translation.tr("Processes"), 100) : numeric("pid", "PID", 100),
+                    { id: "user", title: Translation.tr("User"), width: 120, alignment: "trailing" }
+                ]
+                function numeric(id: string, title: string, width: real, text: var): var {
+                    return { id: id, title: title, width: width, alignment: "trailing", firstOrder: "reverse", text: text ?? (row => String(row[id])),
+                        compare: (a, b) => a[id] - b[id] || b.name.localeCompare(a.name) || b.pid - a.pid };
                 }
-                clip: true
-                reuseItems: true
-                boundsBehavior: Flickable.StopAtBounds
-                activeFocusOnTab: true
-                keyNavigationEnabled: false
-                currentIndex: -1
-                ScrollBar.vertical: StyledScrollBar {}
-                Keys.onUpPressed: root.select(-1)
-                Keys.onDownPressed: root.select(1)
-                Keys.onDeletePressed: if (root.selectedRow?.mine) confirm.ask()
-                Accessible.role: Accessible.Table
-                Accessible.name: Translation.tr("Processes")
-                model: root.rows.length // By index, so an update keeps the delegates and the scroll position
-                delegate: Rectangle {
-                    id: row
-                    required property int index
-                    readonly property var modelData: root.rows[index] ?? root.emptyRow
-                    readonly property bool selected: root.selectedKey === modelData.key
-                    readonly property bool emphasized: selected && (table.activeFocus || !Appearance.apple) // Gray without the focus, like in macOS
-                    readonly property color textColor: emphasized ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer1
-                    width: ListView.view.width
-                    height: 28
-                    radius: 6
-                    color: emphasized ? Appearance.colors.colPrimary : selected ? Appearance.colors.colFillActive : index % 2 ? ColorUtils.applyAlpha(Appearance.colors.colOnSurface, 0.03) : "transparent"
-                    Accessible.role: Accessible.Row
-                    Accessible.name: Translation.tr("%1, %2% of the processor, %3").arg(modelData.name).arg(Math.round(modelData.cpu)).arg(root.bytes(modelData.memory))
-                    Accessible.selected: selected
-
-                    component Value: StyledText {
-                        horizontalAlignment: Text.AlignRight
-                        elide: Text.ElideRight
-                        font.features: ({ "tnum": 1 })
-                        color: row.textColor
-                    }
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 6
-                        anchors.rightMargin: 10
-                        spacing: 8
-                        Item {
-                            readonly property string iconPath: root.iconFor(row.modelData.name)
-                            implicitWidth: 18
-                            implicitHeight: 18
-                            Image {
-                                anchors.fill: parent
-                                sourceSize: Qt.size(36, 36)
-                                source: parent.iconPath
-                            }
-                            MaterialSymbol {
-                                visible: parent.iconPath === ""
-                                anchors.centerIn: parent
-                                text: "terminal"
-                                iconSize: 17
-                                color: row.emphasized ? row.textColor : Appearance.colors.colSubtext
-                            }
-                        }
-                        StyledText {
-                            Layout.fillWidth: true
-                            elide: Text.ElideRight
-                            textFormat: Text.PlainText
-                            text: row.modelData.name + (root.grouped || row.modelData.args.length <= row.modelData.name.length ? "" : `   ${row.modelData.args}`)
-                            color: row.textColor
-                        }
-                        Value { Layout.preferredWidth: root.columns.cpu; text: root.number(row.modelData.cpu, 1) }
-                        Value { Layout.preferredWidth: root.columns.memory; text: root.bytes(row.modelData.memory) }
-                        Value { Layout.preferredWidth: root.columns.threads; text: row.modelData.threads }
-                        Value { Layout.preferredWidth: root.columns.pid; text: root.grouped ? row.modelData.members.length : row.modelData.pid }
-                        Value { Layout.preferredWidth: root.columns.user; text: row.modelData.user }
-                    }
-                    MouseArea {
-                        anchors.fill: parent
-                        onPressed: {
-                            table.forceActiveFocus();
-                            root.error = "";
-                            root.selectedKey = row.modelData.key;
-                        }
-                    }
+                function fill(): void { // The name takes the room that the numbers leave
+                    const rest = visibleOrder.reduce((sum, id) => id === "name" ? sum : sum + widthOf(id), 0);
+                    const room = limit(byId.name, Math.round(width - sideInset * 2 - rest));
+                    if (room !== widthOf("name")) setColumnWidth("name", room);
                 }
+                function focusRows(): void {
+                    list.forceActiveFocus(Qt.TabFocusReason);
+                    list.go(0, 1, false);
+                }
+                onWidthChanged: Qt.callLater(fill)
+                onVisibleOrderChanged: Qt.callLater(fill)
+                Component.onCompleted: list.animateChanges = false // New numbers every 2 seconds would keep the rows on the move
+                onSelectionChanged: root.error = ""
+                onDeleteRequested: root.askToQuit()
             }
-            StyledText {
+            SText {
                 anchors.centerIn: parent
                 visible: root.system !== null && root.rows.length === 0
-                text: Translation.tr("Nothing found")
-                color: Appearance.colors.colSubtext
+                text: search.text.trim() ? Translation.tr("Nothing found for “%1”").arg(search.text.trim()) : Translation.tr("Nothing found")
+                level: "secondary"
             }
         }
         Caption {
             Layout.fillWidth: true
-            color: root.error ? Appearance.colors.colError : Appearance.colors.colSubtext
+            color: root.error ? Theme.destructive : Theme.label2
             text: root.error ? root.error
-                : root.selectedRow && !root.selectedRow.mine ? Translation.tr("This is a system process, it can't be quit from here")
-                : Translation.tr("Processes: %1. In the CPU column, 100% means one fully busy core.").arg(root.system?.processes.length ?? 0)
+                : root.selectedRow && !root.selectedRow.mine ? Translation.tr("This is a system process. You cannot quit it here.")
+                : Translation.tr("Processes: %1. In the “Processor” column, 100% is one core that is fully in use.").arg(root.system?.processes.length ?? 0)
         }
     }
 
-    readonly property var emptyRow: ({ key: "", name: "", args: "", user: "", cpu: 0, memory: 0, threads: 0, pid: 0, members: [] })
-    property var iconCache: ({ chrome: Quickshell.iconPath("google-chrome", true) })
-    function iconFor(name: string): string { // Empty for programs without an icon
+    readonly property var iconCache: AppSearch.iconFiles ? new Map() : null // Another one when the files are known
+    function iconFor(name: string): string { // A file, because STable reads it in another thread. Empty for programs without an icon
         const cache = root.iconCache;
-        if (!(name in cache)) {
-            const app = DesktopEntries.applications.values.find(entry => entry.command[0]?.split("/").pop() === name)
-                ?? DesktopEntries.heuristicLookup(name);
-            cache[name] = Quickshell.iconPath(app?.icon ?? AppSearch.substitutions[name] ?? name, true);
+        if (cache && !cache.has(name)) {
+            const app = DesktopEntries.applications.values.find(entry => entry.command[0]?.split("/").pop() === name) ?? DesktopEntries.heuristicLookup(name);
+            const file = AppSearch.iconFiles[app ? AppSearch.iconOf(app) : AppSearch.substitutions[name] ?? name];
+            cache.set(name, file ? `file://${encodeURI(file)}` : "");
         }
-        return cache[name];
+        return cache?.get(name) ?? "";
     }
 
-    WindowDialog {
-        id: confirm
-        property var target: null
-        anchors.fill: parent
-        radius: 0
-        z: 10
-        backgroundWidth: 380
-        backgroundHeight: Appearance.apple ? 180 : 210
-        onDismiss: show = false
-        Keys.onReturnPressed: finish("TERM")
-        function ask() {
-            target = root.selectedRow;
-            root.error = "";
-            show = true;
-            forceActiveFocus();
-        }
-        function finish(signal: string) {
-            monitor.write(JSON.stringify({ signal: signal, processes: confirm.target.members }) + "\n");
-            show = false;
-            table.forceActiveFocus();
-        }
-
-        WindowDialogTitle {
-            text: Translation.tr("Quit “%1”?").arg(confirm.target?.name ?? "")
-        }
-        StyledText {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            wrapMode: Text.WordWrap
-            verticalAlignment: Appearance.apple ? Text.AlignTop : Text.AlignVCenter
-            color: Appearance.colors.colSubtext
-            text: root.vital.includes(confirm.target?.name ?? "") ? Translation.tr("This is part of the system. Without it the shell or the whole session may close, and unsaved data will be lost.")
-                : (confirm.target?.members.length ?? 1) > 1 ? Translation.tr("All processes of the app will close: %1. Unsaved data may be lost.").arg(confirm.target.members.length)
-                : Translation.tr("Unsaved data may be lost. Force quit only if the app doesn't respond.")
-        }
-        RowLayout {
-            spacing: 6
-            DialogButton {
-                buttonText: Translation.tr("Force quit")
-                onClicked: confirm.finish("KILL")
-            }
-            Item { Layout.fillWidth: true }
-            DialogButton {
-                buttonText: Translation.tr("Cancel")
-                onClicked: confirm.dismiss()
-            }
-            DialogButton {
-                primary: true
-                buttonText: Translation.tr("Quit")
-                onClicked: confirm.finish("TERM")
-            }
+    property var quitting: null // The row that was selected when the question appeared
+    function askToQuit(): void {
+        if (!root.selectedRow?.mine) return;
+        root.error = "";
+        root.quitting = root.selectedRow;
+    }
+    function quit(signal: string): void {
+        monitor.write(JSON.stringify({ signal: signal, processes: root.quitting.members }) + "\n");
+        table.list.forceActiveFocus();
+    }
+    Loader { // Exists only while it is open
+        active: root.quitting !== null
+        sourceComponent: SAlert {
+            readonly property string name: root.quitting?.name ?? ""
+            readonly property int count: root.quitting?.members.length ?? 1
+            readonly property bool vital: root.vital.includes(name)
+            source: quitButton
+            title: Translation.tr("Quit “%1”?").arg(name)
+            message: vital ? Translation.tr("This is part of the system. If you quit it, the shell or the session can close. You will lose unsaved data.")
+                : count > 1 ? Translation.tr("All processes of the app will close: %1. You can lose unsaved data.").arg(count)
+                : Translation.tr("You can lose unsaved data. Use “Force quit” only if the app does not respond.")
+            severity: vital ? "critical" : "automatic"
+            dialogIcon: "memory"
+            showsIcon: vital
+            actions: [
+                { text: Translation.tr("Quit"), isDefault: !vital, action: () => root.quit("TERM") },
+                { text: Translation.tr("Force quit"), role: "destructive", action: () => root.quit("KILL") },
+                { text: Translation.tr("Cancel"), role: "cancel" }
+            ]
+            Component.onCompleted: present()
+            onClosed: root.quitting = null
         }
     }
 }

@@ -34,9 +34,9 @@ ContentPage {
         SettingsChoice {
             // search: hyprlock quickshell відбиток fingerprint
             enabled: page.hyprlockReady || page.lock.useHyprlock
-            title: Translation.tr("Lock the screen with")
-            note: !page.hyprlockReady ? Translation.tr("hyprlock isn't installed or set up")
-                : page.lock.useHyprlock ? Translation.tr("A separate app, hyprlock. It repeats the look of the shell and works even if the shell has crashed") : ""
+            title: Translation.tr("App that locks the screen")
+            note: !page.hyprlockReady ? Translation.tr("hyprlock is not installed or not set up")
+                : page.lock.useHyprlock ? Translation.tr("hyprlock is a separate app. It looks the same as the shell. It works even when the shell does not.") : ""
             currentValue: page.lock.useHyprlock
             onSelected: newValue => page.lock.useHyprlock = newValue
             options: [
@@ -47,19 +47,19 @@ ContentPage {
         SettingsLink {
             // search: автоматично бездіяльність idle timeout
             icon: "timer"
-            label: Translation.tr("When to lock automatically")
-            note: Translation.tr("The idle time is set on the page “%1”").arg(Translation.tr("Power"))
+            label: Translation.tr("When to lock the screen automatically")
+            note: Translation.tr("Set the idle time on the page “%1”").arg(Translation.tr("Power"))
             page: "power"
             target: Translation.tr("Lock the screen after")
         }
         SettingsOption {
-            // search: старт автоматичний вхід startup login
+            // search: старт автоматичний вхід startup login одразу
             enabled: !page.autologin
             icon: "login"
             service: true
-            label: Translation.tr("Lock right after logging in")
-            note: page.autologin ? Translation.tr("Always on: the system logs in to your account by itself, so hyprlock asks for the password")
-                : Translation.tr("hyprlock will ask for your password once more. If the system logs in to your account by itself, it always does")
+            label: Translation.tr("Lock the screen after login")
+            note: page.autologin ? Translation.tr("This is always on. The system logs in to your account automatically, so hyprlock asks for the password.")
+                : Translation.tr("hyprlock asks for your password again. It always does this when the system logs in to your account automatically.")
             value: page.lock.launchOnStartup || page.autologin
             onEdited: newValue => page.lock.launchOnStartup = newValue
         }
@@ -73,8 +73,8 @@ ContentPage {
             // search: вимкнення перезавантаження power off restart shutdown
             icon: "settings_power"
             service: true
-            label: Translation.tr("Password to shut down and restart")
-            note: Translation.tr("Protects against accidental clicks. The power button can still turn the computer off")
+            label: Translation.tr("Ask for the password before shutdown and restart")
+            note: Translation.tr("Prevents accidental clicks. The power button can still turn off the computer.")
             value: page.lock.security.requirePasswordToPower
             onEdited: newValue => page.lock.security.requirePasswordToPower = newValue
         }
@@ -82,8 +82,8 @@ ContentPage {
             // search: keyring gnome паролі ключі
             icon: "key_vertical"
             service: true
-            label: Translation.tr("Also unlock the keyring")
-            note: Translation.tr("Browsers and other apps keep passwords there. When off, they will ask for your password separately")
+            label: Translation.tr("Unlock the keyring also")
+            note: Translation.tr("Browsers and other apps keep passwords in the keyring. When this is off, they ask for your password separately.")
             value: page.lock.security.unlockKeyring
             onEdited: newValue => page.lock.security.unlockKeyring = newValue
         }
@@ -91,20 +91,20 @@ ContentPage {
             // search: змінити password change passwd
             icon: "password"
             label: Translation.tr("Change password…")
-            note: Translation.tr("A terminal opens: enter your current password, then the new one twice. Nothing shows as you type. The keyring keeps the old password, which is changed separately")
+            note: Translation.tr("A terminal opens. Enter your password, then enter the new password two times. The terminal does not show the letters. The keyring keeps the old password. Change that password separately.")
             onClicked: Session.changePassword()
         }
     }
 
     ContentSection {
         icon: "palette"
-        title: Translation.tr("Look")
+        title: Translation.tr("Appearance")
 
         SettingsOption {
             // search: clock center
             icon: "schedule"
             label: Translation.tr("Large clock in the center")
-            note: Translation.tr("When off, the clock stays where it is on the desktop")
+            note: Translation.tr("When this is off, the page “%1” sets the look and the place of the clock").arg(Translation.tr("Widgets"))
             value: page.lock.centerClock
             onEdited: newValue => page.lock.centerClock = newValue
         }
@@ -124,7 +124,7 @@ ContentPage {
         }
         SettingsSlider {
             // search: blur radius
-            enabled: page.lock.blur.enable
+            shown: page.lock.blur.enable
             icon: "blur_circular"
             label: Translation.tr("Blur strength")
             from: 10
@@ -135,9 +135,9 @@ ContentPage {
         }
         SettingsSlider {
             // search: zoom масштаб
-            enabled: page.lock.blur.enable
+            shown: page.lock.blur.enable
             icon: "loupe"
-            label: Translation.tr("Wallpaper zoom")
+            label: Translation.tr("Magnification of the wallpaper")
             from: 100
             to: 150
             value: page.lock.blur.extraZoom * 100

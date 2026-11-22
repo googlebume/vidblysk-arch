@@ -8,6 +8,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
+import qs.kit
 
 ContentPage {
     id: page
@@ -88,7 +89,7 @@ ContentPage {
         }
         SettingsNote {
             visible: page.mice.length === 0
-            text: page.micePolled ? Translation.tr("No mouse found. Changes are saved and take effect once you connect one.") : Translation.tr("Searching…")
+            text: page.micePolled ? Translation.tr("No mouse found. The shell saves the changes. They apply when you connect a mouse.") : Translation.tr("Searching…")
         }
     }
 
@@ -99,7 +100,7 @@ ContentPage {
             // search: чутливість курсора мишки sensitivity pointer speed dpi
             icon: "speed"
             label: Translation.tr("Pointer speed")
-            note: Translation.tr("Also applies to the touchpad until it has a speed of its own")
+            note: Translation.tr("Also for the touchpad, if it does not have a custom speed")
             from: -1
             to: 1
             stepSize: 0.05
@@ -111,31 +112,31 @@ ContentPage {
             // search: акселерація прискорення acceleration adaptive flat профіль
             icon: "trending_up"
             label: Translation.tr("Pointer acceleration")
-            note: Translation.tr("The faster you move, the farther the pointer goes. Without it the distance is always the same, which helps in games")
+            note: Translation.tr("The pointer goes farther when you move the mouse faster. Turn this off for games.")
             value: acceleration.value !== "flat"
             onEdited: newValue => acceleration.set(newValue ? "adaptive" : "flat")
         }
         SettingsOption {
             // search: шульга ліва рука поміняти кнопки left handed swap buttons
             icon: "back_hand"
-            label: Translation.tr("Left-handed")
-            note: Translation.tr("Swaps the left and right buttons, on the touchpad too")
+            label: Translation.tr("Left-handed mode")
+            note: Translation.tr("The left and right buttons change places, also on the touchpad")
             value: leftHanded.value
             onEdited: newValue => leftHanded.set(newValue)
         }
         SettingsOption {
             // search: фокус слідує за мишею follow mouse focus hover наведення
             icon: "select_window"
-            label: Translation.tr("Focus follows the pointer")
-            note: Translation.tr("When off, a window becomes active after a click")
+            label: Translation.tr("Activate the window below the pointer")
+            note: Translation.tr("When this is off, click a window to activate it")
             value: followMouse.value === 1
             onEdited: newValue => followMouse.set(newValue ? 1 : 2)
         }
         SettingsOption {
-            // search: середня кнопка вставити виділене middle click paste primary selection
+            // search: середня кнопка вставити виділене middle click paste primary selection вставлення middle-click paste
             icon: "content_paste"
-            label: Translation.tr("Middle-click paste")
-            note: Translation.tr("Clicking the wheel pastes the last selected text")
+            label: Translation.tr("Paste with the middle button")
+            note: Translation.tr("Click the wheel to paste the last selected text")
             value: middlePaste.value
             onEdited: newValue => middlePaste.set(newValue)
         }
@@ -148,10 +149,10 @@ ContentPage {
             // search: скрол колесо scroll speed wheel lines
             icon: "unfold_more"
             label: Translation.tr("Scrolling speed")
-            note: Translation.tr("How many lines one step of the wheel scrolls")
+            note: Translation.tr("Number of lines for one wheel step")
             from: 1
             to: 15
-            format: v => Translation.tr("%1 lines").arg(Math.round(v))
+            format: v => Translation.tr("Lines: %1").arg(Math.round(v))
             value: Math.round(scrollFactor.value * 3) // Apps scroll by 3 lines when the factor is 1
             onCommitted: newValue => scrollFactor.set(Number((newValue / 3).toFixed(2)))
         }
@@ -159,21 +160,21 @@ ContentPage {
             // search: природний скрол напрямок інвертувати natural scroll reverse direction
             icon: "swap_vert"
             label: Translation.tr("Natural scrolling")
-            note: Translation.tr("Content moves the way the wheel turns, like on a phone. The touchpad has its own setting")
+            note: Translation.tr("The content moves in the direction of the wheel, as on a phone. The touchpad has a separate setting.")
             value: naturalScroll.value
             onEdited: newValue => naturalScroll.set(newValue)
         }
         SettingsOption {
-            // search: faster scroll shell panels бічна панель скрол
+            // search: faster scroll shell panels бічна панель скрол separate окрема
             icon: "side_navigation"
-            label: Translation.tr("Separate speed in panels")
-            note: Translation.tr("For the sidebars, menus and this window, with both mouse and touchpad")
+            label: Translation.tr("Custom speed in panels")
+            note: Translation.tr("For the sidebars, menus and this window. For the mouse and the touchpad.")
             value: Config.options.interactions.scrolling.fasterTouchpadScroll
             onEdited: newValue => Config.options.interactions.scrolling.fasterTouchpadScroll = newValue
         }
         SettingsSlider {
             // search: mouse scroll factor panels скрол мишею в панелях
-            enabled: Config.options.interactions.scrolling.fasterTouchpadScroll
+            shown: Config.options.interactions.scrolling.fasterTouchpadScroll
             icon: "mouse"
             label: Translation.tr("Wheel step in panels")
             from: 40
@@ -191,7 +192,7 @@ ContentPage {
         SettingsPicker {
             // search: тема курсора стиль cursor theme bibata
             title: Translation.tr("Pointer theme")
-            note: Translation.tr("Apps that are already open may show the old theme until restarted")
+            note: Translation.tr("Open apps can show the old theme until you restart them")
             options: page.cursorThemes.map(name => ({ displayName: name.replace(/[-_]/g, " "), value: name }))
             currentValue: page.cursorTheme
             placeholder: page.cursorTheme
@@ -202,7 +203,7 @@ ContentPage {
             title: Translation.tr("Pointer size")
             options: [
                 { displayName: Translation.tr("Standard"), value: 24 },
-                { displayName: Translation.tr("Larger"), value: 32 },
+                { displayName: Translation.tr("Medium size"), value: 32 },
                 { displayName: Translation.tr("Large"), value: 48 },
                 { displayName: Translation.tr("Largest"), value: 64 }
             ]
@@ -211,7 +212,7 @@ ContentPage {
         }
         SettingsChoice {
             // search: сховати курсор бездіяльність hide cursor idle timeout
-            title: Translation.tr("Hide the pointer when idle")
+            title: Translation.tr("Hide the pointer when it does not move")
             options: [
                 { displayName: Translation.tr("Never"), value: 0 },
                 { displayName: Translation.tr("%1 s").arg(3), value: 3 },
@@ -223,21 +224,21 @@ ContentPage {
             onSelected: newValue => hideIdle.set(newValue)
         }
         SettingsOption {
-            // search: сховати курсор hide cursor typing key press
+            // search: сховати курсор hide cursor typing key press набір курсор
             icon: "keyboard"
-            label: Translation.tr("Hide the pointer while typing")
-            note: Translation.tr("It comes back as soon as you move the mouse")
+            label: Translation.tr("Hide the pointer while you type")
+            note: Translation.tr("The pointer appears again when you move the mouse")
             value: hideTyping.value
             onEdited: newValue => hideTyping.set(newValue)
         }
     }
 
-    DialogButton {
+    SButton {
         Layout.alignment: Qt.AlignRight
-        buttonText: Translation.tr("Restore defaults")
+        text: Translation.tr("Restore defaults")
+        intent: "change"
         enabled: page.keys.some(key => HyprSettings.values[key] !== undefined)
-        opacity: enabled ? 1 : 0.4
-        onClicked: {
+        onTriggered: {
             HyprSettings.reset(page.keys);
             page.showCursor();
         }

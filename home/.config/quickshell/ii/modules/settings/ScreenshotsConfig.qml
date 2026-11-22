@@ -42,6 +42,7 @@ ContentPage {
             visible: field.missing !== ""
             Layout.leftMargin: 8
             buttonText: Translation.tr("Create folder")
+            intent: "create"
             onClicked: probe.look(field.missing, true)
         }
         Process {
@@ -74,6 +75,15 @@ ContentPage {
             hint: Translation.tr("Screenshots are always copied to the clipboard. If this is empty, no file is saved")
             value: Config.options.screenSnip.savePath
             onChosen: path => Config.options.screenSnip.savePath = path
+        }
+        SettingsOption {
+            // search: мініатюра прев'ю перегляд кут thumbnail preview corner quick look
+            icon: "picture_in_picture"
+            label: Translation.tr("Show a thumbnail after a screenshot")
+            note: Config.options.screenSnip.savePath ? Translation.tr("Click it to look closer, or drag it to another program")
+                : Translation.tr("Click it to look closer, or drag it to another program. The picture is kept on this computer for less than a day")
+            value: Config.options.screenSnip.thumbnail
+            onEdited: newValue => Config.options.screenSnip.thumbnail = newValue
         }
         FolderField {
             // search: шлях папка recording video path folder
@@ -148,7 +158,7 @@ ContentPage {
         }
         SettingsSlider {
             // search: stroke width
-            enabled: page.circle
+            shown: page.circle
             icon: "eraser_size_3"
             label: Translation.tr("Line thickness")
             from: 1
@@ -159,7 +169,7 @@ ContentPage {
         }
         SettingsSlider {
             // search: padding відступ
-            enabled: page.circle
+            shown: page.circle
             icon: "padding"
             label: Translation.tr("Margin around the circled area")
             from: 0

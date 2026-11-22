@@ -9,14 +9,12 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import QtQuick.Window
 import Quickshell
 import Quickshell.Io
-import Quickshell.Hyprland
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
-import qs.modules.common.functions
+import qs.kit
 
 ApplicationWindow {
     id: root
@@ -27,12 +25,11 @@ ApplicationWindow {
         }
     }
 
-    property real contentPadding: 8
     visible: true
     onClosing: {
         Qt.quit()
     }
-    title: Translation.tr("Shell conflicts killer")
+    title: Translation.tr("Programs that conflict with the shell")
 
     Component.onCompleted: {
         Config.readWriteDelay = 0;
@@ -46,176 +43,120 @@ ApplicationWindow {
     maximumHeight: 300
     width: 400
     height: 300
-    color: Appearance.m3colors.m3background
+    color: Theme.windowBg
 
-    component ConflictingProgramGroup: ColumnLayout {
+    component ConflictingProgramGroup: Rectangle {
         id: conflictGroup
         required property list<string> programs
         required property string description
         visible: false
-        onVisibleChanged: {
-            conflictCount += visible ? 1 : -1
+        onVisibleChanged: root.conflictCount += visible ? 1 : -1
+        signal alwaysSelected()
+        function kill(): void {
+            Quickshell.execDetached(["killall", ...programs]);
+            visible = false;
         }
 
-        signal alwaysSelected()
+        Layout.fillWidth: true
+        implicitHeight: groupColumn.implicitHeight + 24
+        radius: Theme.radius.card
+        color: Theme.groupedBg
+        border.width: 1
+        border.color: Theme.separator
 
         Process {
             running: true
             command: ["pidof", ...conflictGroup.programs]
-            onExited: (exitCode, exitStatus) => {
-                if (exitCode === 0) {
-                    conflictGroup.visible = true
-                }
+            onExited: exitCode => {
+                if (exitCode === 0) conflictGroup.visible = true;
             }
         }
-
-        StyledText {
-            text: conflictGroup.programs.join(", ")
-            font.pixelSize: Appearance.font.pixelSize.normal
-        }
-        StyledText {
-            font {
-                pixelSize: Appearance.font.pixelSize.smaller
-                italic: true
+        ColumnLayout {
+            id: groupColumn
+            anchors {
+                left: parent.left
+                right: parent.right
+                top: parent.top
+                margins: 12
             }
-            text: conflictGroup.description
-            color: Appearance.colors.colSubtext
-        }
-        GridLayout { // Apple design: the default button is the last one
-            Layout.alignment: Qt.AlignRight
-
-            RippleButton {
-                Layout.column: 0
-                Layout.row: 0
-                buttonRadius: Appearance.apple ? Appearance.rounding.full : Appearance.rounding.small
-                horizontalPadding: Appearance.apple ? 14 : padding + 2
-                colBackground: Appearance.apple ? Appearance.colors.colFill : Appearance.colors.colLayer2
-                contentItem: StyledText {
+            spacing: 3
+            SText {
+                text: conflictGroup.programs.join(", ")
+                style: "headline"
+                font.weight: Font.DemiBold // From 700 up Inter gets smeared by the renderer
+            }
+            SText {
+                Layout.fillWidth: true
+                text: conflictGroup.description
+                style: "callout"
+                level: "secondary"
+                wrapMode: Text.Wrap
+            }
+            RowLayout { // The default button is the last one
+                Layout.topMargin: 6
+                Layout.alignment: Qt.AlignRight
+                spacing: 8
+                SButton {
                     text: Translation.tr("Always")
+                    intent: "destructive"
+                    onTriggered: {
+                        conflictGroup.alwaysSelected();
+                        conflictGroup.kill();
+                    }
                 }
-                onClicked: {
-                    Quickshell.execDetached(["killall", ...conflictGroup.programs])
-                    conflictGroup.alwaysSelected()
-                    conflictGroup.visible = false
-                }
-            }
-            RippleButton {
-                Layout.column: Appearance.apple ? 2 : 1
-                Layout.row: 0
-                buttonRadius: Appearance.apple ? Appearance.rounding.full : Appearance.rounding.small
-                horizontalPadding: Appearance.apple ? 14 : padding + 2
-                toggled: Appearance.apple
-                colBackground: Appearance.colors.colLayer2
-                contentItem: StyledText {
-                    text: Translation.tr("Yes")
-                    color: Appearance.apple ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer0
-                }
-                onClicked: {
-                    Quickshell.execDetached(["killall", ...conflictGroup.programs])
-                    conflictGroup.visible = false
-                }
-            }
-            RippleButton {
-                Layout.column: Appearance.apple ? 1 : 2
-                Layout.row: 0
-                buttonRadius: Appearance.apple ? Appearance.rounding.full : Appearance.rounding.small
-                horizontalPadding: Appearance.apple ? 14 : padding + 2
-                colBackground: Appearance.apple ? Appearance.colors.colFill : Appearance.colors.colLayer2
-                contentItem: StyledText {
+                SButton {
                     text: Translation.tr("No")
+                    onTriggered: conflictGroup.visible = false
                 }
-                onClicked: conflictGroup.visible = false
+                SButton {
+                    text: Translation.tr("Yes")
+                    buttonStyle: "borderedProminent"
+                    onTriggered: conflictGroup.kill()
+                }
             }
         }
     }
 
     ColumnLayout {
         anchors {
-            fill: parent
-            margins: contentPadding
+            left: parent.left
+            right: parent.right
+            top: parent.top
+            margins: 12
+            topMargin: 8
         }
+        spacing: 10
 
-        Item {
-            // Titlebar
-            visible: Config.options?.windows.showTitlebar
+        Item { // Titlebar
+            visible: Config.options.windows.showTitlebar
             Layout.fillWidth: true
-            implicitHeight: Math.max(welcomeText.implicitHeight, windowControlsRow.implicitHeight, appleControls.visible ? appleControls.height : 0)
+            implicitHeight: controls.height
             WindowControls {
-                id: appleControls
-                visible: Appearance.apple
-                anchors.verticalCenter: parent.verticalCenter
+                id: controls
                 windowActive: root.active
                 resizable: false
                 onCloseRequested: root.close()
             }
-            StyledText {
-                id: welcomeText
-                anchors {
-                    left: Config.options.windows.centerTitle ? undefined : parent.left
-                    horizontalCenter: Config.options.windows.centerTitle ? parent.horizontalCenter : undefined
-                    verticalCenter: parent.verticalCenter
-                    leftMargin: Appearance.apple ? appleControls.width + 8 : 12
-                }
-                color: Appearance.colors.colOnLayer0
-                text: Translation.tr("Kill conflicting programs?")
-                font {
-                    family: Appearance.font.family.title
-                    pixelSize: Appearance.apple ? Appearance.font.pixelSize.large : Appearance.font.pixelSize.title
-                    variableAxes: Appearance.font.variableAxes.title
-                }
-            }
-            RowLayout { // Window controls row
-                id: windowControlsRow
+            SText {
+                readonly property real start: controls.x + controls.width + 8 // A long title does not go under the buttons
+                x: Config.options.windows.centerTitle ? Math.max(start, (parent.width - implicitWidth) / 2) : start
+                width: Math.min(implicitWidth, parent.width - x)
                 anchors.verticalCenter: parent.verticalCenter
-                anchors.right: parent.right
-                RippleButton {
-                    visible: !Appearance.apple
-                    buttonRadius: Appearance.rounding.full
-                    implicitWidth: 35
-                    implicitHeight: 35
-                    onClicked: root.close()
-                    contentItem: MaterialSymbol {
-                        anchors.centerIn: parent
-                        horizontalAlignment: Text.AlignHCenter
-                        text: "close"
-                        iconSize: 20
-                    }
-                }
+                elide: Text.ElideRight
+                text: Translation.tr("Close these programs?")
+                style: "title3"
+                emphasized: true
             }
         }
-        Rectangle {
-            // Content container
-            color: Appearance.apple ? "transparent" : Appearance.m3colors.m3surfaceContainerLow
-            radius: Appearance.rounding.windowRounding - root.contentPadding
-            implicitHeight: contentColumn.implicitHeight
-            implicitWidth: contentColumn.implicitWidth
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-
-            ColumnLayout {
-                id: contentColumn
-                anchors.fill: parent
-                spacing: 12
-
-                ConflictingProgramGroup {
-                    id: kded6Group
-                    Layout.alignment: Qt.AlignHCenter
-                    Layout.fillHeight: false
-                    programs: ["kded6"]
-                    description: Translation.tr("Conflicts with the shell's system tray implementation")
-                    onAlwaysSelected: Config.options.conflictKiller.autoKillTrays = true
-                }
-
-                ConflictingProgramGroup {
-                    id: notificationDaemons
-                    Layout.alignment: Qt.AlignHCenter
-                    Layout.fillHeight: false
-                    programs: ["mako", "dunst"]
-                    description: Translation.tr("Conflicts with the shell's notification implementation")
-                    onAlwaysSelected: Config.options.conflictKiller.autoKillNotificationDaemons = true
-                }
-                
-            }
+        ConflictingProgramGroup {
+            programs: ["kded6"]
+            description: Translation.tr("This program prevents the shell from showing app icons in the menu bar")
+            onAlwaysSelected: Config.options.conflictKiller.autoKillTrays = true
+        }
+        ConflictingProgramGroup {
+            programs: ["mako", "dunst"]
+            description: Translation.tr("This program prevents the shell from showing notifications")
+            onAlwaysSelected: Config.options.conflictKiller.autoKillNotificationDaemons = true
         }
     }
 }

@@ -6,13 +6,13 @@ import Quickshell.Widgets
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.kit
 
 ContentPage {
     id: page
     forceWidth: true
 
     readonly property var dock: Config.options.dock
-    readonly property string disabledNote: dock.enable ? "" : Translation.tr("Turn on the Dock first")
 
     ContentSection {
         icon: "call_to_action"
@@ -26,28 +26,27 @@ ContentPage {
             onEdited: newValue => page.dock.enable = newValue
         }
         SettingsOption {
-            // search: закріпити не ховати pin autohide
-            enabled: page.dock.enable
+            // search: закріпити не ховати pin autohide завжди на екрані always on screen
+            shown: page.dock.enable
             icon: "keep"
-            label: Translation.tr("Always on screen")
-            note: page.disabledNote
+            label: Translation.tr("Always show")
             value: page.dock.pinnedOnStartup
             onEdited: newValue => page.dock.pinnedOnStartup = newValue
         }
         SettingsOption {
-            // search: ховати автоматично hover reveal autohide
-            enabled: page.dock.enable && !page.dock.pinnedOnStartup
+            // search: ховати автоматично hover reveal autohide курсор
+            shown: page.dock.enable && !page.dock.pinnedOnStartup
             icon: "highlight_mouse_cursor"
             label: Translation.tr("Show when the pointer is at the screen edge")
-            note: !page.dock.enable ? page.disabledNote : enabled ? Translation.tr("When off, the Dock only shows while no window is active") : Translation.tr("The Dock is always on screen anyway")
+            note: Translation.tr("When this is off, the Dock appears only when no window is active")
             value: page.dock.hoverToReveal
             onEdited: newValue => page.dock.hoverToReveal = newValue
         }
         SettingsSlider {
             // search: чутливість зона краю hover region
-            enabled: page.dock.enable && !page.dock.pinnedOnStartup && page.dock.hoverToReveal
+            shown: page.dock.enable && !page.dock.pinnedOnStartup && page.dock.hoverToReveal
             icon: "border_bottom"
-            label: Translation.tr("Edge area height")
+            label: Translation.tr("Height of the edge area")
             from: 1
             to: 30
             format: v => Translation.tr("%1 px").arg(Math.round(v))
@@ -57,12 +56,12 @@ ContentPage {
     }
 
     ContentSection {
+        shown: page.dock.enable
         icon: "straighten"
-        title: Translation.tr("Look")
+        title: Translation.tr("Appearance")
 
         SettingsSlider {
             // search: висота size height
-            enabled: page.dock.enable
             icon: "height"
             label: Translation.tr("Size")
             from: 40
@@ -73,57 +72,39 @@ ContentPage {
             onEdited: newValue => page.dock.height = newValue
         }
         SettingsOption {
-            // search: лупа magnification
-            enabled: page.dock.enable && !Appearance.reduceMotion
+            // search: лупа magnification піктограми
+            enabled: !Appearance.reduceMotion
             icon: "zoom_in"
             label: Translation.tr("Magnification")
-            note: !page.dock.enable ? page.disabledNote : enabled ? "" : Translation.tr("Off because “Reduce motion” is on")
+            note: enabled ? "" : Translation.tr("Off because “Reduce motion” is on")
             value: Config.options.appearance.apple.dockMagnification
             onEdited: newValue => Config.options.appearance.apple.dockMagnification = newValue
         }
         SettingsSlider {
             // search: попередній перегляд вікон затримка швидкість preview hover delay
-            enabled: page.dock.enable
             icon: "preview"
-            label: Translation.tr("Delay before app windows show")
-            note: page.dock.enable ? Translation.tr("How long to keep the pointer over an icon") : page.disabledNote
+            label: Translation.tr("Delay before the windows of an app appear")
+            note: Translation.tr("How long to keep the pointer on an icon")
             from: 0
             to: 1000
             stepSize: 50
-            format: v => v < 1 ? Translation.tr("Instant") : Translation.tr("%1 ms").arg(Math.round(v))
+            format: v => v < 1 ? Translation.tr("No delay") : Translation.tr("%1 ms").arg(Math.round(v))
             value: page.dock.previewDelay
             onEdited: newValue => page.dock.previewDelay = newValue
         }
     }
 
     ContentSection {
+        shown: page.dock.enable
         icon: "push_pin"
         title: Translation.tr("Pinned apps")
 
-        component IconButton: RippleButton {
-            id: iconButton
-            required property string symbol
-            required property string name
-            implicitWidth: Appearance.sizes.controlHeight
-            implicitHeight: Appearance.sizes.controlHeight
-            buttonRadius: height / 2
-            opacity: enabled ? 1 : 0.4
-            Accessible.name: name
-            contentItem: MaterialSymbol {
-                text: iconButton.symbol
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-                iconSize: Appearance.font.pixelSize.larger
-                color: Appearance.colors.colOnLayer1
-            }
-            StyledToolTip {
-                text: iconButton.name
-            }
-        }
-
-        SettingsNote {
+        SContentUnavailable {
             visible: page.dock.pinnedApps.length === 0
-            text: Translation.tr("Nothing here yet. The Dock only shows open apps")
+            Layout.fillWidth: true
+            icon: "keep"
+            title: Translation.tr("No pinned apps")
+            description: Translation.tr("The Dock shows only open apps.")
         }
         Repeater {
             model: page.dock.pinnedApps
@@ -153,30 +134,31 @@ ContentPage {
                     text: (AppSearch.list.length > 0 ? DesktopEntries.heuristicLookup(row.modelData)?.name : "") || row.modelData
                     color: Appearance.colors.colOnLayer1
                 }
-                IconButton {
+                SettingsAction {
                     enabled: row.index > 0
-                    symbol: "keyboard_arrow_up"
+                    icon: "keyboard_arrow_up"
                     name: Translation.tr("Move left in the Dock")
-                    onClicked: row.move(-1)
+                    onTriggered: row.move(-1)
                 }
-                IconButton {
+                SettingsAction {
                     enabled: row.index < page.dock.pinnedApps.length - 1
-                    symbol: "keyboard_arrow_down"
+                    icon: "keyboard_arrow_down"
                     name: Translation.tr("Move right in the Dock")
-                    onClicked: row.move(1)
+                    onTriggered: row.move(1)
                 }
-                IconButton {
-                    symbol: "close"
+                SettingsAction {
+                    icon: "close"
                     name: Translation.tr("Unpin from the Dock")
-                    onClicked: page.dock.pinnedApps = page.dock.pinnedApps.filter(id => id !== row.modelData)
+                    intent: "destructive"
+                    onTriggered: page.dock.pinnedApps = page.dock.pinnedApps.filter(id => id !== row.modelData)
                 }
             }
         }
         SettingsPicker {
             // search: закріпити програму pin app
             title: Translation.tr("Add an app")
-            note: Translation.tr("You can also right-click an open app in the Dock to pin it")
-            placeholder: Translation.tr("Choose…")
+            note: Translation.tr("To pin an open app, you can also right-click it in the Dock")
+            placeholder: Translation.tr("Select…")
             readonly property var pinned: page.dock.pinnedApps.map(id => id.toLowerCase())
             options: AppSearch.list.filter(app => !app.noDisplay && !pinned.includes(app.id.toLowerCase()))
                 .map(app => ({ displayName: app.name, value: app.id })).sort((a, b) => a.displayName.localeCompare(b.displayName))

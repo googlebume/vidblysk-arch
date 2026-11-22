@@ -3,18 +3,18 @@ import QtQuick.Layouts
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.kit
 
 ContentPage {
     id: page
     forceWidth: true
 
     readonly property var overview: Config.options.overview
-    readonly property list<string> frameKeys: ["general:gaps_in", "general:gaps_out", "general:border_size", "decoration:rounding"]
+    readonly property list<string> frameKeys: ["general:gaps_in", "general:gaps_out", "general:border_size"]
 
     HyprOption { id: gapsIn; key: "general:gaps_in"; fallback: 4 }
     HyprOption { id: gapsOut; key: "general:gaps_out"; fallback: 5 }
     HyprOption { id: borderSize; key: "general:border_size"; fallback: 1 }
-    HyprOption { id: rounding; key: "decoration:rounding"; fallback: 16 }
     HyprOption { id: layout; key: "general:layout"; fallback: "dwindle" }
     HyprOption { id: forceSplit; key: "dwindle:force_split"; fallback: 0 }
     HyprOption { id: preserveSplit; key: "dwindle:preserve_split"; fallback: true }
@@ -34,7 +34,7 @@ ContentPage {
 
     ContentSection {
         icon: "select_window"
-        title: Translation.tr("Gaps and border")
+        title: Translation.tr("Gaps and borders")
 
         SettingsSlider {
             // search: проміжок gaps in
@@ -66,25 +66,23 @@ ContentPage {
             value: Number(borderSize.value)
             onEdited: newValue => borderSize.set(newValue)
         }
-        SettingsSlider {
-            // search: радіус rounding corners
+        SettingsLink {
+            // search: радіус заокруглення кути rounding corners
             icon: "rounded_corner"
             label: Translation.tr("Corner rounding")
-            from: 0
-            to: 30
-            format: v => Translation.tr("%1 px").arg(Math.round(v))
-            value: Number(rounding.value)
-            onEdited: newValue => rounding.set(newValue)
+            page: "controls"
+            target: Translation.tr("Corners of windows")
         }
         RowLayout {
-            visible: gapsIn.chosen || gapsOut.chosen || borderSize.chosen || rounding.chosen
+            id: ownRow
+            readonly property Reveal reveal: Reveal { row: ownRow; shown: gapsIn.chosen || gapsOut.chosen || borderSize.chosen }
             Layout.rightMargin: 8
             Item {
                 Layout.fillWidth: true
             }
-            DialogButton {
-                buttonText: Translation.tr("Restore defaults")
-                onClicked: HyprSettings.reset(page.frameKeys)
+            SButton {
+                text: Translation.tr("Restore defaults")
+                onTriggered: HyprSettings.reset(page.frameKeys)
             }
         }
     }
@@ -97,45 +95,45 @@ ContentPage {
             // search: тайлінг розташування layout tiling dwindle master scrolling monocle
             title: Translation.tr("How to arrange windows")
             note: ({
-                dwindle: Translation.tr("A new window splits the space of the active one in half"),
-                master: Translation.tr("One main window, the rest stacked beside it"),
-                scrolling: Translation.tr("Windows are columns on a long strip that scrolls"),
-                monocle: Translation.tr("Each window fills the screen, only the active one is visible")
+                dwindle: Translation.tr("A new window takes half of the space of the active window"),
+                master: Translation.tr("One main window. The other windows are in a stack at its side."),
+                scrolling: Translation.tr("Windows are columns in a long row that scrolls"),
+                monocle: Translation.tr("Each window fills the screen. You see only the active window.")
             })[layout.value] ?? ""
             currentValue: layout.value
             onSelected: newValue => layout.set(newValue)
             options: [
                 { displayName: Translation.tr("Split"), value: "dwindle" },
                 { displayName: Translation.tr("Main and stack"), value: "master" },
-                { displayName: Translation.tr("Strip"), value: "scrolling" },
+                { displayName: Translation.tr("Row"), value: "scrolling" },
                 { displayName: Translation.tr("One at a time"), value: "monocle" }
             ]
         }
         SettingsChoice {
-            // search: force split new window
-            visible: layout.value === "dwindle"
-            title: Translation.tr("New window goes")
+            // search: force split new window курсор
+            shown: layout.value === "dwindle"
+            title: Translation.tr("Position of a new window")
             currentValue: forceSplit.value
             onSelected: newValue => forceSplit.set(newValue)
             options: [
-                { displayName: Translation.tr("To the pointer"), value: 0 },
+                { displayName: Translation.tr("At the pointer"), value: 0 },
                 { displayName: Translation.tr("Left or top"), value: 1 },
                 { displayName: Translation.tr("Right or bottom"), value: 2 }
             ]
         }
         SettingsOption {
             // search: preserve split
-            visible: layout.value === "dwindle"
+            shown: layout.value === "dwindle"
             icon: "splitscreen"
             label: Translation.tr("Keep the split direction")
-            note: Translation.tr("When off, windows switch between side by side and stacked as their size changes")
+            note: Translation.tr("When this is off, the direction changes with the size of the windows")
             value: preserveSplit.value
             onEdited: newValue => preserveSplit.set(newValue)
         }
         SettingsChoice {
             // search: master orientation
-            visible: layout.value === "master"
-            title: Translation.tr("Main window position")
+            shown: layout.value === "master"
+            title: Translation.tr("Position of the main window")
             currentValue: orientation.value
             onSelected: newValue => orientation.set(newValue)
             options: [
@@ -148,9 +146,9 @@ ContentPage {
         }
         SettingsSlider {
             // search: master mfact size
-            visible: layout.value === "master"
+            shown: layout.value === "master"
             icon: "width"
-            label: Translation.tr("Main window size")
+            label: Translation.tr("Size of the main window")
             from: 30
             to: 80
             value: masterSize.value * 100
@@ -158,15 +156,15 @@ ContentPage {
         }
         SettingsOption {
             // search: master new window status
-            visible: layout.value === "master"
+            shown: layout.value === "master"
             icon: "open_in_new"
-            label: Translation.tr("New window becomes the main one")
+            label: Translation.tr("A new window becomes the main window")
             value: newStatus.value === "master"
             onEdited: newValue => newStatus.set(newValue ? "master" : "slave")
         }
         SettingsSlider {
             // search: scrolling column width
-            visible: layout.value === "scrolling"
+            shown: layout.value === "scrolling"
             icon: "width"
             label: Translation.tr("Column width")
             from: 20
@@ -184,8 +182,8 @@ ContentPage {
         SettingsOption {
             // search: світлофор кнопки закрити згорнути розгорнути traffic lights titlebar close minimize zoom Dolphin
             icon: "folder"
-            label: Translation.tr("In system app windows")
-            note: Translation.tr("Settings, Dolphin, Ark, file dialogs")
+            label: Translation.tr("In windows of system apps")
+            note: Translation.tr("Settings, Dolphin, Ark and file dialogs")
             value: Config.options.windows.showTitlebar
             onEdited: newValue => Config.options.windows.showTitlebar = newValue
         }
@@ -194,7 +192,7 @@ ContentPage {
             icon: "toolbar"
             enabled: !Config.options.bar.vertical
             label: Translation.tr("In the menu bar for other apps")
-            note: enabled ? Translation.tr("They control the active window") : Translation.tr("Works when the bar is at the top or bottom of the screen")
+            note: enabled ? Translation.tr("They control the active window") : Translation.tr("This works when the bar is at the top or bottom of the screen")
             value: Config.options.windows.menuBarControls
             onEdited: newValue => Config.options.windows.menuBarControls = newValue
         }
@@ -205,33 +203,33 @@ ContentPage {
         title: Translation.tr("Window behavior")
 
         SettingsOption {
-            // search: resize border миша
+            // search: resize border миша потягнувши resize
             icon: "aspect_ratio"
-            label: Translation.tr("Resize by dragging the edge")
+            label: Translation.tr("Drag the edge to change the size")
             value: resizeOnBorder.value
             onEdited: newValue => resizeOnBorder.set(newValue)
         }
         SettingsOption {
-            // search: магніт прилипання snapping snap floating
+            // search: магніт прилипання snapping snap floating прилипання snap
             icon: "align_justify_stretch"
-            label: Translation.tr("Snap floating windows")
-            note: Translation.tr("While you drag a window, it lines up with the edges of the screen and other windows")
+            label: Translation.tr("Align floating windows")
+            note: Translation.tr("A window that you drag aligns with the edges of the screen and other windows")
             value: snap.value
             onEdited: newValue => snap.set(newValue)
         }
         SettingsOption {
-            // search: фокус увага focus on activate
+            // search: фокус увага focus on activate просить asks
             icon: "center_focus_strong"
-            label: Translation.tr("Switch to a window that asks for attention")
-            note: Translation.tr("Apps will be able to take you to their workspace")
+            label: Translation.tr("Go to a window that needs attention")
+            note: Translation.tr("Apps can move you to their workspace")
             value: focusOnActivate.value
             onEdited: newValue => focusOnActivate.set(newValue)
         }
         SettingsOption {
             // search: swallow термінал kitty
             icon: "terminal"
-            label: Translation.tr("Hide the terminal behind an app started from it")
-            note: Translation.tr("The terminal comes back when you close the app")
+            label: Translation.tr("Hide the terminal behind an app that it starts")
+            note: Translation.tr("The terminal appears again when you close the app")
             value: swallow.value
             onEdited: newValue => swallow.set(newValue)
         }
@@ -245,16 +243,16 @@ ContentPage {
             // search: overview enable мініатюри
             icon: "overview_key"
             label: Translation.tr("Show the overview")
-            note: Translation.tr("Workspace thumbnails below the search field that Super opens")
+            note: Translation.tr("Small images of the workspaces below the search field. The Super key opens them.")
             value: page.overview.enable
             onEdited: newValue => page.overview.enable = newValue
         }
         SettingsSlider {
-            // search: scale масштаб
-            enabled: page.overview.enable
+            // search: scale масштаб thumbnail
+            shown: page.overview.enable
             icon: "loupe"
-            label: Translation.tr("Thumbnail size")
-            note: page.overview.scale * page.overview.columns > 0.97 ? Translation.tr("The overview doesn't fit on the screen: use smaller thumbnails or fewer columns") : ""
+            label: Translation.tr("Size of the images")
+            note: page.overview.scale * page.overview.columns > 0.97 ? Translation.tr("The overview is larger than the screen. Use smaller images or fewer columns.") : ""
             from: 5
             to: 50
             value: page.overview.scale * 100
@@ -262,7 +260,7 @@ ContentPage {
         }
         SettingsNumber {
             // search: rows
-            enabled: page.overview.enable
+            shown: page.overview.enable
             icon: "splitscreen_bottom"
             label: Translation.tr("Number of rows")
             from: 1
@@ -272,7 +270,7 @@ ContentPage {
         }
         SettingsNumber {
             // search: колонок columns
-            enabled: page.overview.enable
+            shown: page.overview.enable
             icon: "splitscreen_right"
             label: Translation.tr("Number of columns")
             from: 1
@@ -282,7 +280,7 @@ ContentPage {
         }
         SettingsChoice {
             // search: порядок order right left
-            enabled: page.overview.enable
+            shown: page.overview.enable
             title: Translation.tr("Order in a row")
             currentValue: page.overview.orderRightLeft
             onSelected: newValue => page.overview.orderRightLeft = newValue
@@ -293,7 +291,7 @@ ContentPage {
         }
         SettingsChoice {
             // search: порядок order bottom up
-            enabled: page.overview.enable
+            shown: page.overview.enable
             title: Translation.tr("Order of rows")
             currentValue: page.overview.orderBottomUp
             onSelected: newValue => page.overview.orderBottomUp = newValue
@@ -303,11 +301,11 @@ ContentPage {
             ]
         }
         SettingsOption {
-            // search: значки center icons
-            enabled: page.overview.enable
+            // search: значки center icons піктограми
+            shown: page.overview.enable
             icon: "center_focus_strong"
             label: Translation.tr("Large icons in the center of windows")
-            note: Translation.tr("When off, they are smaller and sit in the corner")
+            note: Translation.tr("When this is off, the icons are small and in the corner")
             value: page.overview.centerIcons
             onEdited: newValue => page.overview.centerIcons = newValue
         }
@@ -315,13 +313,13 @@ ContentPage {
 
     ContentSection {
         icon: "workspaces"
-        title: Translation.tr("Workspace settings")
+        title: Translation.tr("Workspaces")
 
         SettingsLink {
-            // search: workspaces number номери
+            // search: workspaces number номери столи
             icon: "toolbar"
             label: Translation.tr("Workspaces in the menu bar")
-            note: Translation.tr("How many there are, numbers and app icons")
+            note: Translation.tr("Number of workspaces, their numbers and app icons")
             page: "menubar"
             target: Translation.tr("Number of workspaces")
         }

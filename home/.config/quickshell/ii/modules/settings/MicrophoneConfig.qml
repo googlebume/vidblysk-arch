@@ -8,6 +8,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
+import qs.kit
 
 ContentPage {
     id: page
@@ -31,7 +32,7 @@ ContentPage {
     Process {
         id: cleanProc
         function set(on: bool, name: string): void {
-            command = [Quickshell.shellPath("scripts/audio/noise_suppression.sh"), ...(on ? ["on", name, Translation.tr("Noise-free microphone")] : ["off"])];
+            command = [Quickshell.shellPath("scripts/audio/noise_suppression.sh"), ...(on ? ["on", name, Translation.tr("Microphone without noise")] : ["off"])];
             page.cleanFailed = false;
             running = true;
         }
@@ -63,7 +64,8 @@ ContentPage {
             mutedIcon: "mic_off"
         }
         VolumeRow {
-            visible: page.clean
+            id: rawVolume
+            readonly property Reveal reveal: Reveal { row: rawVolume; shown: page.clean }
             label: Translation.tr("Volume before noise suppression")
             node: page.microphone
             icon: "mic"
@@ -92,10 +94,8 @@ ContentPage {
                 text: Translation.tr("Input level")
                 color: Appearance.colors.colOnLayer1
             }
-            Row {
+            SLevelIndicator {
                 id: meter
-                readonly property int bars: 24
-                readonly property int barWidth: inputVolume.sliderWidth < 200 ? 4 : 6
                 // Loudness is heard logarithmically: -60 dB is an empty scale
                 readonly property real level: Audio.source?.audio?.muted || !(monitor.peak > 0) ? 0 : Math.max(0, Math.min(1, 1 + 20 * Math.log10(monitor.peak) / 60))
                 property real shown: 0
@@ -106,21 +106,13 @@ ContentPage {
                     running: meter.shown > meter.level
                     onTriggered: meter.shown = Math.max(meter.level, meter.shown - 0.04)
                 }
-                Accessible.role: Accessible.ProgressBar
-                Accessible.name: Translation.tr("Input level")
                 Layout.preferredWidth: inputVolume.sliderWidth
-                spacing: (inputVolume.sliderWidth - bars * barWidth) / (bars - 1)
-                Repeater {
-                    model: meter.bars
-                    Rectangle {
-                        required property int index
-                        width: meter.barWidth
-                        height: 14
-                        radius: width / 2
-                        color: index >= Math.round(meter.shown * meter.bars) ? Appearance.colors.colFillActive
-                            : index >= meter.bars - 2 ? Appearance.colors.colError : Appearance.colors.colPrimary
-                    }
-                }
+                label: Translation.tr("Input level")
+                to: 24
+                value: Math.round(shown * to)
+                criticalValue: 23
+                tiered: true
+                tint: Theme.accent
             }
             Item { Layout.preferredWidth: 44 }
         }
@@ -143,15 +135,16 @@ ContentPage {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 color: Appearance.colors.colSubtext
-                text: test.phase === "recording" ? Translation.tr("Speak now, recording 3 seconds…")
+                text: test.phase === "recording" ? Translation.tr("Speak now. The recording takes 3 seconds…")
                     : test.phase === "playing" ? Translation.tr("Playing the recording…")
-                    : Translation.tr("Record 3 seconds and listen to how you sound. The recording is not kept")
+                    : Translation.tr("Records 3 seconds and plays them. The shell does not keep the recording.")
             }
-            DialogButton {
+            SButton {
                 // search: перевірка записати послухати check record listen
-                buttonText: Translation.tr("Test microphone")
-                enabled: !testProc.running && !!Audio.source
-                onClicked: testProc.running = true
+                text: Translation.tr("Test microphone")
+                working: testProc.running
+                enabled: !!Audio.source
+                onTriggered: testProc.running = true
             }
         }
     }
@@ -167,8 +160,8 @@ ContentPage {
             service: true
             label: Translation.tr("Noise suppression")
             note: cleanProc.running ? Translation.tr("Applying…")
-                : page.cleanFailed ? Translation.tr("Couldn't change noise suppression")
-                : Translation.tr("Removes steady background noise, such as fans, in all apps. Restart a call to hear the change")
+                : page.cleanFailed ? Translation.tr("Cannot change noise suppression")
+                : Translation.tr("Removes constant noise, for example from a fan, in all apps. Start the call again to hear the change.")
             value: page.clean
             onEdited: newValue => cleanProc.set(newValue, page.microphone.name)
         }
@@ -178,13 +171,13 @@ ContentPage {
             icon: "instant_mix"
             service: true
             label: "EasyEffects"
-            note: Translation.tr("Applies your effect presets to sound and microphone")
+            note: Translation.tr("Uses your effect presets for sound and the microphone")
             value: EasyEffects.active
             onEdited: EasyEffects.toggle()
         }
     }
     ContentSection {
-        title: Translation.tr("Apps using the microphone")
+        title: Translation.tr("Apps that use the microphone")
         icon: "apps"
         Repeater {
             model: ScriptModel { values: page.apps }
@@ -198,7 +191,7 @@ ContentPage {
         }
         SettingsNote {
             visible: page.apps.length === 0
-            text: Translation.tr("No app is using the microphone right now")
+            text: Translation.tr("No app uses the microphone now")
         }
     }
 }

@@ -1,11 +1,11 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.kit
 
 // The shell applies changes by itself. This page only writes config, and only in response to the user.
 ContentPage {
@@ -13,6 +13,7 @@ ContentPage {
     forceWidth: true
 
     readonly property var apple: Config.options.appearance.apple
+    readonly property bool ownAccent: apple.accent.startsWith("#")
 
     readonly property bool atLowestLoad: atLoad(true)
     readonly property bool atDefaultLoad: atLoad(false)
@@ -40,74 +41,19 @@ ContentPage {
     }
 
     // Fonts are applied only if the system has them
+    readonly property list<string> families: [...new Set(Qt.fontFamilies())].sort((a, b) => a.localeCompare(b))
     function fontNamed(name: string): string {
         return Qt.fontFamilies().find(family => family.toLowerCase() === name.trim().toLowerCase()) ?? "";
     }
     component FontField: SettingsField {
         hint: Translation.tr("Press Enter to apply")
-        check: text => page.fontNamed(text) ? "" : Translation.tr("This font isn't installed. Check the name or install it.")
+        suggestions: page.families
+        check: text => page.fontNamed(text) ? "" : Translation.tr("This font is not installed. Correct the name or install the font.")
     }
 
-    component AccentSwatch: AbstractButton {
-        id: swatch
-        required property var modelData
-        readonly property bool wallpaper: modelData.value === "wallpaper"
-        readonly property bool selected: page.apple.accent === modelData.value
-        readonly property color wallpaperColor: MaterialThemeLoader.lastContent ? (JSON.parse(MaterialThemeLoader.lastContent).primary ?? "#8e8e93") : "#8e8e93"
-        readonly property color swatchColor: AppleDesign.accentColor(modelData.value, Appearance.m3colors.darkmode, page.apple.increaseContrast, wallpaperColor)
-        implicitWidth: 36
-        implicitHeight: 36
-        opacity: enabled ? (down ? 0.7 : 1) : 0.4
-        hoverEnabled: true
-        checked: selected
-        Accessible.role: Accessible.RadioButton
-        Accessible.name: modelData.name
-        Keys.onReturnPressed: click()
-        onClicked: if (!selected) page.apple.accent = modelData.value
-
-        Rectangle { // Selection
-            anchors.centerIn: parent
-            width: 28
-            height: 28
-            radius: 14
-            visible: swatch.selected
-            color: "transparent"
-            border.width: 2
-            border.color: swatch.swatchColor
-        }
-        Item {
-            anchors.centerIn: parent
-            width: 28
-            height: 28
-            FocusRing {
-                shown: swatch.visualFocus
-                radius: 14
-            }
-        }
-        Rectangle {
-            anchors.centerIn: parent
-            width: 20
-            height: 20
-            radius: 10
-            color: swatch.swatchColor
-            MaterialSymbol {
-                anchors.centerIn: parent
-                visible: swatch.selected || swatch.wallpaper
-                text: swatch.selected ? "check" : "wallpaper"
-                iconSize: swatch.selected ? 16 : 13
-                color: AppleDesign.onAccent(swatch.swatchColor, page.apple.increaseContrast)
-            }
-        }
-        PointingHandInteraction {}
-        StyledToolTip {
-            text: swatch.modelData.name
-        }
-    }
-
-    component ActionButton: RippleButtonWithIcon {
-        colBackground: Appearance.apple ? Appearance.colors.colFill : Appearance.colors.colSecondaryContainer
-        colBackgroundHover: Appearance.apple ? Appearance.colors.colFillHover : Appearance.colors.colSecondaryContainerHover
-        colRipple: Appearance.apple ? Appearance.colors.colFillActive : Appearance.colors.colSecondaryContainerActive
+    readonly property color wallpaperColor: MaterialThemeLoader.lastContent ? (JSON.parse(MaterialThemeLoader.lastContent).primary ?? "#8e8e93") : "#8e8e93"
+    function accentOption(value: string, name: string): var {
+        return { tag: value, text: name, color: AppleDesign.accentColor(value, Appearance.m3colors.darkmode, apple.increaseContrast, wallpaperColor) };
     }
 
     ContentSection {
@@ -124,23 +70,62 @@ ContentPage {
             ]
         }
         ContentSubsection {
+            // search: власний колір акцент палітра піпетка custom color picker акцентний
             title: Translation.tr("Accent color")
+            note: page.ownAccent ? Translation.tr("Custom accent color") : accents.options.find(option => option.tag === page.apple.accent)?.text ?? ""
             Flow {
                 Layout.fillWidth: true
                 Layout.leftMargin: 4
-                Repeater {
-                    model: [
-                        { value: "wallpaper", name: Translation.tr("From wallpaper") },
-                        { value: "blue", name: Translation.tr("Blue") },
-                        { value: "purple", name: Translation.tr("Purple") },
-                        { value: "pink", name: Translation.tr("Pink") },
-                        { value: "red", name: Translation.tr("Red") },
-                        { value: "orange", name: Translation.tr("Orange") },
-                        { value: "yellow", name: Translation.tr("Yellow") },
-                        { value: "green", name: Translation.tr("Green") },
-                        { value: "graphite", name: Translation.tr("Graphite") }
+                SPicker {
+                    id: accents
+                    pickerStyle: "palette"
+                    controlSize: "large"
+                    // search: акцентний
+                    text: Translation.tr("Accent color")
+                    labelsHidden: true
+                    options: [
+                        Object.assign(page.accentOption("wallpaper", Translation.tr("From wallpaper")), { icon: "wallpaper" }),
+                        page.accentOption("blue", Translation.tr("Blue")),
+                        page.accentOption("purple", Translation.tr("Purple")),
+                        page.accentOption("pink", Translation.tr("Pink")),
+                        page.accentOption("red", Translation.tr("Red")),
+                        page.accentOption("orange", Translation.tr("Orange")),
+                        page.accentOption("yellow", Translation.tr("Yellow")),
+                        page.accentOption("green", Translation.tr("Green")),
+                        page.accentOption("graphite", Translation.tr("Graphite"))
                     ]
-                    AccentSwatch {}
+                    selection: page.apple.accent
+                    onPicked: value => {
+                        page.apple.accent = value;
+                        selection = Qt.binding(() => page.apple.accent);
+                    }
+                }
+                Item {
+                    implicitWidth: ownColor.implicitWidth + 12
+                    implicitHeight: 36
+                    Rectangle { // Selection, as around the ready ones
+                        anchors.fill: ownColor
+                        anchors.margins: -3
+                        visible: page.ownAccent
+                        radius: Theme.metrics("small").radius + 3
+                        color: "transparent"
+                        border.width: 2
+                        border.color: Appearance.colors.colPrimary
+                    }
+                    SColorPicker {
+                        id: ownColor
+                        anchors.centerIn: parent
+                        controlSize: "small"
+                        supportsOpacity: false
+                        well.label: Translation.tr("Custom accent color")
+                        onEdited: value => page.apple.accent = value.toString()
+                        SHelpTag { text: Translation.tr("Custom accent color") }
+                    }
+                    Binding { // The picker writes its own value too
+                        target: ownColor
+                        property: "selection"
+                        value: page.ownAccent ? page.apple.accent : Appearance.m3colors.m3primary
+                    }
                 }
             }
         }
@@ -151,49 +136,35 @@ ContentPage {
             options: [
                 { displayName: Translation.tr("No"), value: 0 },
                 { displayName: Translation.tr("Yes"), value: 1 },
-                { displayName: Translation.tr("Except in full screen"), value: 2 }
+                { displayName: Translation.tr("Not in full screen"), value: 2 }
             ]
         }
     }
 
     ContentSection {
         icon: "tune"
-        title: Translation.tr("Transparency and motion")
+        title: Translation.tr("Controls, transparency and motion")
 
+        SettingsLink {
+            // search: кути заокруглення пружини натиск доступність контраст corners springs press accessibility contrast
+            icon: "tune"
+            label: Translation.tr("Appearance and motion of controls")
+            note: Translation.tr("Corners, springs, press, glass and accessibility, with a sample")
+            page: "controls"
+        }
         SettingsLink {
             // search: скло розмиття тіні блік glass blur transparency
             icon: "blur_on"
             label: Translation.tr("Transparency")
-            note: Translation.tr("Glass, blur, shadows and a separate level for every panel")
+            note: Translation.tr("Glass, blur, shadows and the level of each panel")
             page: "transparency"
         }
         SettingsLink {
             // search: рух швидкість animations speed
             icon: "animation"
             label: Translation.tr("Animations")
-            note: Translation.tr("Speed and style of panel and window motion")
+            note: Translation.tr("Speed and style of panels and windows")
             page: "motion"
-        }
-    }
-
-    ContentSection {
-        icon: "accessibility_new"
-        title: Translation.tr("Accessibility")
-
-        SettingsOption {
-            // search: increase contrast читабельність
-            icon: "contrast"
-            label: Translation.tr("Increase contrast")
-            note: Translation.tr("Clearer borders and colors, nearly opaque panels")
-            value: page.apple.increaseContrast
-            onEdited: newValue => page.apple.increaseContrast = newValue
-        }
-        SettingsLink {
-            // search: reduce motion рух анімації
-            icon: "animation"
-            label: Translation.tr("Reduce motion")
-            page: "motion"
-            target: Translation.tr("Reduce motion")
         }
     }
 
@@ -209,7 +180,7 @@ ContentPage {
         }
         FontField {
             // search: monospace font код
-            title: Translation.tr("Monospace")
+            title: Translation.tr("Monospaced font")
             hint: Translation.tr("For code in the AI chat and user names on the GitHub page")
             value: Config.options.appearance.fonts.monospace
             onEdited: newValue => Config.options.appearance.fonts.monospace = page.fontNamed(newValue)
@@ -223,14 +194,14 @@ ContentPage {
         }
         FontField {
             // search: reading font читання
-            title: Translation.tr("Reading")
+            title: Translation.tr("Reading font")
             hint: Translation.tr("For AI answers and the quote on the desktop clock")
             value: Config.options.appearance.fonts.reading
             onEdited: newValue => Config.options.appearance.fonts.reading = page.fontNamed(newValue)
         }
         FontField {
-            // search: expressive font декоративний
-            title: Translation.tr("Decorative")
+            // search: expressive font декоративний акцидентний
+            title: Translation.tr("Decorative font")
             hint: Translation.tr("For the clock and weather on the desktop")
             value: Config.options.appearance.fonts.expressive
             onEdited: newValue => Config.options.appearance.fonts.expressive = page.fontNamed(newValue)
@@ -239,18 +210,19 @@ ContentPage {
 
     ContentSection {
         icon: "memory"
-        title: Translation.tr("Resources")
+        title: Translation.tr("System load")
 
         SettingsOption {
             icon: "side_navigation"
             label: Translation.tr("Keep the right sidebar in memory")
-            note: Translation.tr("Turn off to save memory. The sidebar will open a little slower.")
+            note: Translation.tr("Turn this off to use less memory. The sidebar then opens more slowly.")
             value: Config.options.sidebar.keepRightSidebarLoaded
             onEdited: newValue => Config.options.sidebar.keepRightSidebarLoaded = newValue
         }
         SettingsChoice {
-            title: Translation.tr("System stats refresh")
-            note: Translation.tr("Less often means less work for the processor")
+            // search: показники системи stats refresh
+            title: Translation.tr("Time between load updates")
+            note: Translation.tr("At a higher value, the processor does less work")
             currentValue: Config.options.resources.updateInterval
             onSelected: newValue => Config.options.resources.updateInterval = newValue
             options: {
@@ -264,24 +236,25 @@ ContentPage {
             Layout.fillWidth: true
             spacing: 8
             SettingsNote {
-                text: Translation.tr("“%1” turns off transparency, blur, the edge highlight, shadows, springy buttons and Dock magnification, unloads the right sidebar when it's closed and refreshes stats every 5 seconds. “%2” brings these settings back to their original values.").arg(Translation.tr("Lowest load")).arg(Translation.tr("Restore defaults"))
+                text: Translation.tr("“%1” turns off transparency, blur, shadows, springs and Dock magnification. It also removes the closed right sidebar from memory. The load updates every 5 seconds. “%2” restores the default values.").arg(Translation.tr("Lowest load")).arg(Translation.tr("Restore defaults"))
             }
             Flow {
                 Layout.fillWidth: true
                 Layout.leftMargin: 8
                 Layout.rightMargin: 8
                 spacing: 8
-                ActionButton {
+                SButton {
                     enabled: !page.atLowestLoad
-                    materialIcon: page.atLowestLoad ? "check" : "energy_savings_leaf"
-                    mainText: Translation.tr("Lowest load")
-                    onClicked: page.setLowestLoad(true)
+                    icon: page.atLowestLoad ? "check" : "energy_savings_leaf"
+                    text: Translation.tr("Lowest load")
+                    onTriggered: page.setLowestLoad(true)
                 }
-                ActionButton {
+                SButton {
                     enabled: !page.atDefaultLoad
-                    materialIcon: "restart_alt"
-                    mainText: Translation.tr("Restore defaults")
-                    onClicked: page.setLowestLoad(false)
+                    icon: "restart_alt"
+                    intent: "change"
+                    text: Translation.tr("Restore defaults")
+                    onTriggered: page.setLowestLoad(false)
                 }
             }
         }

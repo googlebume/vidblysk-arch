@@ -136,6 +136,18 @@ ContentPage {
     }
 
     ContentSection {
+        title: Translation.tr("Battery history")
+        visible: history.available
+        BatteryHistory {
+            // search: графік історія заряд розрядка скільки тримає акумулятор за добу тиждень chart graph usage day week
+            id: history
+            title: Translation.tr("Battery level")
+            present: page.battery !== null
+            duration: page.duration
+        }
+    }
+
+    ContentSection {
         title: Translation.tr("Performance")
         icon: "speed"
         SettingsChoice {
@@ -217,13 +229,13 @@ ContentPage {
             // search: повний заряд сповіщення full
             icon: "charger"
             label: Translation.tr("Charged level, %")
-            enabled: Config.options.battery.full <= 100
+            shown: Config.options.battery.full <= 100
             from: 50
             to: 100
             stepSize: 5
             value: Math.min(100, Config.options.battery.full)
             onEdited: newValue => {
-                if (enabled) Config.options.battery.full = newValue;
+                if (shown) Config.options.battery.full = newValue;
             }
         }
         SettingsOption {
@@ -238,7 +250,7 @@ ContentPage {
             // search: рівень сну автоматичний suspend level
             icon: "battery_android_0"
             label: Translation.tr("Sleep at, %")
-            enabled: Config.options.battery.automaticSuspend
+            shown: Config.options.battery.automaticSuspend
             from: 1
             to: 50
             stepSize: 1

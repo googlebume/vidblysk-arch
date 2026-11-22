@@ -18,8 +18,8 @@ ContentPage {
 
         SettingsChoice {
             // search: перемикачі центр керування quick toggles android classic
-            title: Translation.tr("Quick toggles")
-            note: page.sidebar.quickToggles.style === "android" ? Translation.tr("Choose and arrange the tiles in the sidebar itself, with the pencil button") : ""
+            title: Translation.tr("Quick settings")
+            note: page.sidebar.quickToggles.style === "android" ? Translation.tr("To change the tiles, use the pencil button in the sidebar") : ""
             currentValue: page.sidebar.quickToggles.style
             onSelected: newValue => page.sidebar.quickToggles.style = newValue
             options: [
@@ -29,9 +29,9 @@ ContentPage {
         }
         SettingsNumber {
             // search: стовпці колонки columns
-            enabled: page.sidebar.quickToggles.style === "android"
+            shown: page.sidebar.quickToggles.style === "android"
             icon: "splitscreen_left"
-            label: Translation.tr("Tiles per row")
+            label: Translation.tr("Tiles in a row")
             from: 1
             to: 8
             value: page.sidebar.quickToggles.android.columns
@@ -52,7 +52,7 @@ ContentPage {
             ]
             SettingsOption {
                 required property var modelData
-                enabled: page.sidebar.quickSliders.enable
+                shown: page.sidebar.quickSliders.enable
                 icon: modelData.icon
                 label: modelData.label
                 value: page.sidebar.quickSliders[modelData.key]
@@ -82,15 +82,15 @@ ContentPage {
             // search: гарячі кути hot corners open
             enabled: page.cornersDrawn
             icon: "rounded_corner"
-            label: Translation.tr("Open sidebars from screen corners")
-            note: enabled ? Translation.tr("The left corner opens the left sidebar, the right corner opens the right one") : Translation.tr("Doesn't work while rounded screen corners are off on the page “%1”").arg(Translation.tr("Design"))
+            label: Translation.tr("Open the sidebars from the screen corners")
+            note: enabled ? Translation.tr("The left corner opens the left sidebar. The right corner opens the right sidebar.") : Translation.tr("This does not work when rounded screen corners are off on the page “%1”").arg(Translation.tr("Design"))
             value: page.corner.enable
             onEdited: newValue => page.corner.enable = newValue
         }
         SettingsChoice {
-            // search: bottom top corner
-            enabled: page.cornersDrawn && page.corner.enable
-            title: Translation.tr("Which corners")
+            // search: bottom top corner які which
+            shown: page.cornersDrawn && page.corner.enable
+            title: Translation.tr("Active corners")
             currentValue: page.corner.bottom
             onSelected: newValue => page.corner.bottom = newValue
             options: [
@@ -100,7 +100,7 @@ ContentPage {
         }
         SettingsChoice {
             // search: клік hover click
-            enabled: page.cornersDrawn && page.corner.enable
+            shown: page.cornersDrawn && page.corner.enable
             title: Translation.tr("Open by")
             currentValue: page.corner.clickless
             onSelected: newValue => page.corner.clickless = newValue
@@ -111,19 +111,19 @@ ContentPage {
         }
         SettingsOption {
             // search: hover corner
-            enabled: page.cornersDrawn && page.corner.enable && !page.corner.clickless
+            shown: page.cornersDrawn && page.corner.enable && !page.corner.clickless
             icon: "arrow_outward"
-            label: Translation.tr("No click at the very corner")
-            note: Translation.tr("Just push the pointer all the way in")
+            label: Translation.tr("Open without a click at the end of the corner")
+            note: Translation.tr("Move the pointer fully into the corner")
             value: page.corner.clicklessCornerEnd
             onEdited: newValue => page.corner.clicklessCornerEnd = newValue
         }
         SettingsNumber {
-            // search: vertical offset
-            enabled: page.cornersDrawn && page.corner.enable && !page.corner.clickless && page.corner.clicklessCornerEnd
+            // search: vertical offset відступ
+            shown: page.cornersDrawn && page.corner.enable && !page.corner.clickless && page.corner.clicklessCornerEnd
             icon: "arrow_cool_down"
             label: Translation.tr("Distance from the edge, px")
-            note: Translation.tr("Keeps the sidebar closed when the pointer slides along the top or bottom edge")
+            note: Translation.tr("Keeps the sidebar closed when the pointer moves along the top or bottom edge")
             from: 0
             to: 20
             value: page.corner.clicklessCornerVerticalOffset
@@ -131,22 +131,22 @@ ContentPage {
         }
         SettingsOption {
             // search: прокручування коліщатко scroll volume brightness
-            enabled: page.cornersDrawn && page.corner.enable
+            shown: page.cornersDrawn && page.corner.enable
             icon: "unfold_more_double"
             label: Translation.tr("Volume and brightness with the scroll wheel")
-            note: Translation.tr("Scroll over a corner: the left one changes brightness, the right one volume")
+            note: Translation.tr("Turn the wheel in a corner. The left corner changes the brightness, the right corner changes the volume.")
             value: page.corner.valueScroll
             onEdited: newValue => page.corner.valueScroll = newValue
         }
     }
 
     ContentSection {
+        shown: page.cornersDrawn && page.corner.enable
         icon: "crop_free"
         title: Translation.tr("Size of the corner area")
 
         SettingsSlider {
             // search: region width
-            enabled: page.cornersDrawn && page.corner.enable
             icon: "arrow_range"
             label: Translation.tr("Width")
             from: 1
@@ -157,10 +157,9 @@ ContentPage {
         }
         SettingsSlider {
             // search: region height
-            enabled: page.cornersDrawn && page.corner.enable
             icon: "height"
             label: Translation.tr("Height")
-            note: Translation.tr("You can't click windows under this area, so don't make it too large")
+            note: Translation.tr("You cannot click windows below this area. Do not make it too large.")
             from: 1
             to: 300
             format: v => Translation.tr("%1 px").arg(Math.round(v))
@@ -168,11 +167,10 @@ ContentPage {
             onEdited: newValue => page.corner.cornerRegionHeight = newValue
         }
         SettingsOption {
-            // search: visualize region
-            enabled: page.cornersDrawn && page.corner.enable
+            // search: visualize region підсвітити highlight
             icon: "visibility"
-            label: Translation.tr("Highlight the area")
-            note: Translation.tr("Handy while you adjust the size")
+            label: Translation.tr("Show the area")
+            note: Translation.tr("This helps you to set the size")
             value: page.corner.visualize
             onEdited: newValue => page.corner.visualize = newValue
         }

@@ -26,10 +26,10 @@ ContentPage {
         title: Translation.tr("Colors from the wallpaper")
 
         SettingsOption {
-            // search: тема matugen gtk kde material color generation wallpaper theming shell apps
+            // search: тема matugen gtk kde material color generation wallpaper theming shell apps підбирати match
             icon: "format_paint"
-            label: Translation.tr("Match app colors to the wallpaper")
-            note: Translation.tr("When off, apps and the terminal keep their current colors")
+            label: Translation.tr("Use wallpaper colors in apps")
+            note: Translation.tr("When this is off, a new wallpaper does not change the colors. Apps continue to use the light and dark theme.")
             value: page.theming.enableAppsAndShell
             onEdited: newValue => {
                 page.theming.enableAppsAndShell = newValue;
@@ -37,10 +37,10 @@ ContentPage {
             }
         }
         SettingsOption {
-            // search: консоль kitty terminal colors
+            // search: консоль kitty terminal colors фарбувати
             icon: "terminal"
-            label: Translation.tr("Color the terminal")
-            enabled: page.theming.enableAppsAndShell
+            label: Translation.tr("Use wallpaper colors in the terminal")
+            shown: page.theming.enableAppsAndShell
             value: page.theming.enableTerminal
             onEdited: newValue => {
                 page.theming.enableTerminal = newValue;
@@ -52,13 +52,13 @@ ContentPage {
     ContentSection {
         icon: "terminal"
         title: Translation.tr("Terminal colors")
-        enabled: page.theming.enableAppsAndShell && page.theming.enableTerminal
+        shown: page.theming.enableAppsAndShell && page.theming.enableTerminal
 
         SettingsOption {
             // search: чорний темний термінал dark mode terminal
             icon: "dark_mode"
             label: Translation.tr("Always dark")
-            note: Translation.tr("Even when the system uses the light theme")
+            note: Translation.tr("Also when the system uses the light theme")
             value: page.terminal.forceDarkMode
             onEdited: newValue => {
                 page.terminal.forceDarkMode = newValue;
@@ -66,10 +66,10 @@ ContentPage {
             }
         }
         SettingsSlider {
-            // search: контраст яскравість тексту foreground boost contrast
+            // search: контраст яскравість тексту foreground boost contrast виразність
             icon: "format_color_text"
             label: Translation.tr("Text contrast")
-            note: Translation.tr("The higher it is, the more the text stands out")
+            note: Translation.tr("At a higher value, the text is easier to see")
             stepSize: 5
             value: page.terminal.termFgBoost * 100
             onCommitted: newValue => {
@@ -78,10 +78,10 @@ ContentPage {
             }
         }
         SettingsSlider {
-            // search: гармонія відтінок акцент harmony hue
+            // search: гармонія відтінок акцент harmony hue наближати blend
             icon: "invert_colors"
-            label: Translation.tr("Blend with the wallpaper color")
-            note: Translation.tr("0% keeps the usual red, green and blue")
+            label: Translation.tr("Mix with the wallpaper color")
+            note: Translation.tr("At 0%, red, green and blue do not change")
             stepSize: 5
             value: page.terminal.harmony * 100
             onCommitted: newValue => {
@@ -90,11 +90,11 @@ ContentPage {
             }
         }
         SettingsSlider {
-            // search: гармонія поріг відтінок harmonize threshold hue
+            // search: гармонія поріг відтінок harmonize threshold hue зсув shift
             icon: "gradient"
-            label: Translation.tr("Largest hue shift")
-            note: Translation.tr("Keeps colors recognizable, so that red doesn't turn green")
-            enabled: page.terminal.harmony > 0
+            label: Translation.tr("Maximum hue change")
+            note: Translation.tr("Keeps the colors easy to identify. For example, red does not become green.")
+            shown: page.terminal.harmony > 0
             to: 180
             stepSize: 5
             format: v => `${Math.round(v)}°`
@@ -113,16 +113,16 @@ ContentPage {
         SettingsOption {
             // search: pacman пакунки checkupdates updates check background
             icon: "deployed_code_update"
-            label: Translation.tr("Check for system updates")
-            note: Translation.tr("Only counts them for the page “%1”, installs nothing").arg(Translation.tr("About"))
+            label: Translation.tr("Find system updates")
+            note: Translation.tr("Shows the number of updates on the page “%1”. It does not install them.").arg(Translation.tr("About"))
             value: Config.options.updates.enableCheck
             onEdited: newValue => Config.options.updates.enableCheck = newValue
         }
         SettingsSlider {
-            // search: інтервал оновлень частота updates interval
+            // search: інтервал оновлень частота updates interval кожні every
             icon: "update"
-            label: Translation.tr("Check every")
-            enabled: Config.options.updates.enableCheck
+            label: Translation.tr("Time between checks")
+            shown: Config.options.updates.enableCheck
             from: 1
             to: 24
             format: v => Translation.tr("%1 h").arg(Math.round(v))
@@ -133,7 +133,7 @@ ContentPage {
             // search: графік процесор пам'ять історія graph history length cpu ram
             icon: "show_chart"
             label: Translation.tr("Length of the load graphs")
-            note: Translation.tr("How many measurements the processor and memory graphs show. Now it's about %1 min.").arg(Math.max(1, Math.round(value * Config.options.resources.updateInterval / 60000)))
+            note: Translation.tr("The number of measurements in the processor and memory graphs. Now this is approximately %1 min.").arg(Math.max(1, Math.round(value * Config.options.resources.updateInterval / 60000)))
             from: 20
             to: 200
             stepSize: 10
@@ -151,15 +151,15 @@ ContentPage {
             // search: трей лоток неактивні пасивні tray passive icons
             icon: "visibility_off"
             label: Translation.tr("Hide inactive icons")
-            note: Translation.tr("Leaves out icons that the app itself marks as unimportant")
+            note: Translation.tr("Hides icons that the app marks as not important")
             value: Config.options.tray.filterPassive
             onEdited: newValue => Config.options.tray.filterPassive = newValue
         }
         SettingsOption {
-            // search: трей лоток ідентифікатор tray item id tooltip
+            // search: трей лоток ідентифікатор tray item id tooltip ідентифікатор identifiers
             icon: "tag"
-            label: Translation.tr("Show icon identifiers")
-            note: Translation.tr("Adds the name used in the settings file to the tooltip of an icon")
+            label: Translation.tr("Show icon names")
+            note: Translation.tr("Shows the name from the settings file in the tooltip of an icon")
             value: Config.options.tray.showItemId
             onEdited: newValue => Config.options.tray.showItemId = newValue
         }
@@ -167,13 +167,13 @@ ContentPage {
 
     ContentSection {
         icon: "block"
-        title: Translation.tr("Apps that conflict with the shell")
+        title: Translation.tr("Programs that conflict with the shell")
 
         SettingsOption {
             // search: конфлікт mako dunst сповіщення conflict killer notification daemon
             icon: "notifications_off"
             label: Translation.tr("Close other notification services")
-            note: Translation.tr("mako and dunst intercept notifications. When off, the shell asks at startup.")
+            note: Translation.tr("mako and dunst take the notifications of the shell. When this is off, the shell asks you at startup.")
             value: Config.options.conflictKiller.autoKillNotificationDaemons
             onEdited: newValue => Config.options.conflictKiller.autoKillNotificationDaemons = newValue
         }
@@ -181,7 +181,7 @@ ContentPage {
             // search: конфлікт kded6 kde трей лоток conflict killer tray
             icon: "layers_clear"
             label: Translation.tr("Close the KDE service that takes the icons")
-            note: Translation.tr("kded6 makes app icons disappear from the menu bar. When off, the shell asks at startup.")
+            note: Translation.tr("Because of kded6, app icons are not in the menu bar. When this is off, the shell asks you at startup.")
             value: Config.options.conflictKiller.autoKillTrays
             onEdited: newValue => Config.options.conflictKiller.autoKillTrays = newValue
         }

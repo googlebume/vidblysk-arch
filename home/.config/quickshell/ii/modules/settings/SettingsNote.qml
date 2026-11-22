@@ -8,7 +8,7 @@ import qs.modules.common.widgets
  */
 StyledText {
     Layout.fillWidth: true
-    Layout.leftMargin: Appearance.apple ? 8 : 2
+    Layout.leftMargin: 8
     Layout.rightMargin: 8
     visible: text.length > 0
     wrapMode: Text.WordWrap

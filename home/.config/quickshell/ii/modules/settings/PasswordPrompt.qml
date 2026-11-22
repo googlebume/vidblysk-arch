@@ -1,41 +1,37 @@
 import QtQuick
-import QtQuick.Layouts
 import qs.services
-import qs.modules.common
-import qs.modules.common.widgets
+import qs.kit
 
-ColumnLayout {
+/**
+ * Asks for a password in an alert while `asked` is true. Takes no room in the row it belongs to.
+ */
+Item {
     id: root
+    property bool asked: false
+    property string name // Of what the password is for
+    property string message
+    property Item source: null // Button the alert grows from
     signal accepted(string password)
     signal cancelled()
-    Layout.fillWidth: true
-    spacing: 8
-    onVisibleChanged: {
-        field.clear();
-        if (visible) field.forceActiveFocus();
-    }
 
-    MaterialTextField {
-        id: field
-        Layout.fillWidth: true
-        placeholderText: Translation.tr("Password")
-        echoMode: TextInput.Password
-        inputMethodHints: Qt.ImhSensitiveData
-        onAccepted: if (text.length > 0) root.accepted(text)
-        Keys.onEscapePressed: root.cancelled()
-    }
-    RowLayout {
-        Layout.alignment: Qt.AlignRight
-        spacing: 6
-        DialogButton {
-            buttonText: Translation.tr("Cancel")
-            onClicked: root.cancelled()
-        }
-        DialogButton {
-            primary: true
-            enabled: field.text.length > 0
-            buttonText: Translation.tr("Connect")
-            onClicked: root.accepted(field.text)
+    onAskedChanged: if (asked) loader.active = true; else loader.item?.dismiss()
+    Loader {
+        id: loader
+        active: root.asked
+        sourceComponent: SAlert {
+            id: alert
+            source: root.source
+            title: Translation.tr("Password for “%1”").arg(root.name)
+            message: root.message
+            dialogIcon: "key"
+            fieldPrompt: Translation.tr("Password")
+            fieldSecure: true
+            actions: [
+                { text: Translation.tr("Cancel"), role: "cancel", action: () => root.cancelled() },
+                { text: Translation.tr("Connect"), enabled: fieldText.length > 0, action: () => root.accepted(fieldText) }
+            ]
+            Component.onCompleted: present()
+            onClosed: loader.active = Qt.binding(() => root.asked) // Forgets the password
         }
     }
 }

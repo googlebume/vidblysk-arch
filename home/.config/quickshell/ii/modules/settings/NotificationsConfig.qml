@@ -4,6 +4,7 @@ import Quickshell
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.kit
 
 ContentPage {
     id: page
@@ -16,10 +17,10 @@ ContentPage {
         title: Translation.tr("Notifications")
 
         SettingsSlider {
-            // search: тривалість час timeout duration
+            // search: тривалість час timeout duration скільки показувати show for
             icon: "av_timer"
-            label: Translation.tr("Show for")
-            note: Translation.tr("Unless the app itself says otherwise")
+            label: Translation.tr("Time on the screen")
+            note: Translation.tr("If the app does not set a different time")
             from: 1
             to: 60
             format: v => Translation.tr("%1 s").arg(Math.round(v))
@@ -29,7 +30,7 @@ ContentPage {
         SettingsPicker {
             // search: монітор дисплей monitor screen
             title: Translation.tr("Show on")
-            note: page.monitor.enable && !Quickshell.screens.some(s => s.name === page.monitor.name) ? Translation.tr("This display isn't connected right now") : ""
+            note: page.monitor.enable && !Quickshell.screens.some(s => s.name === page.monitor.name) ? Translation.tr("This display is not connected now") : ""
             currentValue: page.monitor.enable ? page.monitor.name : ""
             onSelected: newValue => {
                 if (newValue) page.monitor.name = newValue;
@@ -49,13 +50,13 @@ ContentPage {
             StyledText {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: Translation.tr("See how it looks")
+                text: Translation.tr("See an example")
                 color: Appearance.colors.colOnSecondaryContainer
             }
-            DialogButton {
+            SButton {
                 // search: перевірити тест test
-                buttonText: Translation.tr("Show an example")
-                onClicked: Quickshell.execDetached(["notify-send", "-a", Translation.tr("Settings"), Translation.tr("Example notification"), Translation.tr("This is how notifications from apps will look")])
+                text: Translation.tr("Show an example")
+                onTriggered: Quickshell.execDetached(["notify-send", "-a", Translation.tr("Settings"), Translation.tr("Example notification"), Translation.tr("Notifications from apps look like this")])
             }
         }
     }
@@ -64,14 +65,24 @@ ContentPage {
         icon: "voting_chip"
         title: Translation.tr("Volume and brightness indicator")
 
+        SettingsChoice {
+            // search: osd position place vertical left top вертикальний ліворуч вгорі посередині місце
+            title: Translation.tr("Position")
+            currentValue: Config.options.osd.position
+            onSelected: newValue => Config.options.osd.position = newValue
+            options: [
+                { displayName: Translation.tr("Top center"), icon: "align_vertical_top", value: "top" },
+                { displayName: Translation.tr("Top left, vertical"), icon: "align_horizontal_left", value: "left" }
+            ]
+        }
         SettingsSlider {
-            // search: osd on-screen display timeout
+            // search: osd on-screen display timeout скільки показувати show for
             icon: "av_timer"
-            label: Translation.tr("Show the indicator for")
+            label: Translation.tr("Time of the indicator on the screen")
             from: 0.1
             to: 3
             stepSize: 0.1
-            format: v => Translation.tr("%1 s").arg(Number(v).toLocaleString(Qt.locale(), "f", 1))
+            format: v => Translation.tr("%1 s").arg(Number(v).toLocaleString(Translation.locale, "f", 1))
             value: Config.options.osd.timeout / 1000
             onCommitted: newValue => Config.options.osd.timeout = Math.round(newValue * 1000)
         }

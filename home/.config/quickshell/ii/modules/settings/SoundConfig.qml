@@ -52,7 +52,7 @@ ContentPage {
         }
         SettingsNote {
             visible: Audio.outputAppNodes.length === 0
-            text: Translation.tr("No app is playing sound right now")
+            text: Translation.tr("No app plays sound now")
         }
     }
     ContentSection {
@@ -62,16 +62,16 @@ ContentPage {
             // search: захист вух обмеження гучності різкий earbang limit loud
             icon: "hearing"
             service: true
-            label: Translation.tr("Protect from sudden loud sound")
-            note: Translation.tr("Stops sharp jumps and keeps the volume below the limit")
+            label: Translation.tr("Prevent sudden loud sound")
+            note: Translation.tr("Stops sudden increases and keeps the volume below the limit")
             value: Config.options.audio.protection.enable
             onEdited: newValue => Config.options.audio.protection.enable = newValue
         }
         SettingsSlider {
-            // search: максимум межа maximum
+            // search: максимум межа maximum обмеження гучності
             icon: "vertical_align_top"
             label: Translation.tr("Volume limit")
-            enabled: Config.options.audio.protection.enable
+            shown: Config.options.audio.protection.enable
             from: 10
             to: 154 // pavucontrol allows up to 153%
             stepSize: 1
@@ -79,10 +79,10 @@ ContentPage {
             onCommitted: newValue => Config.options.audio.protection.maxAllowed = newValue
         }
         SettingsSlider {
-            // search: стрибок крок збільшення increment step
+            // search: стрибок крок збільшення increment step стрибок гучності at once
             icon: "arrow_warm_up"
-            label: Translation.tr("Largest increase at once")
-            enabled: Config.options.audio.protection.enable
+            label: Translation.tr("Largest increase in one step")
+            shown: Config.options.audio.protection.enable
             from: 2
             to: 100
             stepSize: 2
@@ -97,7 +97,7 @@ ContentPage {
             // search: акумулятор зарядка заряд charger sounds
             icon: "battery_android_full"
             label: Translation.tr("Battery sounds")
-            note: Translation.tr("When the charger is connected or removed, and when the battery is low or full")
+            note: Translation.tr("When you connect or disconnect the charger, and when the battery is low or full")
             value: Config.options.sounds.battery
             onEdited: newValue => Config.options.sounds.battery = newValue
         }
@@ -105,15 +105,14 @@ ContentPage {
             // search: помодоро таймер timer
             icon: "av_timer"
             label: Translation.tr("Pomodoro sound")
-            note: Translation.tr("When it's time to work or take a break")
+            note: Translation.tr("When it is time to work or to take a break")
             value: Config.options.sounds.pomodoro
             onEdited: newValue => Config.options.sounds.pomodoro = newValue
         }
         SettingsPicker {
             // search: звуки системи набір ocean freedesktop alert
             title: Translation.tr("Sound theme")
-            visible: page.soundThemes.length > 1
-            enabled: Config.options.sounds.battery || Config.options.sounds.pomodoro
+            shown: page.soundThemes.length > 1 && (Config.options.sounds.battery || Config.options.sounds.pomodoro)
             placeholder: Config.options.sounds.theme
             options: page.soundThemes.map(name => ({ displayName: name.charAt(0).toUpperCase() + name.slice(1), value: name }))
             currentValue: Config.options.sounds.theme
@@ -121,7 +120,7 @@ ContentPage {
         }
     }
     ContentSection {
-        title: Translation.tr("More")
+        title: Translation.tr("Other")
         icon: "tune"
         SettingsLink {
             // search: вхід запис input
@@ -130,10 +129,10 @@ ContentPage {
             page: "microphone"
         }
         SettingsLink {
-            // search: pavucontrol баланс профіль порт канали balance profile port
+            // search: pavucontrol баланс профіль порт канали balance profile port розширений мікшер advanced mixer
             icon: "tune"
-            label: Translation.tr("Advanced mixer")
-            note: Translation.tr("Left and right balance, device profiles and ports")
+            label: Translation.tr("More sound settings")
+            note: Translation.tr("Balance of left and right, profiles and ports of devices")
             onClicked: Launch.command(["pavucontrol"], "")
         }
     }

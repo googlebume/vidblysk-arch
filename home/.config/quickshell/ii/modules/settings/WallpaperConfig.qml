@@ -6,6 +6,7 @@ import Quickshell.Io
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.kit
 import qs.modules.common.functions
 
 ContentPage {
@@ -36,54 +37,54 @@ ContentPage {
             Layout.rightMargin: 8
             spacing: 14
 
-            StyledImage {
+            Item { // The size of the picture itself must not reach the layout
                 id: preview
-                readonly property bool video: /\.(mp4|webm|mkv|avi|mov)$/i.test(page.background.wallpaperPath)
-                Layout.preferredWidth: Math.max(150, Math.min(270, parent.width - 230))
+                Layout.preferredWidth: Math.max(150, Math.min(270, page.width - 286)) // Of the page: asking the row for its width goes round in circles
                 Layout.preferredHeight: 169
-                fillMode: Image.PreserveAspectCrop
-                source: video ? page.background.thumbnailPath : page.background.wallpaperPath
-                sourceSize: Qt.size(540, 338)
-                cache: false
-                layer.enabled: true
-                layer.effect: OpacityMask {
-                    maskSource: Rectangle {
-                        width: preview.width
-                        height: preview.height
-                        radius: Appearance.rounding.small
+                WallpaperPreview {
+                    anchors.fill: parent
+                    layer.enabled: true
+                    layer.effect: OpacityMask {
+                        maskSource: Rectangle {
+                            width: preview.width
+                            height: preview.height
+                            radius: Appearance.rounding.small
+                        }
                     }
                 }
             }
 
             ColumnLayout {
                 spacing: 8
-                RippleButtonWithIcon {
+                SButton {
                     // search: змінити картинку фон файл change choose picture
                     Layout.fillWidth: true
-                    materialIcon: "wallpaper"
-                    mainText: Translation.tr("Choose file…")
-                    onClicked: Quickshell.execDetached(["bash", "-c", Directories.wallpaperSwitchScriptPath])
+                    icon: "wallpaper"
+                    text: Translation.tr("Select a file…")
+                    onTriggered: Quickshell.execDetached(["bash", "-c", Directories.wallpaperSwitchScriptPath])
                 }
-                RippleButtonWithIcon {
+                SButton {
                     // search: випадкові аніме random anime konachan
                     Layout.fillWidth: true
                     visible: Config.options.policies.weeb === 1
-                    enabled: !randomWallProc.running
-                    materialIcon: "ifl"
-                    mainText: Translation.tr("Random from Konachan")
-                    onClicked: randomWallProc.start("random_konachan_wall")
+                    working: randomWallProc.running
+                    icon: "ifl"
+                    text: Translation.tr("Random from Konachan")
+                    onTriggered: randomWallProc.start("random_konachan_wall")
                 }
                 SettingsNote {
                     text: randomWallProc.running ? Translation.tr("Downloading…")
-                        : randomWallProc.failed ? Translation.tr("Couldn't download. Check your internet connection")
-                        : Config.options.policies.weeb === 1 ? Translation.tr("Random ones are saved to Pictures/Wallpapers") : ""
+                        : randomWallProc.failed ? Translation.tr("Cannot download. Make sure that the internet connection works.")
+                        : Config.options.policies.weeb === 1 ? Translation.tr("The shell saves random wallpapers to Pictures/Wallpapers") : ""
                 }
             }
         }
         SettingsPicker {
             // search: кольори схема palette colors scheme material matugen
             title: Translation.tr("Palette from the wallpaper")
-            note: Translation.tr("For terminal colors and the “From wallpaper” accent color")
+            enabled: Config.options.appearance.wallpaperTheming.enableAppsAndShell // switchwall.sh makes no colors without it
+            note: enabled ? Translation.tr("For terminal colors and the “From wallpaper” accent color")
+                : Translation.tr("To select a palette, turn on “%1” on the page “%2”").arg(Translation.tr("Use wallpaper colors in apps")).arg(Translation.tr("Advanced"))
             currentValue: Config.options.appearance.palette.type
             onSelected: newValue => {
                 Config.options.appearance.palette.type = newValue;
@@ -91,7 +92,7 @@ ContentPage {
             }
             options: [
                 { displayName: Translation.tr("Automatic"), value: "auto" },
-                { displayName: Translation.tr("As in the picture"), value: "scheme-content" },
+                { displayName: Translation.tr("Same as the image"), value: "scheme-content" },
                 { displayName: Translation.tr("Expressive palette"), value: "scheme-expressive" },
                 { displayName: Translation.tr("Exact colors"), value: "scheme-fidelity" },
                 { displayName: Translation.tr("Fruit salad"), value: "scheme-fruit-salad" },
@@ -102,10 +103,10 @@ ContentPage {
             ]
         }
         SettingsOption {
-            // search: діалог вибору файлів kde file picker dialog
+            // search: діалог вибору файлів kde file picker dialog вікно файлів
             icon: "folder_open"
-            label: Translation.tr("Choose in the system file dialog")
-            note: Translation.tr("For Ctrl+Super+T. When off, a gallery with thumbnails opens")
+            label: Translation.tr("Select files in the system dialog")
+            note: Translation.tr("For Ctrl+Super+T. When this is off, a gallery opens.")
             value: Config.options.wallpaperSelector.useSystemFileDialog
             onEdited: newValue => Config.options.wallpaperSelector.useSystemFileDialog = newValue
         }
@@ -113,7 +114,7 @@ ContentPage {
             // search: повний екран fullscreen hide
             icon: "fullscreen"
             label: Translation.tr("Hide behind a full-screen window")
-            note: Translation.tr("The wallpaper and widgets aren't drawn while you can't see them. This saves power")
+            note: Translation.tr("The shell does not draw the wallpaper and widgets while you cannot see them. This uses less power.")
             value: page.background.hideWhenFullscreen
             onEdited: newValue => page.background.hideWhenFullscreen = newValue
         }
@@ -124,18 +125,19 @@ ContentPage {
         title: Translation.tr("Parallax effect")
 
         SettingsOption {
-            // search: рух шпалер parallax workspace
+            // search: рух шпалер parallax workspace столи столами
             icon: "view_carousel"
-            label: Translation.tr("Move the wallpaper with workspaces")
-            note: Translation.tr("The picture shifts a little when you switch workspaces")
+            label: Translation.tr("Move the wallpaper with the workspaces")
+            note: Translation.tr("The image moves a little when you change the workspace")
             value: page.parallax.enableWorkspace
             onEdited: newValue => page.parallax.enableWorkspace = newValue
         }
         SettingsChoice {
             // search: вертикальний горизонтальний parallax vertical direction
-            enabled: page.parallax.enableWorkspace && !Appearance.workspaceDirection
+            shown: page.parallax.enableWorkspace
+            enabled: !Appearance.workspaceDirection
             title: Translation.tr("Direction of movement")
-            note: Appearance.workspaceDirection ? Translation.tr("Same as “%1” on the page “%2”").arg(Translation.tr("Switching workspaces")).arg(Translation.tr("Animations")) : ""
+            note: Appearance.workspaceDirection ? Translation.tr("Same as “%1” on the page “%2”").arg(Translation.tr("Change of workspaces")).arg(Translation.tr("Animations")) : ""
             currentValue: Appearance.workspaceDirection ? Appearance.workspaceDirection : page.parallax.vertical ? "vertical" : page.parallax.autoVertical ? "auto" : "horizontal"
             onSelected: newValue => {
                 page.parallax.vertical = newValue === "vertical";
@@ -144,7 +146,7 @@ ContentPage {
             options: [
                 { displayName: Translation.tr("Sideways"), value: "horizontal" },
                 { displayName: Translation.tr("Up and down"), value: "vertical" },
-                { displayName: Translation.tr("By picture shape"), value: "auto" }
+                { displayName: Translation.tr("By the shape of the image"), value: "auto" }
             ]
         }
         SettingsOption {
@@ -157,8 +159,8 @@ ContentPage {
         SettingsSlider {
             // search: масштаб zoom scale
             icon: "loupe"
-            label: Translation.tr("Wallpaper zoom")
-            note: Translation.tr("How far the picture extends beyond the screen. The more it does, the more it moves")
+            label: Translation.tr("Magnification of the wallpaper")
+            note: Translation.tr("How much larger the image is than the screen. At a higher value, it moves more.")
             from: 100
             to: 200
             value: page.parallax.workspaceZoom * 100

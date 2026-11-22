@@ -1,11 +1,11 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell.Io
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.kit
 
 ContentPage {
     id: page
@@ -18,7 +18,7 @@ ContentPage {
         SettingsChoice {
             // search: штучний інтелект чат gemini ollama local policy
             title: Translation.tr("Assistant in the left sidebar")
-            note: Translation.tr("“Local only” works just with models on this computer (Ollama) and sends nothing to the internet")
+            note: Translation.tr("“Local only” uses models on this computer (Ollama). It does not send data to the internet.")
             currentValue: Config.options.policies.ai
             onSelected: newValue => Config.options.policies.ai = newValue
             options: [
@@ -29,42 +29,41 @@ ContentPage {
         }
         ColumnLayout {
             Layout.fillWidth: true
-            enabled: Config.options.policies.ai !== 0
+            id: promptRow
+            readonly property Reveal reveal: Reveal { row: promptRow; shown: Config.options.policies.ai !== 0 }
             spacing: 6
             ContentSubsection {
                 // search: системний промпт характер стиль відповідей system prompt instructions
                 title: Translation.tr("Instructions for the assistant")
-                note: Translation.tr("It gets them before every conversation. {DISTRO}, {DATETIME} and {WINDOWCLASS} are replaced with the system, the time and the active app.")
+                note: Translation.tr("The assistant gets them before each chat. {DISTRO}, {DATETIME} and {WINDOWCLASS} become the system, the time and the active app.")
             }
-            ScrollView {
+            STextEditor {
+                id: promptArea
                 Layout.fillWidth: true
                 Layout.preferredHeight: 200
-                implicitWidth: 200 // Otherwise it follows the text, which wraps to this width
                 Layout.leftMargin: 8
                 Layout.rightMargin: 8
-                opacity: enabled ? 1 : 0.4
-                MaterialTextArea {
-                    id: promptArea
-                    showLabel: false
-                    placeholderText: Translation.tr("For example: keep answers short")
-                    Accessible.name: Translation.tr("Instructions for the assistant")
-                    readonly property string saved: Config.options.ai.systemPrompt
-                    property bool edited: false
-                    property string draft // While everything is being destroyed, `text` can already be empty
-                    onSavedChanged: if (!edited) text = saved
-                    onTextChanged: {
-                        if (!activeFocus) return;
-                        edited = true;
-                        draft = text;
-                    }
-                    function commit() {
-                        if (!edited) return;
-                        edited = false;
-                        Config.options.ai.systemPrompt = draft;
-                    }
-                    onActiveFocusChanged: if (!activeFocus) commit()
-                    Component.onCompleted: text = saved
-                    Component.onDestruction: commit() // The page or the window closes while typing
+                title: Translation.tr("Instructions for the assistant")
+                prompt: Translation.tr("For example: give short answers")
+                readonly property string saved: Config.options.ai.systemPrompt
+                property bool typed: false
+                property string draft // While everything is being destroyed, `text` can already be empty
+                onSavedChanged: if (!typed) text = saved
+                onEdited: {
+                    if (!activeFocus) return;
+                    typed = true;
+                    draft = text;
+                }
+                function commit(): void {
+                    if (!typed) return;
+                    typed = false;
+                    Config.options.ai.systemPrompt = draft;
+                }
+                Component.onCompleted: text = saved
+                Component.onDestruction: commit() // The page or the window closes while typing
+                Connections { // The editor has an own onActiveFocusChanged
+                    target: promptArea
+                    function onActiveFocusChanged() { if (!promptArea.activeFocus) promptArea.commit(); }
                 }
             }
         }
@@ -85,7 +84,7 @@ ContentPage {
             // search: мова перекладу цільова translator target language
             title: Translation.tr("Translate to")
             enabled: page.languages.length > 0
-            note: enabled ? "" : Translation.tr("translate-shell is not installed")
+            note: enabled ? "" : Translation.tr("Cannot find translate-shell")
             options: page.languageOptions(Translation.tr("System language"), currentValue)
             currentValue: Config.options.language.translator.targetLanguage
             onSelected: newValue => Config.options.language.translator.targetLanguage = newValue
@@ -94,7 +93,7 @@ ContentPage {
             // search: мова оригіналу вихідна translator source language
             title: Translation.tr("Translate from")
             enabled: page.languages.length > 0
-            options: page.languageOptions(Translation.tr("Detect automatically"), currentValue)
+            options: page.languageOptions(Translation.tr("Find automatically"), currentValue)
             currentValue: Config.options.language.translator.sourceLanguage
             onSelected: newValue => Config.options.language.translator.sourceLanguage = newValue
         }
@@ -112,9 +111,9 @@ ContentPage {
         title: Translation.tr("Music recognition")
 
         SettingsSlider {
-            // search: шазам пісня тривалість shazam songrec timeout
+            // search: шазам пісня тривалість shazam songrec timeout слухати listen
             icon: "timer_off"
-            label: Translation.tr("Listen for up to")
+            label: Translation.tr("Maximum time to listen")
             from: 10
             to: 100
             stepSize: 2
@@ -123,9 +122,9 @@ ContentPage {
             onCommitted: newValue => Config.options.musicRecognition.timeout = newValue
         }
         SettingsSlider {
-            // search: шазам пісня інтервал shazam songrec interval
+            // search: шазам пісня інтервал shazam songrec interval впізнати кожні recognize every
             icon: "av_timer"
-            label: Translation.tr("Try to recognize every")
+            label: Translation.tr("Time between attempts")
             from: 2
             to: 10
             stepSize: 1
@@ -142,7 +141,7 @@ ContentPage {
         SettingsChoice {
             // search: booru weeb anime картинки шпалери konachan
             title: Translation.tr("Anime images")
-            note: Translation.tr("A tab in the left sidebar that searches booru sites, and buttons for random anime wallpapers. “Hidden” removes the buttons and the tab name, but you can still swipe to the tab.")
+            note: Translation.tr("Adds a tab to the left sidebar for images from booru sites. It also adds buttons for random anime wallpapers. “Hidden” removes the buttons and the tab name. You can still swipe to the tab.")
             currentValue: Config.options.policies.weeb
             onSelected: newValue => Config.options.policies.weeb = newValue
             options: [
@@ -155,9 +154,9 @@ ContentPage {
             // search: юзер агент user agent браузер networking
             title: Translation.tr("User agent")
             wide: true
-            hint: Translation.tr("How the shell introduces itself when it downloads images and website icons. Some sites refuse unknown apps.")
+            hint: Translation.tr("The name that the shell gives when it downloads images and website icons. Some sites do not accept unknown apps.")
             value: Config.options.networking.userAgent
-            check: text => /[\r\n]/.test(text) ? Translation.tr("It must be a single line") : ""
+            check: text => /[\r\n]/.test(text) ? Translation.tr("Enter only one line") : ""
             onEdited: newValue => Config.options.networking.userAgent = newValue
         }
     }

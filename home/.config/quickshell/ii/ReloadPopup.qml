@@ -1,168 +1,116 @@
 import QtQuick
-import QtQuick.Layouts
-import Qt5Compat.GraphicalEffects
 import Quickshell
 import Quickshell.Wayland
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.services
+import qs.kit
 
+/**
+ * Says that the files of the shell were loaded again, or why they were not.
+ */
 Scope {
-	id: root
-	property bool failed;
-	property string errorString;
+    id: root
+    property bool failed
+    property string errorString
 
-	// Connect to the Quickshell global to listen for the reload signals.
-	Connections {
-		target: Quickshell
+    Connections {
+        target: Quickshell
+        function onReloadCompleted() {
+            root.failed = false;
+            root.errorString = "";
+            popupLoader.loading = true;
+        }
+        function onReloadFailed(error: string) {
+            popupLoader.active = false; // Any earlier popup
+            root.failed = true;
+            root.errorString = error;
+            popupLoader.loading = true;
+        }
+    }
 
-		function onReloadCompleted() {
-			root.failed = false;
-			popupLoader.loading = true;
-		}
+    LazyLoader { // It isn't needed most of the time
+        id: popupLoader
 
-		function onReloadFailed(error: string) {
-			// Close any existing popup before making a new one.
-			popupLoader.active = false;
+        PanelWindow {
+            id: popup
+            exclusiveZone: 0
+            anchors.top: true
+            margins.top: 12
+            implicitWidth: card.width
+            implicitHeight: card.height
+            WlrLayershell.namespace: "quickshell:reloadPopup"
+            color: "transparent"
 
-			root.failed = true;
-			root.errorString = error;
-			popupLoader.loading = true;
-		}
-	}
+            Rectangle {
+                id: card
+                width: Math.min(content.implicitWidth + 32, (popup.screen?.width ?? 1280) - 80)
+                height: content.height + 28
+                radius: Theme.radius.sheet
+                color: Appearance.glass.barPopups.color
+                border.width: 1
+                border.color: Appearance.colors.colLayer0Border
+                Accessible.role: Accessible.AlertMessage
+                Accessible.name: title.text
 
-	// Keep the popup in a loader because it isn't needed most of the time
-	LazyLoader {
-		id: popupLoader
-
-		PanelWindow {
-			id: popup
-
-			exclusiveZone: 0
-			anchors.top: true
-			margins.top: 0
-
-			implicitWidth: rect.width + shadow.radius * 2
-			implicitHeight: rect.height + shadow.radius * 2
-
-			WlrLayershell.namespace: "quickshell:reloadPopup"
-
-			// color blending is a bit odd as detailed in the type reference.
-			color: "transparent"
-
-			Rectangle {
-				id: rect
-				anchors.centerIn: parent
-				readonly property color colText: Appearance.apple ? Appearance.colors.colOnLayer0 : failed ? "#ff93000A" : "#ff0C1F13"
-				color: Appearance.apple ? Appearance.colors.colLayer0 : failed ?  "#ffe99195" : "#ffD1E8D5"
-				border.width: Appearance.apple ? 1 : 0
-				border.color: Appearance.colors.colLayer0Border
-
-				implicitHeight: layout.implicitHeight + 30
-				implicitWidth: layout.implicitWidth + 30
-				radius: Appearance.apple ? Appearance.rounding.large : 12
-
-				GlassRim {}
-
-				// Fills the whole area of the rectangle, making any clicks go to it,
-				// which dismiss the popup.
-				MouseArea {
-					id: mouseArea
-					anchors.fill: parent
-					onPressed: {
-						popupLoader.active = false
-					}
-
-					// makes the mouse area track mouse hovering, so the hide animation
-					// can be paused when hovering.
-					hoverEnabled: true
-				}
-
-				ColumnLayout {
-					id: layout
-					spacing: 10
-					anchors {
-						top: parent.top
-						topMargin: 10
-						horizontalCenter: parent.horizontalCenter
-					}
-
-					Text {
-						renderType: Text.NativeRendering
-						font.family: Appearance.apple ? Appearance.font.family.main : "Google Sans Flex"
-						font.pointSize: 14
-						text: root.failed ? "Quickshell: Reload failed" : "Quickshell reloaded"
-						color: rect.colText
-					}
-
-					Text {
-						renderType: Text.NativeRendering
-						font.family: "JetBrains Mono NF"
-						font.pointSize: 11
-						text: root.errorString
-						color: rect.colText
-						// When visible is false, it also takes up no space.
-						visible: root.errorString != ""
-					}
-				}
-
-				// A progress bar on the bottom of the screen, showing how long until the
-				// popup is removed.
-				Rectangle {
-					z: 2
-					id: bar
-					color: !Appearance.apple ? rect.colText : failed ? Appearance.colors.colError : Appearance.colors.colPrimary
-					anchors.bottom: parent.bottom
-					anchors.left: parent.left
-					anchors.margins: 10
-					height: 5
-					radius: 9999
-
-					PropertyAnimation {
-						id: anim
-						target: bar
-						property: "width"
-						from: rect.width - bar.anchors.margins * 2
-						to: 0
-						duration: failed ? 10000 : 1000
-						onFinished: popupLoader.active = false
-
-						// Pause the animation when the mouse is hovering over the popup,
-						// so it stays onscreen while reading. This updates reactively
-						// when the mouse moves on and off the popup.
-						paused: mouseArea.containsMouse
-					}
-				}
-				// Its bg
-				Rectangle {
-					z: 1
-					id: bar_bg
-					color: Appearance.apple ? Appearance.colors.colSecondaryContainer : failed ? "#30af1b25" : "#4027643e"
-					anchors.bottom: parent.bottom
-					anchors.left: parent.left
-					anchors.margins: 10
-					height: 5
-					radius: 9999
-					width: rect.width - bar.anchors.margins * 2
-				}
-
-				// We could set `running: true` inside the animation, but the width of the
-				// rectangle might not be calculated yet, due to the layout.
-				// In the `Component.onCompleted` event handler, all of the component's
-				// properties and children have been initialized.
-				Component.onCompleted: anim.start()
-			}
-
-			DropShadow {
-				id: shadow
-				visible: !Appearance.apple // It would show through the glass
-                anchors.fill: rect
-                horizontalOffset: 0
-                verticalOffset: 2
-                radius: 6
-                samples: radius * 2 + 1 // Ideally should be 2 * radius + 1, see qt docs
-                color: "#44000000"
-                source: rect
+                GlassRim {}
+                MouseArea { // A click anywhere closes it, the pointer over it keeps it open to be read
+                    id: mouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    onPressed: popupLoader.active = false
+                }
+                Column {
+                    id: content
+                    x: 16
+                    y: 14
+                    width: card.width - 32
+                    spacing: 10
+                    Row {
+                        spacing: 8
+                        SIcon {
+                            anchors.verticalCenter: parent.verticalCenter
+                            name: root.failed ? "error" : "check_circle"
+                            size: 20
+                            filled: true
+                            color: root.failed ? Theme.destructive : Theme.success
+                        }
+                        SText {
+                            id: title
+                            text: root.failed ? Translation.tr("Cannot reload the shell") : Translation.tr("Shell reloaded")
+                            style: "title3"
+                            emphasized: true
+                        }
+                    }
+                    SText {
+                        visible: text !== ""
+                        width: Math.min(implicitWidth, parent.width)
+                        text: root.errorString
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        font.family: Theme.monoFamily
+                    }
+                    Rectangle { // Time until it closes by itself
+                        width: parent.width
+                        height: 4
+                        radius: 2
+                        color: Theme.track
+                        Rectangle {
+                            id: left
+                            height: parent.height
+                            radius: 2
+                            color: root.failed ? Theme.destructive : Theme.accent
+                            NumberAnimation on width {
+                                from: content.width
+                                to: 0
+                                duration: root.failed ? 10000 : 1000
+                                paused: running && mouse.containsMouse
+                                onFinished: popupLoader.active = false
+                            }
+                        }
+                    }
+                }
             }
-		}
-	}
+        }
+    }
 }

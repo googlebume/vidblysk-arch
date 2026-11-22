@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 import QtMultimedia
 import Quickshell
@@ -7,6 +6,7 @@ import Quickshell.Io
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.kit
 
 // Налаштування вебкамери через v4l2-ctl. Значення зберігаються в ~/.config/camera-tune.conf
 // і застосовуються при вході скриптом ~/.local/bin/camera-tune (exec-once у hypr/custom/execs.conf).
@@ -25,6 +25,7 @@ ContentPage {
     property var writeQueue: [] // записи в камеру строго по черзі: інакше старіша команда може виконатися пізніше за новішу
     property int writeSerial: 0 // зростає з кожною локальною зміною; читання, почате до неї, застаріле
     property int readSerial: 0
+    property bool preview: false
     property bool glareAuto: true // режим служби camera-glare-auto, з ~/.config/camera-glare.conf
     readonly property string home: Quickshell.env("HOME")
     readonly property string confPath: `${home}/.config/camera-tune.conf`
@@ -278,137 +279,59 @@ ContentPage {
         return best ?? cameraDevice.videoFormats[0];
     }
 
-    component ValueSlider: RowLayout {
-        id: sliderRow
-        property string label
-        property string icon
-        property real value
-        property real from: 0
-        property real to: 1
-        property real step: 1
-        property real def: from
-        property string suffix: ""
-        property string valueText: "" // якщо задано — показується замість числа
-        signal userMoved(int value)
-        opacity: enabled ? 1 : 0.4
-        spacing: 10
-        Layout.leftMargin: 8
-        Layout.rightMargin: 8
-
-        OptionalMaterialSymbol {
-            icon: sliderRow.icon
-            iconSize: Appearance.font.pixelSize.larger
-        }
-        StyledText {
-            Layout.preferredWidth: 150
-            text: sliderRow.label
-            color: Appearance.colors.colOnSecondaryContainer
-        }
-        StyledSlider {
-            configuration: StyledSlider.Configuration.XS
-            usePercentTooltip: false
-            from: sliderRow.from
-            to: sliderRow.to
-            stepSize: sliderRow.step
-            snapMode: Slider.SnapAlways
-            stopIndicatorValues: [sliderRow.def]
-            value: sliderRow.value
-            onMoved: sliderRow.userMoved(Math.round(value))
-        }
-        StyledText {
-            Layout.preferredWidth: 72
-            horizontalAlignment: Text.AlignRight
-            text: sliderRow.valueText || (Math.round(sliderRow.value) + sliderRow.suffix)
-            color: Appearance.colors.colSubtext
-        }
-    }
-
-    component CtrlSlider: ValueSlider {
+    component CtrlSlider: SettingsSlider {
         required property string name
         readonly property var c: page.ctrls[name]
         visible: c !== undefined
         enabled: c !== undefined && !c.inactive
         from: c?.min ?? 0
         to: c?.max ?? 1
-        step: c?.step ?? 1
-        def: c?.def ?? 0
+        stepSize: c?.step || 1
+        usual: c?.def
+        format: v => `${Math.round(v)}`
         value: c?.value ?? 0
-        onUserMoved: v => page.queueCtrl(name, v)
+        onEdited: newValue => page.queueCtrl(name, Math.round(newValue))
     }
 
-    // Як ConfigSwitch, але стан завжди береться ззовні (з камери), а не з власного checked
-    component StateSwitch: RippleButton {
-        id: switchRow
-        property string buttonIcon
-        property bool on
-        Layout.fillWidth: true
-        implicitHeight: contentItem.implicitHeight + (Appearance.apple ? 2 : 8) * 2
-        verticalPadding: Appearance.apple ? 2 : padding
-        font.pixelSize: Appearance.font.pixelSize.small
-        font.family: Appearance.apple ? Appearance.font.family.main : Qt.application.font.family
-        font.variableAxes: Appearance.apple ? Appearance.font.variableAxes.main : ({})
-
-        contentItem: RowLayout {
-            spacing: 10
-            OptionalMaterialSymbol {
-                icon: switchRow.buttonIcon
-                iconSize: Appearance.font.pixelSize.larger
-            }
-            StyledText {
-                Layout.fillWidth: true
-                wrapMode: Appearance.apple ? Text.WordWrap : Text.NoWrap
-                text: switchRow.text
-                font: switchRow.font
-                color: Appearance.colors.colOnSecondaryContainer
-            }
-            StyledSwitch {
-                down: switchRow.down
-                Layout.fillWidth: false
-                checked: switchRow.on
-                onClicked: {
-                    checked = Qt.binding(() => switchRow.on);
-                    switchRow.clicked();
-                }
-            }
-        }
-    }
-
-    component CtrlSwitch: StateSwitch {
+    component CtrlSwitch: SettingsSwitch {
         required property string name
         property int onValue: 1
         property int offValue: 0
         readonly property var c: page.ctrls[name]
         visible: c !== undefined
-        on: c?.value === onValue
-        onClicked: page.setNow(name, on ? offValue : onValue)
+        value: c?.value === onValue
+        onEdited: newValue => page.setNow(name, newValue ? onValue : offValue)
     }
 
     ContentSection {
         icon: "photo_camera"
         title: page.cameraName.length > 0 ? page.cameraName : Translation.tr("Camera")
 
-        StyledText {
+        SettingsWait {
+            visible: page.device.length === 0 && readProc.running
+            text: Translation.tr("Wait…")
+        }
+        SContentUnavailable {
             visible: page.device.length === 0 && !readProc.running
-            Layout.leftMargin: 8
-            Layout.fillWidth: Appearance.apple
-            wrapMode: Appearance.apple ? Text.WordWrap : Text.NoWrap
-            text: Translation.tr("No camera found (v4l-utils and a camera with brightness controls are needed)")
-            color: Appearance.colors.colSubtext
+            Layout.fillWidth: true
+            icon: "no_photography"
+            title: Translation.tr("No camera found")
+            description: Translation.tr("Connect a camera that has brightness control. Install v4l-utils.")
         }
 
-        ConfigSwitch {
-            id: previewSwitch
+        SettingsSwitch {
             visible: page.device.length > 0
             buttonIcon: "videocam"
             service: true
-            text: Translation.tr("Live preview")
-            checked: false
+            text: Translation.tr("Live view")
+            value: page.preview
+            onEdited: newValue => page.preview = newValue
         }
 
         Rectangle {
-            visible: previewSwitch.checked
+            visible: page.preview
             Layout.fillWidth: true
-            Layout.preferredHeight: Appearance.apple ? width * 9 / 16 : 338 // 16:9 при ширині сторінки 600
+            Layout.preferredHeight: width * 9 / 16 // 16:9 при ширині сторінки 600
             radius: Appearance.rounding.normal
             color: Appearance.colors.colLayer1
             clip: true
@@ -420,7 +343,7 @@ ContentPage {
             CaptureSession {
                 camera: Camera {
                     id: camera
-                    active: previewSwitch.checked
+                    active: page.preview
                     cameraDevice: {
                         for (const d of mediaDevices.videoInputs)
                             if (d.id == page.device)
@@ -441,7 +364,7 @@ ContentPage {
             StyledText {
                 anchors.centerIn: parent
                 visible: camera.error !== Camera.NoError
-                text: Translation.tr("The camera is in use by another app, such as Meet.\nThe settings still apply: see the result there.")
+                text: Translation.tr("Another app uses the camera, for example Meet.\nThe settings still work. You can see the result in that app.")
                 horizontalAlignment: Text.AlignHCenter
                 color: Appearance.colors.colSubtext
             }
@@ -453,10 +376,26 @@ ContentPage {
         icon: "tune"
         title: Translation.tr("Image")
 
-        CtrlSlider { name: "contrast"; label: Translation.tr("Contrast"); icon: "contrast" }
-        CtrlSlider { name: "saturation"; label: Translation.tr("Saturation"); icon: "palette" }
-        CtrlSlider { name: "sharpness"; label: Translation.tr("Sharpness"); icon: "deblur" }
-        CtrlSlider { name: "hue"; label: Translation.tr("Hue"); icon: "colorize" }
+        CtrlSlider {
+            name: "contrast"
+            label: Translation.tr("Contrast")
+            icon: "contrast"
+        }
+        CtrlSlider {
+            name: "saturation"
+            label: Translation.tr("Saturation")
+            icon: "palette"
+        }
+        CtrlSlider {
+            name: "sharpness"
+            label: Translation.tr("Sharpness")
+            icon: "deblur"
+        }
+        CtrlSlider {
+            name: "hue"
+            label: Translation.tr("Hue")
+            icon: "colorize"
+        }
     }
 
     ContentSection {
@@ -467,24 +406,24 @@ ContentPage {
         ContentSubsection {
             visible: page.ctrls.gamma !== undefined
             title: Translation.tr("Glare protection")
-            tooltip: Translation.tr("Strength: from −100 (lighter) through 0 (standard) to +100 (darker).\nGamma is used first, then brightness beyond its range.\nAutomatic: during a call the camera-glare-auto service sets the strength by how bright the face is\n(works when Chrome gets the camera through PipeWire). Moving the slider switches to manual.\nBacklight compensation, which brightens the face, is off meanwhile.")
+            tooltip: Translation.tr("The range is from −100 (lighter) to +100 (darker). The standard value is 0.\nThe shell changes the gamma first, then the brightness.\nAutomatic: during a call, the camera-glare-auto service sets the strength for the brightness of the face.\nThis works when Chrome uses the camera through PipeWire. Move the slider to set the strength manually.\nBacklight compensation is off during this time.")
 
-            StateSwitch {
+            SettingsSwitch {
                 buttonIcon: "brightness_auto"
                 text: Translation.tr("Automatic")
-                on: page.glareAuto
-                onClicked: page.setGlareAuto(!page.glareAuto)
+                value: page.glareAuto
+                onEdited: newValue => page.setGlareAuto(newValue)
             }
-            ValueSlider {
-                opacity: page.glareAuto ? 0.6 : 1
-                label: page.glareAuto ? Translation.tr("Strength (automatic)") : Translation.tr("Strength (manual)")
+            SettingsSlider {
                 icon: "tonality"
+                label: page.glareAuto ? Translation.tr("Strength (automatic)") : Translation.tr("Strength (manual)")
                 from: -100
                 to: 100
-                def: 0
-                valueText: page.glareAuto ? Translation.tr("auto %1").arg(page.signed(page.glareStrength)) : page.signed(page.glareStrength)
+                valueWidth: 76
+                tint: page.glareAuto ? Theme.label3 : Theme.accent
+                format: v => page.glareAuto ? Translation.tr("auto %1").arg(page.signed(Math.round(v))) : page.signed(Math.round(v))
                 value: page.glareStrength
-                onUserMoved: v => page.setGlareManual(v)
+                onEdited: newValue => page.setGlareManual(newValue)
             }
         }
 
@@ -493,7 +432,11 @@ ContentPage {
             buttonIcon: "wb_auto"
             text: Translation.tr("Automatic white balance")
         }
-        CtrlSlider { name: "white_balance_temperature"; label: Translation.tr("Temperature, K"); icon: "thermostat" }
+        CtrlSlider {
+            name: "white_balance_temperature"
+            label: Translation.tr("Temperature, K")
+            icon: "thermostat"
+        }
 
         CtrlSwitch {
             name: "auto_exposure"
@@ -502,37 +445,40 @@ ContentPage {
             onValue: 3  // Aperture Priority
             offValue: 1 // Manual
         }
-        CtrlSlider { name: "exposure_time_absolute"; label: Translation.tr("Shutter speed"); icon: "shutter_speed" }
+        CtrlSlider {
+            name: "exposure_time_absolute"
+            label: Translation.tr("Shutter speed")
+            icon: "shutter_speed"
+        }
 
         CtrlSwitch {
             name: "exposure_dynamic_framerate"
             buttonIcon: "slow_motion_video"
-            text: Translation.tr("Lower the frame rate in the dark (brighter, but blurs motion)")
+            // search: знижувати fps розмазує lower
+            text: Translation.tr("Decrease the frame rate in the dark. The image is brighter, but motion is less clear.")
         }
 
-        ContentSubsection {
+        SettingsChoice {
             visible: page.ctrls.power_line_frequency !== undefined
             title: Translation.tr("Mains frequency")
-            tooltip: Translation.tr("Removes flickering bands caused by lamps. 50 Hz in Ukraine and the rest of Europe.")
-
-            ConfigSelectionArray {
-                currentValue: page.ctrls.power_line_frequency?.value
-                onSelected: v => page.setNow("power_line_frequency", v)
-                options: (page.ctrls.power_line_frequency?.menu ?? []).map(o => ({
-                    displayName: o.value === 0 ? Translation.tr("Off") : Translation.tr(o.displayName),
-                    value: o.value
-                }))
-            }
+            tooltip: Translation.tr("Removes the bands that lamps cause. In Ukraine and the rest of Europe, select 50 Hz.")
+            currentValue: page.ctrls.power_line_frequency?.value
+            onSelected: newValue => page.setNow("power_line_frequency", newValue)
+            options: (page.ctrls.power_line_frequency?.menu ?? []).map(o => ({
+                displayName: o.value === 0 ? Translation.tr("Off") : Translation.tr(o.displayName),
+                value: o.value
+            }))
         }
 
-        RippleButtonWithIcon {
+        ConfirmButton {
             Layout.fillWidth: true
-            Layout.topMargin: 8
-            buttonRadius: Appearance.rounding.small
-            materialIcon: "restart_alt"
-            mainText: Translation.tr("Restore factory settings")
-            enabled: !resetProc.running
-            onClicked: resetProc.running = true
+            // search: скинути reset
+            text: Translation.tr("Restore factory settings")
+            question: Translation.tr("Restore the factory settings of the camera?")
+            details: Translation.tr("You will lose your image and exposure settings.")
+            confirmText: Translation.tr("Restore")
+            working: resetProc.running
+            onConfirmed: resetProc.running = true
         }
     }
 }

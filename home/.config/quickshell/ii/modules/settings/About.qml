@@ -8,6 +8,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
+import qs.kit
 
 ContentPage {
     id: page
@@ -15,6 +16,7 @@ ContentPage {
 
     property var info: null // See scripts/system_info.py
     Process {
+        id: infoProc
         running: true
         command: [Quickshell.shellPath("scripts/system_info.py")]
         stdout: StdioCollector {
@@ -38,6 +40,10 @@ ContentPage {
         return [days ? Translation.tr("%1 d").arg(days) : "", hours ? Translation.tr("%1 h").arg(hours) : "", days ? "" : Translation.tr("%1 min").arg(minutes)].filter(part => part).join(" ");
     }
 
+    readonly property var openLink: url => { // In the browser chosen in Settings
+        Launch.open(url.toString());
+        return true;
+    }
     function diskSpace(disk: var): string {
         return Translation.tr("%1 free of %2").arg(page.gigabytes(disk.free)).arg(page.gigabytes(disk.total));
     }
@@ -71,9 +77,9 @@ ContentPage {
                 page.checkedAt = parseInt(lines[1]) * 1000;
                 page.updatesError = "";
             } else if (code === 127) {
-                page.updatesError = Translation.tr("checkupdates is not installed (package pacman-contrib)");
+                page.updatesError = Translation.tr("Cannot find checkupdates. Install the pacman-contrib package.");
             } else if (online) {
-                page.updatesError = Translation.tr("Couldn't check. Is there an internet connection?");
+                page.updatesError = Translation.tr("Cannot find updates. Make sure that the internet connection works.");
             }
         }
     }
@@ -84,9 +90,9 @@ ContentPage {
     }
     function checkedText(): string {
         const date = new Date(page.checkedAt), now = DateTime.clock.date;
-        const time = Qt.locale().toString(date, page.timeFormat);
-        return date.toDateString() === now.toDateString() ? Translation.tr("Checked today at %1").arg(time)
-            : Translation.tr("Checked on %1 at %2").arg(Qt.locale().toString(date, Config.options.time.shortDateFormat)).arg(time);
+        const time = Translation.locale.toString(date, page.timeFormat);
+        return date.toDateString() === now.toDateString() ? Translation.tr("Last check: today at %1").arg(time)
+            : Translation.tr("Last check: %1 at %2").arg(Translation.locale.toString(date, Config.options.time.shortDateFormat)).arg(time);
     }
     readonly property string timeFormat: Config.options.time.format
 
@@ -145,21 +151,21 @@ ContentPage {
         DeviceRow {
             icon: page.updates === 0 ? "check" : "deployed_code_update"
             active: page.updates > 0
-            name: checker.running && checker.online ? Translation.tr("Checking…") : page.updates < 0 ? Translation.tr("Not checked yet")
+            name: checker.running && checker.online ? Translation.tr("Checking…") : page.updates < 0 ? Translation.tr("Not checked")
                 : page.updates === 0 ? Translation.tr("The system is up to date") : Translation.tr("Updates available: %1").arg(page.updates)
             error: page.updatesError !== ""
             status: page.updatesError || (page.checkedAt > 0 ? page.checkedText() : "")
-            DialogButton {
+            SButton {
                 // search: оновлення пакунки pacman updates check
-                enabled: !checker.running
-                buttonText: Translation.tr("Check")
-                onClicked: page.checkUpdates()
+                working: checker.running
+                text: Translation.tr("Find updates")
+                onTriggered: page.checkUpdates()
             }
-            DialogButton {
+            SButton {
                 // search: встановити оновлення pacman upgrade install updates
-                primary: page.updates > 0
-                buttonText: Translation.tr("Update…")
-                onClicked: Launch.shell(Config.options.apps.update)
+                buttonStyle: page.updates > 0 ? "borderedProminent" : "bordered"
+                text: Translation.tr("Update…")
+                onTriggered: Launch.shell(Config.options.apps.update)
             }
         }
     }
@@ -168,14 +174,18 @@ ContentPage {
         icon: "computer"
         title: Translation.tr("Computer")
 
+        SettingsWait {
+            visible: infoProc.running
+            text: Translation.tr("Wait…")
+        }
         Fact {
             // search: cpu процесор processor intel amd
             label: Translation.tr("Processor")
             value: page.info ? Translation.tr("%1 (threads: %2)").arg(page.info.processor).arg(page.info.cores) : ""
         }
         Fact {
-            // search: відеокарта gpu graphics video card
-            label: Translation.tr("Graphics")
+            // search: відеокарта gpu graphics video card графіка graphics
+            label: Translation.tr("Graphics card")
             value: page.info?.graphics.join("\n") ?? ""
         }
         Fact {
@@ -200,14 +210,14 @@ ContentPage {
                     label: Translation.tr("Disk")
                     value: (disk.modelData.mount === "/" ? "" : `${disk.modelData.mount}: `) + page.diskSpace(disk.modelData)
                 }
-                StyledProgressBar {
+                SProgressView {
                     readonly property real used: 1 - disk.modelData.free / disk.modelData.total
                     Layout.fillWidth: true
                     Layout.leftMargin: 8
                     Layout.rightMargin: 8
                     value: used
-                    highlightColor: used > 0.9 ? Appearance.colors.colError : Appearance.colors.colPrimary
-                    Accessible.name: Translation.tr("Disk space used")
+                    tint: used > 0.9 ? Theme.destructive : Theme.accent
+                    Accessible.name: Translation.tr("Used disk space")
                 }
             }
         }
@@ -215,7 +225,7 @@ ContentPage {
             // search: диспетчер завдань процеси навантаження task manager system monitor processes
             icon: "monitoring"
             label: Translation.tr("System monitor")
-            note: Translation.tr("Apps, processes and the current load")
+            note: Translation.tr("Apps, processes and the load")
             onClicked: Launch.shell(Config.options.apps.taskManager)
         }
     }
@@ -240,37 +250,23 @@ ContentPage {
             value: page.info?.quickshell ?? ""
         }
         Fact {
-            // search: аптайм скільки працює uptime
-            label: Translation.tr("Time since restart")
+            // search: аптайм скільки працює uptime перезавантаження
+            label: Translation.tr("Time since the last restart")
             value: page.info ? page.duration(page.info.uptime) : ""
         }
-        DialogButton {
-            // search: копіювати характеристики copy system info specs
-            id: copyButton
-            property bool copied: false
+        SCopyButton {
+            // search: копіювати характеристики copy system info specs відомості
             Layout.alignment: Qt.AlignRight
             Layout.rightMargin: 8
-            enabled: page.info !== null
-            buttonText: Translation.tr("Copy details")
-            onClicked: {
+            text: Translation.tr("Copy the details")
+            value: {
                 const i = page.info;
-                Quickshell.clipboardText = [
-                    i.model, `${Translation.tr("Processor")}: ${i.processor}`, `${Translation.tr("Graphics")}: ${i.graphics.join(", ")}`,
+                return !i ? "" : [
+                    i.model, `${Translation.tr("Processor")}: ${i.processor}`, `${Translation.tr("Graphics card")}: ${i.graphics.join(", ")}`,
                     `${Translation.tr("Memory")}: ${Translation.tr("%1 GB").arg(page.decimal(i.memory / 1073741824))}`,
                     ...i.disks.map(disk => `${Translation.tr("Disk")} ${disk.mount}: ${page.diskSpace(disk)}`),
                     `${SystemInfo.distroName}, Linux ${i.kernel}`, `Hyprland ${i.hyprland}, Quickshell ${i.quickshell}`
                 ].join("\n");
-                copied = true;
-                copiedTimer.restart();
-            }
-            Timer {
-                id: copiedTimer
-                interval: 2000
-                onTriggered: copyButton.copied = false
-            }
-            Binding {
-                when: copyButton.copied
-                copyButton.buttonText: Translation.tr("Copied")
             }
         }
     }
@@ -282,13 +278,14 @@ ContentPage {
             Layout.fillWidth: true
             Layout.leftMargin: 8
             Layout.rightMargin: 8
-            spacing: 6
+            spacing: 16
             Repeater {
                 model: links.entries.filter(entry => entry.url)
-                DialogButton {
+                SLink {
                     required property var modelData
-                    buttonText: modelData.name
-                    onClicked: Launch.open(modelData.url)
+                    text: modelData.name
+                    destination: modelData.url
+                    openURL: page.openLink
                 }
             }
         }
@@ -318,10 +315,11 @@ ContentPage {
             icon: "person"
             name: "googlebume"
             status: Translation.tr("Author of Vidblysk")
-            DialogButton {
+            SLink {
                 // search: автор розробник author developer googlebume github
-                buttonText: "GitHub"
-                onClicked: Launch.open("https://github.com/googlebume")
+                text: "GitHub"
+                destination: "https://github.com/googlebume"
+                openURL: page.openLink
             }
         }
         Links {
@@ -340,7 +338,7 @@ ContentPage {
         title: Translation.tr("License")
 
         SettingsNote { // The notices of other authors are in NOTICE.md
-            text: "© 2026 googlebume\n" + Translation.tr("This is free software: you may use, change and share it under the terms of GPL-3.0. It comes with no warranty.")
+            text: "© 2026 googlebume\n" + Translation.tr("This is free software. You can use, change and share it under the terms of GPL-3.0. There is no warranty.")
         }
         Links {
             // search: ліцензія авторські права гарантія license copyright gpl warranty

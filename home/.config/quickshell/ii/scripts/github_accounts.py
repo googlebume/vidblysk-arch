@@ -57,9 +57,9 @@ def run(*args, stdin=None):
         return subprocess.run(args, env=env, text=True, capture_output=True, timeout=30,
                               **({"input": stdin} if stdin is not None else {"stdin": subprocess.DEVNULL}))
     except subprocess.TimeoutExpired:
-        raise Failure("%1 doesn't respond", args[0])
+        raise Failure("%1 does not respond", args[0])
     except OSError as e:
-        raise Failure("Couldn't start %1: %2", args[0], e.strerror)
+        raise Failure("Cannot start %1: %2", args[0], e.strerror)
 
 
 def gh(*args, stdin=None):
@@ -124,7 +124,7 @@ def gh_accounts():
     try:
         entries = json.loads(out.stdout)["hosts"].get(HOST) or []
     except (ValueError, KeyError, AttributeError):
-        raise Failure("gh didn't list the accounts: %1", clean(out.stderr))
+        raise Failure("gh did not show the accounts: %1", clean(out.stderr))
     accounts = []
     for entry in entries:
         source, error = entry.get("tokenSource", ""), entry.get("error", "")
@@ -160,7 +160,7 @@ def snapshot(accounts, data):
 def gh_switch(login):
     out = gh("auth", "switch", "--hostname", HOST, "--user", login)
     if out.returncode:
-        raise Failure("gh didn't switch the account: %1", clean(out.stderr))
+        raise Failure("gh did not change the account: %1", clean(out.stderr))
 
 
 # --- git ---
@@ -174,7 +174,7 @@ def git_set(key, value):
     args = ("--replace-all", key, value) if value is not None else ("--unset-all", key)
     out = run("git", "config", "--global", *args)
     if out.returncode and not (value is None and out.returncode == 5):  # 5: there was nothing to unset
-        raise Failure("Couldn't change %1 in the git settings: %2", key, clean(out.stderr))
+        raise Failure("Cannot change %1 in the git settings: %2", key, clean(out.stderr))
 
 
 # --- SSH ---
@@ -203,14 +203,14 @@ def ssh_apply(key):
         if key and not re.search(rb"(?mi)^[ \t]*Include[ \t].*github-account\.conf", config):
             write_file(SSH_CONFIG, INCLUDE.encode() + b"\n" + config)
     except OSError as e:
-        raise Failure("Couldn't write the SSH settings: %1", e.strerror)
+        raise Failure("Cannot write the SSH settings: %1", e.strerror)
     if key:
         out = run("ssh", "-G", f"git@{HOST}")
         files = re.findall(r"(?m)^identityfile (.*)$", out.stdout)
         if out.returncode:
-            raise Failure("SSH didn't accept the settings: %1", clean(out.stderr))
+            raise Failure("SSH did not accept the settings: %1", clean(out.stderr))
         if not files or os.path.expanduser(files[0]) != os.path.expanduser(key):
-            raise Failure("SSH uses another key: a rule in ~/.ssh/config takes precedence over the Include line")
+            raise Failure("SSH uses a different key. A rule in ~/.ssh/config is before the Include line.")
     return old != account_conf(key)
 
 
@@ -231,7 +231,7 @@ def ssh_drop_shared():
     if control("check"):
         control("exit")
         if control("check"):
-            raise Failure("Couldn't close the previous SSH connection to GitHub")
+            raise Failure("Cannot close the previous SSH connection to GitHub")
 
 
 # --- Actions ---
@@ -241,7 +241,7 @@ def apply(login, previous, data):
     target = record(data, login)
     key = target.get("key", "")
     if key and not os.path.isfile(os.path.expanduser(key)):
-        raise Failure("The key %1 doesn't exist. Choose another one in the account settings", key)
+        raise Failure("There is no key %1. Select a different key in the account settings.", key)
     undo = []
     try:
         if login != previous:
@@ -268,16 +268,16 @@ def apply(login, previous, data):
                 step()
             except (Failure, OSError) as e2:
                 failed.append(e2.message if isinstance(e2, Failure) else e2.strerror)
-        error = e if isinstance(e, Failure) else Failure("Couldn't save the changes: %1", e.strerror)
+        error = e if isinstance(e, Failure) else Failure("Cannot save the changes: %1", e.strerror)
         if failed:
-            error = Failure("%1. The previous state was not fully restored: %2", error.message, failed)
+            error = Failure("%1. Some of the previous settings are not restored: %2", error.message, failed)
         raise error
 
 
 def find(accounts, login):
     account = next((a for a in accounts if a["login"] == login), None)
     if not account:
-        raise Failure("The account %1 is no longer in gh", login)
+        raise Failure("The account %1 is not in gh", login)
     return account
 
 
@@ -290,7 +290,7 @@ def mark_active(accounts, login):
 def switch(login):
     accounts = gh_accounts()
     if find(accounts, login)["state"] == "invalid":
-        raise Failure("The session of %1 is no longer valid. Sign in again", login, code="invalid")
+        raise Failure("The session of %1 is not valid. Sign in again.", login, code="invalid")
     data = load()
     apply(login, active_of(accounts), data)
     return snapshot(mark_active(accounts, login), data)
@@ -299,9 +299,9 @@ def switch(login):
 def edit(login, values):
     values = {k: str(values.get(k, "")).strip() for k in FIELDS}
     if any(re.search(r"[\x00-\x1f<>\"]", v) for v in values.values()):
-        raise Failure("The name, email and path can't contain quotes, angle brackets or line breaks")
+        raise Failure("The name, email and path must not contain quotation marks, angle brackets or line breaks")
     if values["email"] and not re.fullmatch(r"\S+@\S+", values["email"]):
-        raise Failure("Check the email: it should look like name@example.com")
+        raise Failure("The email is not correct. Example: name@example.com")
     accounts = gh_accounts()
     find(accounts, login)
     data = load()
@@ -323,7 +323,7 @@ def noreply(login):
     # A public profile has the id, so the token of that account isn't needed
     out = gh("api", "--hostname", HOST, f"users/{login}", "--jq", ".id")
     if out.returncode or not out.stdout.strip().isdigit():
-        raise Failure("GitHub didn't return the account number: %1", clean(out.stderr))
+        raise Failure("GitHub did not send the account number: %1", clean(out.stderr))
     return {"email": f"{out.stdout.strip()}+{login}@users.noreply.github.com"}
 
 
@@ -339,7 +339,7 @@ def logout(login):
     if out.returncode:
         if was_active and others:
             apply(login, others[0], data)
-        raise Failure("gh didn't sign out: %1", clean(out.stderr))
+        raise Failure("gh did not sign out: %1", clean(out.stderr))
     data["accounts"] = [a for a in data["accounts"] if a["login"] != login]
     accounts = gh_accounts()
     current = active_of(accounts)
@@ -355,13 +355,13 @@ def after_login():
     accounts, data = gh_accounts(), load()
     login, wanted = active_of(accounts), data["active"]
     if not login:
-        raise Failure("gh didn't save the sign-in")
+        raise Failure("gh did not save the sign-in")
     keep = next((a for a in accounts if a["login"] == wanted and a["state"] != "invalid"), None)
     if keep and wanted != login:
         try:
             gh_switch(wanted)
         except Failure as e:
-            raise Failure("Signed in, but %1 is still active: %2", login, e.message)
+            raise Failure("You signed in, but %1 is still active: %2", login, e.message)
         mark_active(accounts, wanted)
     else:
         apply(login, login, data)
@@ -377,16 +377,16 @@ def remember_active():
 def login_error(text):
     low = text.lower()
     if "access_denied" in low:
-        return Failure("The sign-in was cancelled on the GitHub page", code="cancelled")
+        return Failure("You canceled the sign-in on the GitHub page", code="cancelled")
     if "expired" in low or "timed out" in low or "deadline" in low:
-        return Failure("The code has expired. Get a new one", code="expired")
+        return Failure("The code is too old. Get a new code.", code="expired")
     if "missing required scope" in low:
-        return Failure("The token lacks permissions. It needs repo, read:org and gist", code="scopes")
+        return Failure("The token does not have the necessary permissions: repo, read:org and gist", code="scopes")
     if "401" in low or "bad credentials" in low:
-        return Failure("GitHub didn't accept this token", code="token")
+        return Failure("GitHub did not accept this token", code="token")
     if "dial tcp" in low or "lookup" in low or "connect" in low:
         return Failure("No connection to GitHub", code="network")
-    return Failure("Couldn't sign in: %1", clean(text))
+    return Failure("Cannot sign in: %1", clean(text))
 
 
 def login_token():
@@ -419,7 +419,7 @@ def login_web():
                                 env=env, text=True, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, preexec_fn=with_parent)
     except OSError as e:
-        raise Failure("Couldn't start %1: %2", "gh", e.strerror)
+        raise Failure("Cannot start %1: %2", "gh", e.strerror)
     try:
         code = ""
         for line in proc.stdout:
@@ -437,7 +437,7 @@ def login_web():
         proc.terminate()
         proc.wait()
         if not stored:
-            raise Failure("The sign-in was cancelled", code="cancelled")
+            raise Failure("You canceled the sign-in", code="cancelled")
         status = 0  # Too late: gh has already saved the account
     if status:
         raise login_error(log)
@@ -455,9 +455,9 @@ def lock():
 
 def main(command, *args):
     if not shutil.which("gh", path=env["PATH"]):
-        raise Failure("gh (GitHub CLI) was not found", code="no-gh")
+        raise Failure("Cannot find gh (GitHub CLI)", code="no-gh")
     if args and not re.fullmatch(r"\w[\w-]*", args[0], re.ASCII):
-        raise Failure("Invalid account name")
+        raise Failure("The account name is not correct")
     if command == "login-web":
         return login_web()
     if command == "login-token":

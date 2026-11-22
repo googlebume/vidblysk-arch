@@ -4,6 +4,7 @@ import Quickshell.Services.Pipewire
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.kit
 
 /**
  * Mute button, name, volume slider of a PipeWire node: a device or an app
@@ -26,26 +27,14 @@ RowLayout {
     Layout.rightMargin: 8
     spacing: 10
     enabled: !!node?.audio
-    opacity: enabled ? 1 : 0.4
+    opacity: enabled ? 1 : Theme.disabledOpacity
     PwObjectTracker {
         objects: [root.node]
     }
-    RippleButton {
-        implicitWidth: 28
-        implicitHeight: 28
-        padding: 0
-        buttonRadius: 14
-        Accessible.name: root.muted ? Translation.tr("Unmute") : Translation.tr("Mute")
-        onClicked: root.node.audio.muted = !root.node.audio.muted
-        contentItem: MaterialSymbol {
-            horizontalAlignment: Text.AlignHCenter
-            text: root.muted ? root.mutedIcon : root.icon
-            iconSize: 19
-            color: root.muted ? Appearance.colors.colSubtext : Appearance.colors.colOnLayer1
-        }
-        StyledToolTip {
-            text: root.muted ? Translation.tr("Unmute") : Translation.tr("Mute")
-        }
+    SettingsAction {
+        icon: root.muted ? root.mutedIcon : root.icon
+        name: root.muted ? Translation.tr("Turn on the sound") : Translation.tr("Turn off the sound")
+        onTriggered: root.node.audio.muted = !root.node.audio.muted
     }
     StyledText {
         Layout.fillWidth: true
@@ -61,7 +50,6 @@ RowLayout {
         Layout.fillWidth: false
         Layout.preferredWidth: root.sliderWidth
         configuration: StyledSlider.Configuration.XS
-        stopIndicatorValues: []
         opacity: root.muted ? 0.5 : 1
         Accessible.name: root.label
         value: root.volume

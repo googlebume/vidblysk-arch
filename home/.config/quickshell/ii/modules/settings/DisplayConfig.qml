@@ -8,6 +8,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
+import qs.kit
 
 ContentPage {
     id: page
@@ -109,12 +110,12 @@ ContentPage {
         property real until: 0
         property real now: 0
         readonly property bool pending: until > 0
+        onPendingChanged: if (pending) question.active = true
         readonly property int seconds: Math.max(0, Math.ceil((until - now) / 1000))
         function start(output: string, changes: var): void {
             Quickshell.execDetached([script, "try", output, JSON.stringify(changes)]);
             expected = true;
             expectTimer.restart();
-            page.contentY = 0;
         }
         function answer(keep: bool): void {
             Quickshell.execDetached([script, keep ? "keep" : "revert"]);
@@ -143,31 +144,20 @@ ContentPage {
         onLoadFailed: trial.until = 0
     }
 
-    ContentSection {
-        title: Translation.tr("Keep these changes?")
-        icon: "timer"
-        visible: trial.pending
-        StyledText {
-            Layout.fillWidth: true
-            Layout.leftMargin: 8
-            Layout.rightMargin: 8
-            wrapMode: Text.WordWrap
-            text: Translation.tr("The previous display settings return in %1 s").arg(trial.seconds)
-            color: Appearance.colors.colOnLayer1
-        }
-        RowLayout {
-            Layout.alignment: Qt.AlignRight
-            Layout.rightMargin: 8
-            spacing: 8
-            DialogButton {
-                buttonText: Translation.tr("Revert")
-                onClicked: trial.answer(false)
-            }
-            DialogButton {
-                buttonText: Translation.tr("Keep")
-                primary: true
-                onClicked: trial.answer(true)
-            }
+    Loader { // Over the page, wherever it is scrolled to. Not in its column: the alert is as wide as the window and would stretch all rows
+        id: question
+        parent: page
+        active: false
+        sourceComponent: SAlert {
+            onClosed: question.active = false
+            title: Translation.tr("Keep these changes?")
+            message: Translation.tr("The previous display settings return in %1 s").arg(trial.seconds)
+            dialogIcon: "timer"
+            isPresented: trial.pending
+            actions: [
+                { text: Translation.tr("Revert"), role: "cancel", action: () => trial.answer(false) },
+                { text: Translation.tr("Keep"), action: () => trial.answer(true) }
+            ]
         }
     }
 
@@ -236,25 +226,20 @@ ContentPage {
             value: page.night.automatic
             onEdited: newValue => page.night.automatic = newValue
         }
-        SettingsField {
+        SettingsTime {
             // search: початок увечері start
             title: Translation.tr("Turns on at")
-            enabled: page.night.automatic
+            shown: page.night.automatic
             value: page.night.from
-            check: page.checkTime
             onEdited: newValue => page.night.from = newValue
         }
-        SettingsField {
+        SettingsTime {
             // search: кінець зранку end
             title: Translation.tr("Turns off at")
-            enabled: page.night.automatic
+            shown: page.night.automatic
             value: page.night.to
-            check: page.checkTime
             onEdited: newValue => page.night.to = newValue
         }
-    }
-    function checkTime(text: string): string {
-        return /^([01]\d|2[0-3]):[0-5]\d$/.test(text) ? "" : Translation.tr("Enter the time as 19:00");
     }
 
     ContentSection {

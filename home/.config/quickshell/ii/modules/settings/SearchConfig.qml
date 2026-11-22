@@ -14,10 +14,10 @@ ContentPage {
         title: Translation.tr("Everywhere")
 
         SettingsOption {
-            // search: алгоритм нечіткий fuzzy levenshtein typos sloppy розкладка layout
+            // search: алгоритм нечіткий fuzzy levenshtein typos sloppy розкладка layout прощати одруки forgive typos
             icon: "spellcheck"
-            label: Translation.tr("Forgive typos")
-            note: Translation.tr("Works in every search of the shell: apps, settings, clipboard, emoji, wallpapers and others. Finds misspelled words and words typed in the wrong layout (“ізщешан” is Spotify)")
+            label: Translation.tr("Find words with errors")
+            note: Translation.tr("For all searches of the shell: apps, settings, clipboard, emoji and wallpapers. It also finds words that you type in the wrong layout. For example, “ізщешан” finds Spotify.")
             value: page.search.sloppy
             onEdited: newValue => page.search.sloppy = newValue
         }
@@ -30,8 +30,8 @@ ContentPage {
         SettingsOption {
             // search: команди дії калькулятор термінал actions suggestions
             icon: "bolt"
-            label: Translation.tr("Suggest actions without a symbol")
-            note: Translation.tr("Calculations, a terminal command and web search appear below the apps")
+            label: Translation.tr("Show actions without a symbol")
+            note: Translation.tr("Calculations, terminal commands and web search appear below the apps")
             value: page.search.prefix.showDefaultActionsWithoutPrefix
             onEdited: newValue => page.search.prefix.showDefaultActionsWithoutPrefix = newValue
         }
@@ -64,13 +64,13 @@ ContentPage {
         }
         SettingsField {
             // search: url посилання власна custom
-            visible: engine.currentValue === "own"
+            shown: engine.currentValue === "own"
             title: Translation.tr("Search address")
             wide: true
             prompt: "https://example.com/search?q="
-            hint: Translation.tr("Address of the results page up to the query, which is added at the end")
+            hint: Translation.tr("The address of the results page. The shell adds the query at the end.")
             value: page.search.engineBaseUrl
-            check: text => /^https?:\/\/[^\s\/]+\S*$/.test(text) ? "" : Translation.tr("The address must start with https:// and have no spaces")
+            check: text => /^https?:\/\/[^\s\/]+\S*$/.test(text) ? "" : Translation.tr("The address must start with https:// and must not contain spaces")
             onEdited: newValue => page.search.engineBaseUrl = newValue
         }
         SettingsField {
@@ -78,10 +78,10 @@ ContentPage {
             title: Translation.tr("Hide websites")
             wide: true
             prompt: "quora.com, facebook.com"
-            hint: Translation.tr("Separated by commas. These sites are left out of the results.")
+            hint: Translation.tr("Results from these sites do not appear. Put commas between the addresses.")
             value: page.search.excludedSites.join(", ")
             readonly property var parse: text => text.split(/[\s,;]+/).map(site => site.replace(/^https?:\/\//, "").replace(/\/.*$/, "")).filter(site => site)
-            check: text => parse(text).every(site => /^[^\s"'&#?]+\.[^\s"'&#?]+$/.test(site)) ? "" : Translation.tr("Enter website addresses separated by commas, for example quora.com")
+            check: text => parse(text).every(site => /^[^\s"'&#?]+\.[^\s"'&#?]+$/.test(site)) ? "" : Translation.tr("Enter the addresses with commas between them, for example quora.com")
             onEdited: newValue => page.search.excludedSites = parse(newValue)
         }
     }
@@ -91,9 +91,9 @@ ContentPage {
         value: page.search.prefix[key]
         // The search cuts exactly one character off when it switches between modes
         check: text => {
-            if (!/^[^\s\d]$/.test(text) || text.toLowerCase() !== text.toUpperCase()) return Translation.tr("Enter one symbol that is not a letter or a digit");
+            if (!/^[^\s\d]$/.test(text) || text.toLowerCase() !== text.toUpperCase()) return Translation.tr("Enter one symbol. Do not use a letter or a digit.");
             const others = ["app", "clipboard", "emojis", "math", "shellCommand", "webSearch", "action"].filter(other => other !== key);
-            return others.some(other => page.search.prefix[other] === text) ? Translation.tr("This symbol is already used") : "";
+            return others.some(other => page.search.prefix[other] === text) ? Translation.tr("A different search uses this symbol") : "";
         }
         onEdited: newValue => page.search.prefix[key] = newValue
     }

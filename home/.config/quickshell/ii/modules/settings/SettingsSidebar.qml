@@ -6,6 +6,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
+import qs.kit
 
 /**
  * Sidebar of the Settings window: search on top, below it the pages by group or what the search has found.
@@ -24,8 +25,7 @@ Rectangle {
     onResultsChanged: currentResult = 0
 
     function focusSearch(): void {
-        searchField.forceActiveFocus(Qt.ShortcutFocusReason);
-        searchField.selectAll();
+        searchField.present();
     }
     function openResult(index: int): void {
         const result = root.results[index];
@@ -34,8 +34,8 @@ Rectangle {
         SettingsNav.open(result.page.id, result.isPage ? "" : result.label, result.section);
     }
 
-    implicitWidth: 236
-    radius: Appearance.rounding.windowRounding - 8 // Concentric with the window: it's inset by 8
+    implicitWidth: Math.round(236 * Math.max(1, Theme.textScale))
+    radius: Theme.concentric(Config.options.appearance.apple.kit.windowCorners, 8) // With the window, it is inset by 8
     color: Appearance.colors.colLayer1
     border.width: 1
     border.color: Appearance.colors.colSeparator
@@ -49,9 +49,8 @@ Rectangle {
         onCloseRequested: root.closeRequested()
     }
 
-    ToolbarTextField {
+    SSearchField {
         id: searchField
-        search: true
         anchors {
             top: windowControls.visible ? windowControls.bottom : parent.top
             topMargin: windowControls.visible ? 4 : 8
@@ -60,22 +59,18 @@ Rectangle {
             leftMargin: 8
             rightMargin: 8
         }
-        height: 30
-        topPadding: 0
-        bottomPadding: 0
-        verticalAlignment: TextInput.AlignVCenter
-        placeholderText: Translation.tr("Search")
-        Accessible.name: Translation.tr("Search settings")
+        prompt: Translation.tr("Search")
+        onSubmitted: root.openResult(root.currentResult)
+        onDismissed: pageList.forceActiveFocus(Qt.OtherFocusReason)
+        Component.onCompleted: input.Keys.forwardTo = [arrows] // Before the field, which opens its own list of suggestions with them
+    }
+    Item { // The focus stays in the field, arrows move through the results
+        id: arrows
         Keys.onDownPressed: root.searching ? root.currentResult = Math.min(root.currentResult + 1, root.results.length - 1) : pageList.forceActiveFocus(Qt.TabFocusReason)
         Keys.onUpPressed: root.currentResult = Math.max(root.currentResult - 1, 0)
-        onAccepted: root.openResult(root.currentResult)
-        Keys.onEscapePressed: {
-            if (text) clear();
-            else pageList.forceActiveFocus(Qt.OtherFocusReason);
-        }
     }
 
-    component Row: Item {
+    component Row: SControl {
         id: row
         property bool selected: false
         property bool focusRing: false
@@ -83,11 +78,12 @@ Rectangle {
         property string tile
         property string title
         property string subtitle
-        signal pressed()
         readonly property bool emphasized: selected && root.windowActive // Gray in an inactive window
-        implicitHeight: subtitle ? 46 : 32
-        Accessible.role: Accessible.ListItem
-        Accessible.name: subtitle ? `${title}, ${subtitle}` : title
+        implicitHeight: Math.round((subtitle ? 46 : 32) * Math.max(1, Theme.textScale))
+        focusable: false // The list or the field has it
+        focusOnPress: false
+        label: subtitle ? `${title}, ${subtitle}` : title
+        role: Accessible.ListItem
         Accessible.selected: selected
 
         Rectangle {
@@ -96,20 +92,20 @@ Rectangle {
             anchors.rightMargin: 8
             anchors.topMargin: 1
             anchors.bottomMargin: 1
-            radius: Appearance.rounding.verysmall
+            radius: Theme.radius.small
             color: row.emphasized ? Appearance.colors.colPrimaryGlass
-                : row.selected ? Appearance.colors.colFillActive
-                : rowMouse.pressed ? Appearance.colors.colLayer1Active
-                : rowMouse.containsMouse ? Appearance.colors.colLayer1Hover : "transparent"
+                : row.selected ? Theme.fillPressed
+                : row.down ? Appearance.colors.colLayer1Active
+                : row.hovered ? Appearance.colors.colLayer1Hover : "transparent"
 
             Rectangle { // Focus ring, inside so that the list doesn't clip it
                 visible: row.focusRing
                 anchors.fill: parent
                 anchors.margins: 2
-                radius: parent.radius - 2
+                radius: Theme.concentric(parent.radius, 2)
                 color: "transparent"
                 border.width: 2
-                border.color: row.emphasized ? Appearance.colors.colOnPrimary : Appearance.colors.colPrimary
+                border.color: row.emphasized ? Theme.accentInk : Theme.accent
             }
             Rectangle {
                 id: tile
@@ -117,14 +113,14 @@ Rectangle {
                 x: 6
                 width: 22
                 height: 22
-                radius: 6
+                radius: Theme.radius.small
                 color: AppleDesign.accents[row.tile][0]
 
-                MaterialSymbol {
+                MaterialSymbol { // An SIcon has its own copy of the font for every weight and size, 1-2 MB each
                     anchors.centerIn: parent
                     text: row.icon
-                    iconSize: 16
                     fill: 1
+                    iconSize: 16
                     color: "#ffffff"
                 }
             }
@@ -140,7 +136,7 @@ Rectangle {
                     width: parent.width
                     elide: Text.ElideRight
                     text: row.title
-                    color: row.emphasized ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer1
+                    color: row.emphasized ? Theme.accentInk : Theme.label
                 }
                 StyledText {
                     visible: row.subtitle.length > 0
@@ -148,15 +144,9 @@ Rectangle {
                     elide: Text.ElideRight
                     text: row.subtitle
                     font.pixelSize: Appearance.font.pixelSize.smaller
-                    color: row.emphasized ? Appearance.colors.colOnPrimary : Appearance.colors.colSubtext
+                    color: row.emphasized ? Theme.accentInk : Theme.label2
                 }
             }
-        }
-        MouseArea {
-            id: rowMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            onPressed: row.pressed()
         }
     }
 
@@ -262,23 +252,20 @@ Rectangle {
             onPressed: root.openResult(index)
         }
     }
-    StyledText {
-        visible: root.searching && root.results.length === 0
+    Loader {
+        active: root.searching && root.results.length === 0
         anchors {
             top: pageList.top
-            topMargin: 16
             left: parent.left
             right: parent.right
-            margins: 16
         }
-        horizontalAlignment: Text.AlignHCenter
-        wrapMode: Text.Wrap
-        textFormat: Text.PlainText
-        text: Translation.tr("Nothing found for “%1”").arg(searchField.text.trim())
-        color: Appearance.colors.colSubtext
+        sourceComponent: SContentUnavailable {
+            variant: "search"
+            searchText: searchField.text.trim()
+        }
     }
 
-    RippleButton {
+    SControl {
         id: configFileButton
         property bool justCopied: false
         readonly property string filePath: FileUtils.trimFileProtocol(`${Directories.config}/illogical-impulse/config.json`)
@@ -289,45 +276,47 @@ Rectangle {
             margins: 8
         }
         implicitHeight: 32
-        padding: 0
-        buttonRadius: Appearance.rounding.verysmall
+        label: justCopied ? Translation.tr("Path copied") : Translation.tr("Settings file")
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
         onClicked: Launch.open(`file://${filePath}`)
-        altAction: () => {
+        onRightClicked: {
             Quickshell.clipboardText = filePath;
             justCopied = true;
             revertTextTimer.restart();
         }
-
-        contentItem: Item {
-            MaterialSymbol {
-                id: configFileIcon
-                anchors.verticalCenter: parent.verticalCenter
-                x: 9
-                text: configFileButton.justCopied ? "check" : "edit_document"
-                iconSize: 16
-                color: Appearance.colors.colSubtext
-            }
-            StyledText {
-                anchors {
-                    left: configFileIcon.right
-                    leftMargin: 11
-                    right: parent.right
-                    rightMargin: 6
-                    verticalCenter: parent.verticalCenter
-                }
-                elide: Text.ElideRight
-                text: configFileButton.justCopied ? Translation.tr("Path copied") : Translation.tr("Config file")
-                color: Appearance.colors.colSubtext
-            }
+        plate: configFilePlate
+        Rectangle {
+            id: configFilePlate
+            anchors.fill: parent
+            radius: Theme.radius.small
+            color: parent.down ? Theme.fillPressed : parent.hovered ? Theme.fill : Qt.alpha(Theme.fill, 0)
+            SFocusRing { shown: configFileButton.focusVisible }
         }
-
+        MaterialSymbol {
+            id: configFileIcon
+            anchors.verticalCenter: parent.verticalCenter
+            x: 9
+            text: configFileButton.justCopied ? "check" : "edit_document"
+            iconSize: 16
+            color: Theme.label2
+        }
+        StyledText {
+            anchors {
+                left: configFileIcon.right
+                leftMargin: 11
+                right: parent.right
+                rightMargin: 6
+                verticalCenter: parent.verticalCenter
+            }
+            elide: Text.ElideRight
+            text: configFileButton.label
+            color: Theme.label2
+        }
         Timer {
             id: revertTextTimer
             interval: 1500
             onTriggered: configFileButton.justCopied = false
         }
-        StyledToolTip {
-            text: Translation.tr("Open the shell config file\nRight-click copies the path")
-        }
+        SHelpTag { text: Translation.tr("Open the settings file of the shell\nRight-click to copy the path") }
     }
 }

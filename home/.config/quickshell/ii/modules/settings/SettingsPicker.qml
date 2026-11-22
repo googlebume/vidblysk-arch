@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Layouts
 import qs.services
 import qs.modules.common.widgets
 
@@ -12,18 +13,13 @@ ContentSubsection {
     property string placeholder: Translation.tr("Not selected")
     signal selected(var newValue)
 
-    StyledComboBox {
-        id: box
-        opacity: enabled ? 1 : 0.4
-        textRole: "displayName"
-        model: root.options
-        currentIndex: root.options.findIndex(option => option.value === root.currentValue)
-        displayText: currentIndex >= 0 ? currentText : root.placeholder
-        Accessible.name: root.title
-        onActivated: index => {
-            const value = root.options[index].value;
-            currentIndex = Qt.binding(() => root.options.findIndex(option => option.value === root.currentValue));
-            if (value !== root.currentValue) root.selected(value);
-        }
+    SettingsMenu {
+        Layout.leftMargin: 8
+        Layout.rightMargin: 8
+        choices: root.options
+        current: root.options.findIndex(option => option.value === root.currentValue)
+        placeholder: root.placeholder
+        title: root.title
+        onPicked: index => root.selected(root.options[index].value)
     }
 }

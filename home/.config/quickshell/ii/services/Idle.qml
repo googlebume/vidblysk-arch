@@ -5,7 +5,7 @@ import Quickshell
 import Quickshell.Wayland
 
 /**
- * A nice wrapper for date and time strings.
+ * Keeps the computer awake while `inhibit` is on.
  */
 Singleton {
     id: root
@@ -36,8 +36,7 @@ Singleton {
     IdleInhibitor {
         id: idleInhibitor
         window: PanelWindow {
-            // Inhibitor requires a "visible" surface
-            // Actually not lol
+            visible: root.inhibit // Each window has a graphics context of its own, several MB
             implicitWidth: 0
             implicitHeight: 0
             color: "transparent"

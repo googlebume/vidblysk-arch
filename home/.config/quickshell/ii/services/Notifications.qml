@@ -55,9 +55,6 @@ Singleton {
             "urgency": notif.urgency,
         }
     }
-    function notifToString(notif) {
-        return JSON.stringify(notifToJSON(notif), null, 2);
-    }
 
     component NotifTimer: Timer {
         required property int notificationId
@@ -73,7 +70,8 @@ Singleton {
         }
     }
 
-    property bool silent: false
+    property bool silent: Persistent.states.notifications.silent
+    onSilentChanged: Persistent.states.notifications.silent = silent
     property int unread: 0
     property var filePath: Directories.notificationsPath
     property list<Notif> list: []

@@ -1,10 +1,10 @@
 pragma Singleton
 pragma ComponentBehavior: Bound
 
+import qs
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import Quickshell.Wayland
 import Quickshell.Hyprland
 
 /**
@@ -13,7 +13,6 @@ import Quickshell.Hyprland
 Singleton {
     id: root
     property var windowList: []
-    property var addresses: []
     property var windowByAddress: ({})
     property var workspaces: []
     property var workspaceIds: []
@@ -23,26 +22,6 @@ Singleton {
     property var layers: ({})
 
     // Convenient stuff
-
-    function toplevelsForWorkspace(workspace) {
-        return ToplevelManager.toplevels.values.filter(toplevel => {
-            const address = `0x${toplevel.HyprlandToplevel?.address}`;
-            var win = HyprlandData.windowByAddress[address];
-            return win?.workspace?.id === workspace;
-        })
-    }
-
-    function hyprlandClientsForWorkspace(workspace) {
-        return root.windowList.filter(win => win.workspace.id === workspace);
-    }
-
-    function clientForToplevel(toplevel) {
-        if (!toplevel || !toplevel.HyprlandToplevel) {
-            return null;
-        }
-        const address = `0x${toplevel?.HyprlandToplevel?.address}`;
-        return root.windowByAddress[address];
-    }
 
     // Internals
 
@@ -89,10 +68,23 @@ Singleton {
         function onRawEvent(event) {
             // console.log("Hyprland raw event:", event.name);
             if (["openlayer", "closelayer", "screencast", "activelayout"].includes(event.name)) return;
-            // Focus and titles change all the time (a spinner in the title of a terminal) and only concern windows and layers
-            if (!/^(activewindow|windowtitle)/.test(event.name)) updateTimer.everything = true;
+            if (event.name.startsWith("windowtitle")) { // A spinner in the title of a terminal. Only labels show it, they can wait
+                titleTimer.start();
+                return;
+            }
+            if (!event.name.startsWith("activewindow")) updateTimer.everything = true; // Focus only concerns windows
             updateTimer.start();
         }
+    }
+    Connections { // Only the choice of a region needs the layers, and they come and go without a word above
+        target: GlobalStates
+        function onRegionSelectorOpenChanged() { if (GlobalStates.regionSelectorOpen) root.updateLayers(); }
+    }
+
+    Timer {
+        id: titleTimer
+        interval: 1000
+        onTriggered: root.updateWindowList()
     }
 
     Timer { // One action gives several events in a row, and every update starts processes
@@ -100,11 +92,11 @@ Singleton {
         property bool everything: false
         interval: 20
         onTriggered: {
+            titleTimer.stop();
             if (everything) {
                 root.updateAll();
             } else {
                 root.updateWindowList();
-                root.updateLayers();
             }
             everything = false;
         }
@@ -123,7 +115,6 @@ Singleton {
                     tempWinByAddress[win.address] = win;
                 }
                 root.windowByAddress = tempWinByAddress;
-                root.addresses = root.windowList.map(win => win.address);
             }
         }
     }

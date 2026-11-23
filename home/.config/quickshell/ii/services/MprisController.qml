@@ -104,9 +104,9 @@ Singleton {
 		this.activeTrack = {
 			uniqueId: this.activePlayer?.uniqueId ?? 0,
 			artUrl: this.activePlayer?.trackArtUrl ?? "",
-			title: this.activePlayer?.trackTitle || Translation.tr("Unknown Title"),
-			artist: this.activePlayer?.trackArtist || Translation.tr("Unknown Artist"),
-			album: this.activePlayer?.trackAlbum || Translation.tr("Unknown Album"),
+			title: this.activePlayer?.trackTitle || Translation.tr("Unknown title"),
+			artist: this.activePlayer?.trackArtist || Translation.tr("Unknown artist"),
+			album: this.activePlayer?.trackAlbum || Translation.tr("Unknown album"),
 		};
 
 		this.trackChanged(__reverse);
@@ -135,36 +135,24 @@ Singleton {
 		}
 	}
 
-	property bool canChangeVolume: this.activePlayer && this.activePlayer.volumeSupported && this.activePlayer.canControl;
+	// ---- The program that plays
 
-	property bool loopSupported: this.activePlayer && this.activePlayer.loopSupported && this.activePlayer.canControl;
-	property var loopState: this.activePlayer?.loopState ?? MprisLoopState.None;
-	function setLoopState(loopState: var) {
-		if (this.loopSupported) {
-			this.activePlayer.loopState = loopState;
-		}
+	readonly property var activeWindow: windowOf(activePlayer) // From HyprlandData, null: none
+	readonly property bool canOpenPlayer: activeWindow !== null || (activePlayer?.canRaise ?? false)
+	/** Its window. Of several, such as those of a browser: the one with the track in the title, or the last used */
+	function windowOf(player: var): var {
+		if (!player) return null;
+		const entry = player.desktopEntry ?? "";
+		const names = [entry, entry.split(".").pop(), entry ? DesktopEntries.byId(entry)?.startupClass : "", player.identity].filter(n => n).map(n => n.toLowerCase());
+		const pid = Number(/\.instance(\d+)$/.exec(player.dbusName ?? "")?.[1] ?? -1); // Chromium: web apps have a class of their own
+		const found = HyprlandData.windowList.filter(w => w.pid === pid || names.includes(w.class.toLowerCase()) || names.includes(w.initialClass.toLowerCase()));
+		const track = player.trackTitle ?? "", named = track ? found.filter(w => w.title.includes(track)) : [];
+		return (named.length ? named : found).reduce((a, b) => a === null || b.focusHistoryID < a.focusHistoryID ? b : a, null);
 	}
-
-	property bool shuffleSupported: this.activePlayer && this.activePlayer.shuffleSupported && this.activePlayer.canControl;
-	property bool hasShuffle: this.activePlayer?.shuffle ?? false;
-	function setShuffle(shuffle: bool) {
-		if (this.shuffleSupported) {
-			this.activePlayer.shuffle = shuffle;
-		}
-	}
-
-	function setActivePlayer(player: MprisPlayer) {
-		const targetPlayer = player ?? Mpris.players[0];
-		console.log(`[Mpris] Active player ${targetPlayer} << ${activePlayer}`)
-
-		if (targetPlayer && this.activePlayer) {
-			this.__reverse = Mpris.players.indexOf(targetPlayer) < Mpris.players.indexOf(this.activePlayer);
-		} else {
-			// always animate forward if going to null
-			this.__reverse = false;
-		}
-
-		this.trackedPlayer = targetPlayer;
+	/** Goes to it. Without a window, as when it is closed to the tray, the program is asked to show one */
+	function openPlayer(): void {
+		if (activeWindow) WindowActions.open(activeWindow.address);
+		else if (activePlayer?.canRaise) activePlayer.raise();
 	}
 
 	IpcHandler {

@@ -14,7 +14,8 @@ Singleton {
     readonly property int fetchInterval: Config.options.bar.weather.fetchInterval * 60 * 1000
     readonly property string city: Config.options.bar.weather.city
     readonly property bool useUSCS: Config.options.bar.weather.useUSCS
-    property bool gpsActive: Config.options.bar.weather.enableGPS
+    readonly property bool gpsActive: Config.options.bar.weather.enableGPS
+    readonly property bool located: gpsActive && location.valid // Until then, and without GPS, the city is used
 
     onUseUSCSChanged: {
         root.getData();
@@ -22,14 +23,16 @@ Singleton {
     onCityChanged: {
         root.getData();
     }
+    onGpsActiveChanged: root.followPosition()
 
     property var location: ({
         valid: false,
         lat: 0,
-        lon: 0
+        long: 0
     })
 
-    property var data: ({
+    property var data: blank
+    readonly property var blank: ({
         uv: 0,
         humidity: 0,
         sunrise: 0,
@@ -45,6 +48,102 @@ Singleton {
         tempFeelsLike: 0,
         lastRefresh: 0,
     })
+    // Of the same answer, for the widgets of the desktop. Degrees are numbers in the chosen units
+    property var forecast: noForecast
+    property real updatedAt: 0 // ms, 0: nothing has come yet
+    property bool failed: false // The last request
+    readonly property var noForecast: ({ now: 0, feels: 0, low: 0, high: 0, tomorrow: null, hours: [] }) // tomorrow: { low, high, wCode }, hours: { at: ms, temp, feels, wCode }, every 3 hours of today and tomorrow
+    function hoursAfter(hours: var, from: date, count: int): var {
+        return hours.filter(hour => hour.at > from.getTime()).slice(0, count);
+    }
+
+    // Other cities, of widgets that have their own. A user of one calls hold(city) and later drop(city), and reads sourceOf(city): it has
+    // `data`, `forecast`, `updatedAt` and `failed`, as this singleton. Several with the same city share one request
+    property var others: ({}) // By keyOf(city): { source, users }
+    readonly property string ownKey: gpsActive ? "" : keyOf(city)
+    function keyOf(city: string): string { return city.trim().replace(/\s+/g, " ").toLowerCase(); }
+    function sourceOf(city: string): var {
+        const key = keyOf(city);
+        return key === "" || key === ownKey ? root : others[key]?.source ?? null;
+    }
+    function hold(city: string): void {
+        const key = keyOf(city);
+        if (key === "") return;
+        const old = others[key];
+        others = Object.assign({}, others, { [key]: { source: old?.source ?? otherCity.createObject(root, { key, city }), users: (old?.users ?? 0) + 1 } });
+    }
+    function drop(city: string): void {
+        const key = keyOf(city), left = Object.assign({}, others), old = left[key];
+        if (!old) return;
+        if (old.users > 1) left[key] = { source: old.source, users: old.users - 1 };
+        else delete left[key];
+        others = left;
+        if (old.users <= 1) old.source.destroy();
+    }
+    Component {
+        id: otherCity
+        Scope {
+            id: other
+            required property string key
+            required property string city
+            property var data: root.blank
+            property var forecast: root.noForecast
+            property real updatedAt: 0
+            property bool failed: false
+            readonly property bool units: root.useUSCS
+            onUnitsChanged: wait.restart()
+            Process {
+                id: request
+                stdout: StdioCollector {
+                    onStreamFinished: root.accept(other, text)
+                }
+            }
+            Timer { // The city may still be being typed
+                id: wait
+                interval: 600
+                running: true
+                onTriggered: if (other.key !== root.ownKey) request.exec(root.commandFor(root.formatCityName(other.city)))
+            }
+            Timer {
+                running: other.key !== root.ownKey
+                repeat: true
+                interval: other.failed ? 60000 : root.fetchInterval
+                onTriggered: request.exec(root.commandFor(root.formatCityName(other.city)))
+            }
+            readonly property bool own: key === root.ownKey
+            onOwnChanged: if (!own) wait.restart()
+        }
+    }
+
+    function accept(target: var, text: string): void {
+        try {
+            const answer = JSON.parse(text || "null");
+            target.failed = !answer?.current;
+            if (target.failed) return;
+            target.data = refineData(answer);
+            target.forecast = forecastOf(answer);
+            target.updatedAt = Date.now();
+        } catch (e) {
+            target.failed = true;
+            console.error(`[WeatherService] ${e.message}`);
+        }
+    }
+    function forecastOf(answer: var): var {
+        const unit = root.useUSCS ? "F" : "C", hours = [], [today, tomorrow] = answer.days ?? [];
+        for (const day of answer.days ?? []) {
+            const [year, month, date] = day.date.split("-").map(Number);
+            for (const hour of day.hourly) // time: "0", "300" … "2100"
+                hours.push({ at: new Date(year, month - 1, date, Number(hour.time) / 100).getTime(), temp: Number(hour[`temp${unit}`]), feels: Number(hour[`FeelsLike${unit}`]), wCode: hour.weatherCode });
+        }
+        return {
+            now: Number(answer.current[`temp_${unit}`]),
+            feels: Number(answer.current[`FeelsLike${unit}`]),
+            low: Number(today?.[`mintemp${unit}`] ?? 0),
+            high: Number(today?.[`maxtemp${unit}`] ?? 0),
+            tomorrow: tomorrow ? { low: Number(tomorrow[`mintemp${unit}`]), high: Number(tomorrow[`maxtemp${unit}`]), wCode: tomorrow.hourly[4]?.weatherCode } : null, // At noon
+            hours
+        };
+    }
 
     function refineData(data) {
         let temp = {};
@@ -77,52 +176,38 @@ Singleton {
             temp.tempFeelsLike += "°C";
         }
         temp.lastRefresh = DateTime.time + " • " + DateTime.date;
-        root.data = temp;
+        return temp;
     }
 
     function getData() {
-        let command = "curl -s wttr.in";
-
-        if (root.gpsActive && root.location.valid) {
-            command += `/${root.location.lat},${root.location.long}`;
-        } else {
-            command += `/${formatCityName(root.city)}`;
-        }
-
-        // format as json
-        command += "?format=j1";
-        command += " | ";
-        // only take the current weather, location, asytronmy data
-        command += "jq '{current: .current_condition[0], location: .nearest_area[0], astronomy: .weather[0].astronomy[0]}'";
-        fetcher.command[2] = command;
-        fetcher.running = true;
+        const place = root.gpsActive && root.location.valid ? `${root.location.lat},${root.location.long}` : formatCityName(root.city);
+        fetcher.exec(commandFor(place)); // Anew: the place may have changed while it was running
+    }
+    function commandFor(place: string): var {
+        // The place is an argument and never a part of the script: a name of a city must not run anything
+        return ["bash", "-c", `curl -s --max-time 30 "wttr.in/$1?format=j1" | jq -c '{current: .current_condition[0], location: .nearest_area[0], astronomy: .weather[0].astronomy[0],
+            days: [.weather[0:2][] | {date, maxtempC, maxtempF, mintempC, mintempF, hourly: [.hourly[] | {time, tempC, tempF, FeelsLikeC, FeelsLikeF, weatherCode}]}]}'`, "weather", place];
     }
 
     function formatCityName(cityName) {
-        return cityName.trim().split(/\s+/).join('+');
+        return cityName.trim().split(/\s+/).map(encodeURIComponent).join('+');
     }
 
-    Component.onCompleted: {
-        if (!root.gpsActive) return;
+    Component.onCompleted: root.followPosition()
+    function followPosition(): void {
+        if (!root.gpsActive) {
+            if (positionSource.active) positionSource.stop();
+            return;
+        }
+        if (root.location.valid) root.getData();
         console.info("[WeatherService] Starting the GPS service.");
         positionSource.start();
     }
 
     Process {
         id: fetcher
-        command: ["bash", "-c", ""]
         stdout: StdioCollector {
-            onStreamFinished: {
-                if (text.length === 0)
-                    return;
-                try {
-                    const parsedData = JSON.parse(text);
-                    root.refineData(parsedData);
-                    // console.info(`[ data: ${JSON.stringify(parsedData)}`);
-                } catch (e) {
-                    console.error(`[WeatherService] ${e.message}`);
-                }
-            }
+            onStreamFinished: root.accept(root, text)
         }
     }
 
@@ -134,14 +219,10 @@ Singleton {
             // update the location if the given location is valid
             // if it fails getting the location, use the last valid location
             if (position.latitudeValid && position.longitudeValid) {
-                root.location.lat = position.coordinate.latitude;
-                root.location.long = position.coordinate.longitude;
-                root.location.valid = true;
+                root.location = { valid: true, lat: position.coordinate.latitude, long: position.coordinate.longitude };
                 // console.info(`📍 Location: ${position.coordinate.latitude}, ${position.coordinate.longitude}`);
                 root.getData();
-                // if can't get initialized with valid location deactivate the GPS
             } else {
-                root.gpsActive = root.location.valid ? true : false;
                 console.error("[WeatherService] Failed to get the GPS location.");
             }
         }
@@ -149,8 +230,7 @@ Singleton {
         onValidityChanged: {
             if (!positionSource.valid) {
                 positionSource.stop();
-                root.location.valid = false;
-                root.gpsActive = false;
+                root.location = { valid: false, lat: 0, long: 0 };
                 Quickshell.execDetached(["notify-send", Translation.tr("Weather Service"), Translation.tr("Cannot find a GPS service. Using the fallback method instead."), "-a", "Shell"]);
                 console.error("[WeatherService] Could not aquire a valid backend plugin.");
             }
@@ -158,10 +238,16 @@ Singleton {
     }
 
     Timer {
-        running: !root.gpsActive
+        running: !root.located
         repeat: true
         interval: root.fetchInterval
-        triggeredOnStart: !root.gpsActive
+        triggeredOnStart: true
+        onTriggered: root.getData()
+    }
+    Timer { // At login the network comes later than the shell
+        running: root.failed
+        repeat: true
+        interval: 60000
         onTriggered: root.getData()
     }
 }

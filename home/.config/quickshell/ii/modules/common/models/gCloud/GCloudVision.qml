@@ -12,7 +12,6 @@ GCloudApi {
 
     readonly property string imageBase64FilePath: `${Directories.screenshotTemp}/vision_base64.txt`
     readonly property string payloadFilePath: `${Directories.screenshotTemp}/vision_payload.json`
-    property string uploadEndpoint: "https://uguu.se/upload"
 
     property bool tokenReady: GoogleCloud.tokenReady
     property bool onlineImageReady: false
@@ -42,7 +41,7 @@ GCloudApi {
         if (!preparationReady) return;
         if (GoogleCloud.tokenError || GoogleCloud.keyError) {
             root.state = GCloudApi.State.Error;
-            root.error(Translation.tr("Set your Google Cloud service account key"));
+            root.error(Translation.tr("Add the key of a Google Cloud service account"));
             return;
         }
         root.state = GCloudApi.State.Processing;

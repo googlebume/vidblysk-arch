@@ -14,16 +14,27 @@ import QtQuick
 import QtQuick.Window
 import Quickshell
 import Quickshell.Io
-import Quickshell.Hyprland
 
 ShellRoot {
     id: root
 
-    // Stuff for every panel family
     ReloadPopup {}
     ThemeFade {}
+    UiState { look: Appearance.kitLook; ready: MaterialThemeLoader.lastContent !== "" }
+
+    // A closed panel leaves garbage that keeps its items in memory, and the engine is in no hurry. Swept once nothing is open and still
+    readonly property bool anyOpen: GlobalStates.crosshairOpen || GlobalStates.sidebarLeftOpen || GlobalStates.sidebarRightOpen || GlobalStates.mediaControlsOpen || GlobalStates.osdBrightnessOpen || GlobalStates.osdVolumeOpen || GlobalStates.oskOpen || GlobalStates.overlayOpen || GlobalStates.overviewOpen || GlobalStates.launchpadOpen || GlobalStates.quickLookOpen || GlobalStates.regionSelectorOpen || GlobalStates.searchOpen || GlobalStates.screenTranslatorOpen || GlobalStates.sessionOpen || GlobalStates.wallpaperSelectorOpen
+    onAnyOpenChanged: anyOpen ? sweep.stop() : sweep.restart()
+    Timer {
+        id: sweep
+        interval: 4000
+        onTriggered: gc()
+    }
 
     Component.onCompleted: {
+        sweep.restart();
+        Directories.clearCaches()
+        Appearance.kitLook.overOthers = true
         MaterialThemeLoader.owner = true
         MaterialThemeLoader.reapplyTheme()
         Hyprsunset.load()
@@ -34,6 +45,20 @@ ShellRoot {
         Updates.load()
     }
 
+
+    // The rounding of windows used to be an option of Hyprland, and would still win over windowCorners
+    readonly property var oldRounding: Config.ready ? HyprSettings.values["decoration:rounding"] : undefined
+    onOldRoundingChanged: {
+        if (oldRounding === undefined) return;
+        Config.options.appearance.apple.kit.windowCorners = oldRounding;
+        Qt.callLater(() => HyprSettings.reset(["decoration:rounding"]));
+        hyprlandReloadTimer.restart(); // apple.lua reads the file, and the new value is not in it yet
+    }
+
+    function applyLens(): void {
+        glassProc.request();
+        if (Config.options.appearance.terminal.refraction) hyprlandReloadTimer.restart(); // The window rule of terminals depends on the lens
+    }
 
     // ~/.config/hypr/custom/apple.lua reads these from config.json, so Hyprland has to reload when they change
     Connections {
@@ -47,12 +72,20 @@ ShellRoot {
         }
         function onBlurVibrancyChanged() { glassProc.request(); }
         function onBlurNoiseChanged() { glassProc.request(); }
-        function onRefractionChanged() { glassProc.request(); }
-        function onIncreaseContrastChanged() { glassProc.request(); }
+        function onRefractionChanged() { root.applyLens(); }
+        function onIncreaseContrastChanged() { root.applyLens(); }
         function onWindowBlurChanged() { hyprlandReloadTimer.restart(); }
         function onShadowsChanged() { hyprlandReloadTimer.restart(); }
         function onShadowStrengthChanged() { glassProc.request(); }
         function onReduceMotionChanged() { hyprlandReloadTimer.restart(); }
+    }
+    Connections {
+        target: Config.options.appearance.apple.kit
+        enabled: Config.ready
+        function onWindowCornersChanged() { glassProc.request(); }
+        function onGlassBendChanged() { lensTimer.restart(); }
+        function onGlassRimChanged() { lensTimer.restart(); }
+        function onCornersChanged() { appsThemeTimer.start(); }
     }
     Connections {
         target: Config.options.appearance.apple.motion
@@ -66,6 +99,16 @@ ShellRoot {
         function onWindowStyleChanged() { hyprlandReloadTimer.restart(); }
         function onWorkspaceStyleChanged() { hyprlandReloadTimer.restart(); }
         function onPanelStyleChanged() { hyprlandReloadTimer.restart(); }
+        // dialogStyle and previewStyle are not here: Hyprland does not know these
+        function onSidebarStyleChanged() { hyprlandReloadTimer.restart(); }
+        function onPlayerStyleChanged() { hyprlandReloadTimer.restart(); }
+        function onPopupStyleChanged() { hyprlandReloadTimer.restart(); }
+        function onNotificationStyleChanged() { hyprlandReloadTimer.restart(); }
+        function onOsdStyleChanged() { hyprlandReloadTimer.restart(); }
+        function onSearchStyleChanged() { hyprlandReloadTimer.restart(); }
+        function onSheetStyleChanged() { hyprlandReloadTimer.restart(); }
+        function onKeyboardStyleChanged() { hyprlandReloadTimer.restart(); }
+        function onScreenStyleChanged() { hyprlandReloadTimer.restart(); }
     }
     // Qt and GTK apps follow the shell
     Connections {
@@ -81,7 +124,10 @@ ShellRoot {
         function onFontChanged() { appsThemeTimer.start(); }
         function onGlassChanged() { appsThemeTimer.start(); }
         function onGlassLevelChanged() { if (Config.options.appearance.apple.glass === "custom") appsThemeTimer.start(); }
-        function onSpecularChanged() { appsThemeTimer.start(); }
+        function onSpecularChanged() {
+            appsThemeTimer.start();
+            lensTimer.restart();
+        }
         function onRefractionChanged() { appsThemeTimer.start(); }
         function onIncreaseContrastChanged() { appsThemeTimer.start(); }
         function onReduceMotionChanged() { appsThemeTimer.start(); }
@@ -121,7 +167,7 @@ ShellRoot {
                 dark: Appearance.m3colors.darkmode, palette: paletteOf(Appearance.m3colors.darkmode), other: paletteOf(!Appearance.m3colors.darkmode),
                 font: options.font, accent: options.accent, glass: 1 - Appearance.glass.qtApps.transparency,
                 specular: options.specular, refraction: options.refraction, contrast: options.increaseContrast, motion: !Appearance.reduceMotion,
-                controls: Config.options.windows.showTitlebar
+                controls: Config.options.windows.showTitlebar, corners: options.kit.corners / 100
             };
             running = true;
         }
@@ -153,50 +199,9 @@ ShellRoot {
         onTriggered: Quickshell.execDetached(["hyprctl", "reload"])
     }
 
-    // Panel families
-    property list<string> families: ["ii", "waffle"]
-    function cyclePanelFamily() {
-        const currentIndex = families.indexOf(Config.options.panelFamily)
-        const nextIndex = (currentIndex + 1) % families.length
-        Config.options.panelFamily = families[nextIndex]
-    }
-
-    // By file name, and only once it is wanted: a type named here, or a source, is compiled at the start and takes
-    // about 20 MB even for the family that isn't used
-    component PanelFamilyLoader: LazyLoader {
-        required property string identifier
-        required property string file
-        property bool extraCondition: true
-        readonly property bool wanted: Config.ready && Config.options.panelFamily === identifier && extraCondition
-        source: wanted ? Quickshell.shellPath(file) : ""
-        active: wanted
-    }
-    
-    PanelFamilyLoader {
-        identifier: "ii"
-        file: "panelFamilies/IllogicalImpulseFamily.qml"
-    }
-
-    PanelFamilyLoader {
-        identifier: "waffle"
-        file: "panelFamilies/WaffleFamily.qml"
-    }
-
-
-    // Shortcuts
-    IpcHandler {
-        target: "panelFamily"
-
-        function cycle(): void {
-            root.cyclePanelFamily()
-        }
-    }
-
-    GlobalShortcut {
-        name: "panelFamilyCycle"
-        description: "Cycles panel family"
-
-        onPressed: root.cyclePanelFamily()
+    // By file name, and only once the options are read: a type named here is compiled at the start
+    LazyLoader {
+        source: Config.ready ? Quickshell.shellPath("panelFamilies/IllogicalImpulseFamily.qml") : ""
+        active: Config.ready
     }
 }
-

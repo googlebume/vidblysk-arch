@@ -55,9 +55,9 @@ Singleton {
         Quickshell.execDetached([
             "notify-send", 
             Translation.tr("Low battery"), 
-            Translation.tr("Consider plugging in your device"), 
+            Translation.tr("Connect the charger"), 
             "-u", "critical",
-            "-a", "Shell",
+            "-a", Translation.tr("Shell"),
             "--hint=int:transient:1",
         ])
 
@@ -68,10 +68,10 @@ Singleton {
         if (!root.available || !isCriticalAndNotCharging) return;
         Quickshell.execDetached([
             "notify-send", 
-            Translation.tr("Critically low battery"), 
-            Translation.tr("Please charge!\nAutomatic suspend triggers at %1%").arg(Config.options.battery.suspend), 
+            Translation.tr("Very low battery"), 
+            root.allowAutomaticSuspend ? Translation.tr("Connect the charger.\nThe computer goes to sleep at %1%").arg(Config.options.battery.suspend) : Translation.tr("Connect the charger now"),
             "-u", "critical",
-            "-a", "Shell",
+            "-a", Translation.tr("Shell"),
             "--hint=int:transient:1",
         ]);
 
@@ -89,8 +89,8 @@ Singleton {
         Quickshell.execDetached([
             "notify-send",
             Translation.tr("Battery full"),
-            Translation.tr("Please unplug the charger"),
-            "-a", "Shell",
+            Translation.tr("Disconnect the charger"),
+            "-a", Translation.tr("Shell"),
             "--hint=int:transient:1",
         ]);
 

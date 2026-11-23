@@ -2,6 +2,7 @@ pragma Singleton
 pragma ComponentBehavior: Bound
 
 import qs.modules.common
+import qs.services
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -32,7 +33,7 @@ Singleton {
     property list<real> swapUsageHistory: []
 
     function kbToGbString(kb) {
-        return (kb / (1024 * 1024)).toFixed(1) + " GB";
+        return Translation.tr("%1 GB").arg((kb / (1024 * 1024)).toLocaleString(Translation.locale, "f", 1));
     }
 
     function updateMemoryUsageHistory() {
@@ -111,7 +112,7 @@ Singleton {
         stdout: StdioCollector {
             id: outputCollector
             onStreamFinished: {
-                root.maxAvailableCpuString = (parseFloat(outputCollector.text) / 1000).toFixed(0) + " GHz"
+                root.maxAvailableCpuString = Translation.tr("%1 GHz").arg((parseFloat(outputCollector.text) / 1000).toFixed(0))
             }
         }
     }

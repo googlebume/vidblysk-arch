@@ -16,8 +16,6 @@ Singleton {
         const combined = new Set([...root.availableLanguages, ...root.availableGeneratedLanguages]);
         return Array.from(combined).sort();
     }
-    property bool isScanning: scanLanguagesProcess.running
-    property bool isLoading: false
     property string translationKeepSuffix: "/*keep*/"
     property string translationsDir: Quickshell.shellPath("translations")
     property string generatedTranslationsDir: Directories.shellConfig + "/translations"
@@ -30,6 +28,7 @@ Singleton {
 
         return Qt.locale().name;
     }
+    readonly property var locale: Qt.locale(root.languageCode) // Days, months and numbers in the language of the interface, which may differ from the system's
 
     TranslationScanner {
         id: scanLanguagesProcess
@@ -61,7 +60,6 @@ Singleton {
         languageCode: root.languageCode
         onContentLoaded: (data) => {
             root.translations = data;
-            root.isLoading = false;
         }
     }
 
@@ -71,7 +69,6 @@ Singleton {
         languageCode: root.languageCode
         onContentLoaded: (data) => {
             root.generatedTranslations = data;
-            root.isLoading = false;
         }
     }
 
@@ -79,7 +76,7 @@ Singleton {
         // Special cases
         if (!text) return "";
         var key = text.toString();
-        if (root.isLoading || (!root?.translations?.hasOwnProperty(key) && !root?.generatedTranslations?.hasOwnProperty(key)))
+        if (!root?.translations?.hasOwnProperty(key) && !root?.generatedTranslations?.hasOwnProperty(key))
             return key;
         
         // Normal cases

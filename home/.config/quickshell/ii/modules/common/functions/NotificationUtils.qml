@@ -1,5 +1,7 @@
 pragma Singleton
+import QtQuick
 import Quickshell
+import qs.services
 
 Singleton {
     id: root
@@ -22,7 +24,7 @@ Singleton {
             'installed': 'download',
             'configuration reloaded': 'reset_wrench',
             'unable': 'question_mark',
-            "couldn't": 'question_mark',
+            'cannot': 'question_mark',
             'config': 'reset_wrench',
             'update': 'update',
             'ai response': 'neurology',
@@ -63,7 +65,7 @@ Singleton {
 
         // Less than 1 minute
         if (diffMs < 60000)
-            return 'Now';
+            return Translation.tr("Now");
 
         // Same day - show relative time
         if (messageTime.toDateString() === now.toDateString()) {
@@ -71,18 +73,18 @@ Singleton {
             const diffHours = Math.floor(diffMs / 3600000);
 
             if (diffHours > 0) {
-                return `${diffHours}h`;
+                return Translation.tr("%1 h").arg(diffHours);
             } else {
-                return `${diffMinutes}m`;
+                return Translation.tr("%1 min").arg(diffMinutes);
             }
         }
 
         // Yesterday
         if (messageTime.toDateString() === new Date(now.getTime() - 86400000).toDateString())
-            return 'Yesterday';
+            return Translation.tr("Yesterday");
 
         // Older dates
-        return Qt.formatDateTime(messageTime, "MMMM dd");
+        return Translation.locale.toString(messageTime, Translation.tr("MMMM d"));
     }
 
     function processNotificationBody(body, appName) {

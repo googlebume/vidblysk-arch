@@ -42,7 +42,7 @@ Singleton {
         const colors = {};
         for (const key in json) // snake_case to camelCase
             colors[key.replace(/_([a-z])/g, (g) => g[1].toUpperCase())] = json[key];
-        if (Appearance.apple) Object.assign(colors, AppleDesign.palette(dark, json.primary));
+        Object.assign(colors, AppleDesign.palette(dark, json.primary));
         // Every color is set once: the whole shell depends on them
         Appearance.m3colors.darkmode = dark;
         for (const role in colors)
@@ -69,7 +69,7 @@ Singleton {
 
     function commitMode(): void {
         const modes = modesFileView.text();
-        if (modes && Config.options.appearance.wallpaperTheming.enableAppsAndShell)
+        if (modes)
             root.applyColors(JSON.stringify(JSON.parse(modes)[root.targetDark ? "dark" : "light"]));
         if (!switcher.running) switcher.start();
     }

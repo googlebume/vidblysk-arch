@@ -9,7 +9,8 @@ Singleton {
     id: root
     // null removes a variable: shell.qml and the qs wrapper set these for the shell itself, and KDE pages would lose their controls with them
     readonly property var environment: ({
-        QT_QPA_PLATFORMTHEME: "kde", MALLOC_CONF: null, QT_QUICK_CONTROLS_STYLE: null, QT_QUICK_FLICKABLE_WHEEL_DECELERATION: null
+        QT_QPA_PLATFORMTHEME: "kde", MALLOC_CONF: null, QT_QUICK_CONTROLS_STYLE: null, QT_QUICK_FLICKABLE_WHEEL_DECELERATION: null,
+        PLASMA_INTEGRATION_USE_PORTAL: "1", GTK_USE_PORTAL: "1" // Open and save dialogs come from the portal: the chosen file manager shows them
     })
 
     function command(args: var, workingDirectory: string): void {

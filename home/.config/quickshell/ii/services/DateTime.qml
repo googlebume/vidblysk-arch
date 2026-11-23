@@ -18,12 +18,12 @@ Singleton {
             return SystemClock.Minutes;
         }
     }
-    property string time: Qt.locale().toString(clock.date, Config.options?.time.format ?? "hh:mm")
-    property string shortDate: Qt.locale().toString(clock.date, Config.options?.time.shortDateFormat ?? "dd/MM")
-    property string date: Qt.locale().toString(clock.date, Config.options?.time.dateWithYearFormat ?? "dd/MM/yyyy")
-    property string longDate: Qt.locale().toString(clock.date, Config.options?.time.dateFormat ?? "dddd, dd/MM")
-    property string collapsedCalendarFormat: Qt.locale().toString(clock.date, "dddd, MMMM dd")
-    property string uptime: "0h, 0m"
+    property string time: Translation.locale.toString(clock.date, Config.options?.time.format ?? "hh:mm")
+    property string shortDate: Translation.locale.toString(clock.date, Config.options?.time.shortDateFormat ?? "dd/MM")
+    property string date: Translation.locale.toString(clock.date, Config.options?.time.dateWithYearFormat ?? "dd/MM/yyyy")
+    property string longDate: Translation.locale.toString(clock.date, Config.options?.time.dateFormat ?? "dddd, dd/MM")
+    property string collapsedCalendarFormat: Translation.locale.toString(clock.date, Translation.tr("dddd, MMMM d"))
+    property string uptime: ""
 
     Timer {
         interval: 10
@@ -42,11 +42,11 @@ Singleton {
             // Build the formatted uptime string
             let formatted = "";
             if (days > 0)
-                formatted += `${days}d`;
+                formatted += Translation.tr("%1 d").arg(days);
             if (hours > 0)
-                formatted += `${formatted ? ", " : ""}${hours}h`;
+                formatted += (formatted ? " " : "") + Translation.tr("%1 h").arg(hours);
             if (minutes > 0 || !formatted)
-                formatted += `${formatted ? ", " : ""}${minutes}m`;
+                formatted += (formatted ? " " : "") + Translation.tr("%1 min").arg(minutes);
             uptime = formatted;
             interval = Config.options?.resources?.updateInterval ?? 3000;
         }

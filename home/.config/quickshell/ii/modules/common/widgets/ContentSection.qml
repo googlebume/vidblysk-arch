@@ -1,29 +1,31 @@
+import qs.kit
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 import qs.modules.common
-import qs.modules.common.widgets
 
+/** Section(title) of a grouped form */
 ColumnLayout {
     id: root
+    property bool shown: true // Opens and closes smoothly, unlike `visible`
+    readonly property Reveal reveal: Reveal { row: root; shown: root.shown }
     property string title
-    property string icon: ""
+    property string icon // Not shown, a header is only a text
     default property alias contentData: sectionContent.data
 
     Layout.fillWidth: true
     Layout.maximumWidth: Number.POSITIVE_INFINITY // Even with no visible rows
-    spacing: Appearance.apple ? 8 : 6
+    spacing: 8
 
-    // Apple design: the rows sit in a rounded card with hairlines between them
+    // The rows sit in a rounded card with hairlines between them
     readonly property real cardPadding: 10
-    readonly property list<real> rowTops: Appearance.apple ? collectRowTops(sectionContent, 0, -1).slice(1) : []
+    readonly property list<point> rowTops: collectRowTops(sectionContent, 0, null).slice(1) // Where the gap above starts, opacity of the line in it
 
-    // Items with a formContent (stacked ConfigRow, ContentSubsection) hold several rows
-    function collectRowTops(layout: Item, offset: real, firstTop: real): list<real> {
+    // Items with a formContent (ContentSubsection) hold several rows
+    function collectRowTops(layout: Item, offset: real, firstTop: var): list<point> {
         let tops = [];
         for (const child of layout.visibleChildren) {
             if (child.height <= 0) continue;
-            const top = tops.length === 0 && firstTop >= 0 ? firstTop : offset + child.y;
+            const top = tops.length === 0 && firstTop ? firstTop : Qt.point(offset + child.y - child.Layout.topMargin, Math.min(1, child.height / 20));
             const content = child.formContent;
             if (content)
                 tops = tops.concat(collectRowTops(content, offset + child.y + (content === child ? 0 : content.y), top));
@@ -33,55 +35,45 @@ ColumnLayout {
         return tops;
     }
 
-    RowLayout {
+    StyledText {
         id: header
-        Layout.leftMargin: Appearance.apple ? root.cardPadding : 0
-        spacing: 6
-        OptionalMaterialSymbol {
-            icon: Appearance.apple ? "" : root.icon
-            iconSize: Appearance.font.pixelSize.hugeass
-        }
-        StyledText {
-            id: titleText
-            text: root.title
-            font.pixelSize: Appearance.apple ? Appearance.font.pixelSize.small : Appearance.font.pixelSize.larger
-            font.weight: Appearance.apple ? Font.DemiBold : Font.Medium
-            font.variableAxes: Appearance.apple ? Appearance.font.variableAxes.title : Appearance.font.variableAxes.main
-            color: Appearance.colors.colOnSecondaryContainer
+        Layout.leftMargin: root.cardPadding
+        text: root.title
+        font.pixelSize: Appearance.font.pixelSize.small
+        font.weight: Font.DemiBold
+        font.variableAxes: Appearance.font.variableAxes.title
+        color: Appearance.colors.colOnSecondaryContainer
+        Accessible.role: Accessible.Heading
 
-            Loader { // Lives here because a layout would try to arrange it. The header is painted before the rows.
-                active: Appearance.apple
-                x: -header.x - titleText.x
-                y: sectionContent.y - root.cardPadding - header.y - titleText.y
-                width: root.width
-                height: sectionContent.height + root.cardPadding * 2
-                sourceComponent: Rectangle {
-                    color: Appearance.colors.colLayer1
-                    radius: Appearance.rounding.normal
-                    border.width: 1
-                    border.color: Appearance.colors.colSeparator
+        Rectangle { // The card. Lives here because a layout would try to arrange it. The header is painted before the rows.
+            x: -header.x
+            y: sectionContent.y - root.cardPadding - header.y
+            width: root.width
+            height: sectionContent.height + root.cardPadding * 2
+            radius: Theme.radius.card
+            color: Appearance.colors.colLayer1
+            border.width: 1
+            border.color: Theme.separator
 
-                    Repeater {
-                        model: root.rowTops.length
-                        Rectangle {
-                            required property int index
-                            x: root.cardPadding + 8
-                            y: root.cardPadding + (root.rowTops[index] ?? 0) - sectionContent.spacing / 2
-                            width: parent.width - x * 2
-                            height: 1
-                            color: Appearance.colors.colSeparator
-                        }
-                    }
+            Repeater {
+                model: root.rowTops.length
+                Rectangle {
+                    required property int index
+                    x: root.cardPadding + 8
+                    y: root.cardPadding + (root.rowTops[index]?.x ?? 0) + sectionContent.gap / 2
+                    opacity: root.rowTops[index]?.y ?? 0
+                    width: (parent?.width ?? 0) - x * 2 // No parent for a moment while the page goes away
+                    height: 1
+                    color: Theme.separator
                 }
             }
         }
     }
 
-    ColumnLayout {
+    RevealColumn {
         id: sectionContent
         Layout.fillWidth: true
-        Layout.margins: Appearance.apple ? root.cardPadding : 0
-        spacing: Appearance.apple ? 14 : 4
-
+        Layout.margins: root.cardPadding
+        gap: 14
     }
 }

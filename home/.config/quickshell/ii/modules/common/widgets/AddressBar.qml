@@ -9,9 +9,7 @@ Rectangle {
     id: root
     required property var directory
     property bool showBreadcrumb: true
-    onShowBreadcrumbChanged: {
-        addressInput.text = root.directory;
-    }
+    onShowBreadcrumbChanged: addressInput.text = Qt.binding(() => root.directory) // Typing broke it
 
     signal navigateToDirectory(string path)
 
@@ -34,7 +32,7 @@ Rectangle {
         spacing: 8
 
         RippleButton {
-            id: parentDirButton
+            Accessible.name: Translation.tr("Go to the parent folder")
             downAction: () => root.navigateToDirectory(FileUtils.parentDirectory(root.directory))
             contentItem: MaterialSymbol {
                 text: "drive_folder_upload"
@@ -46,14 +44,11 @@ Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
 
-            Rectangle {
+            FieldPlate {
                 id: directoryEntry
                 visible: !root.showBreadcrumb
                 anchors.fill: parent
-                color: Appearance.colors.colLayer1
-                radius: Appearance.apple ? Appearance.rounding.verysmall : Appearance.rounding.full
-                border.width: !Appearance.apple ? 0 : addressInput.activeFocus ? 2 : 1
-                border.color: addressInput.activeFocus ? Appearance.colors.colPrimary : Appearance.colors.colSeparator
+                focused: addressInput.activeFocus
                 implicitWidth: addressInput.implicitWidth
                 implicitHeight: addressInput.implicitHeight
 
@@ -70,6 +65,7 @@ Rectangle {
                     id: addressInput
                     anchors.fill: parent
                     padding: 10
+                    clip: true
                     text: root.directory
 
                     Keys.onPressed: event => {
@@ -80,13 +76,7 @@ Rectangle {
                         }
                     }
 
-                    MouseArea {
-                        // I-beam cursor
-                        anchors.fill: parent
-                        acceptedButtons: Qt.NoButton
-                        hoverEnabled: true
-                        cursorShape: Qt.IBeamCursor
-                    }
+                    HoverHandler { cursorShape: Qt.IBeamCursor }
                 }
             }
 
@@ -106,6 +96,7 @@ Rectangle {
 
         RippleButton {
             id: dirEditButton
+            Accessible.name: Translation.tr("Change folder")
             toggled: !root.showBreadcrumb
             downAction: () => root.showBreadcrumb = !root.showBreadcrumb
             contentItem: MaterialSymbol {
@@ -115,7 +106,7 @@ Rectangle {
             }
 
             StyledToolTip {
-                text: Translation.tr("Edit directory")
+                text: Translation.tr("Change folder")
             }
         }
     }

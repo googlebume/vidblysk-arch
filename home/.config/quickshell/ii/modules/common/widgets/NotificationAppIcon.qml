@@ -14,7 +14,7 @@ Item { // App icon
     property bool isUrgent: urgency === NotificationUrgency.Critical
     property var image: ""
     property real materialIconScale: 0.57
-    property real appIconScale: Appearance.apple ? 1 : 0.8
+    property real appIconScale: 1
     property real smallAppIconScale: 0.49
     property real materialIconSize: implicitSize * materialIconScale
     property real appIconSize: implicitSize * appIconScale
@@ -24,22 +24,9 @@ Item { // App icon
     implicitWidth: implicitSize
     implicitHeight: implicitSize
     readonly property real appleRadius: implicitSize * 0.225 // Like an app icon
-    property list<var> urgentShapes: [
-        MaterialShape.Shape.VerySunny,
-        MaterialShape.Shape.SoftBurst,
-    ]
 
-    Loader {
-        active: !Appearance.apple
-        anchors.fill: parent
-        sourceComponent: MaterialShape {
-            implicitSize: root.implicitSize
-            shape: root.isUrgent ? root.urgentShapes[Math.floor(Math.random() * root.urgentShapes.length)] : MaterialShape.Shape.Circle
-            color: root.isUrgent ? Appearance.colors.colPrimaryContainer : Appearance.colors.colSecondaryContainer
-        }
-    }
     Loader { // App icons and images bring their own shape
-        active: Appearance.apple && materialSymbolLoader.active
+        active: materialSymbolLoader.active
         anchors.fill: parent
         sourceComponent: Rectangle {
             radius: root.appleRadius
@@ -97,7 +84,7 @@ Item { // App icon
                     maskSource: Rectangle {
                         width: notifImage.size
                         height: notifImage.size
-                        radius: Appearance.apple ? root.appleRadius : Appearance.rounding.full
+                        radius: root.appleRadius
                     }
                 }
             }

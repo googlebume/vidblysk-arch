@@ -1,4 +1,5 @@
 import QtQuick
+import qs.kit
 import qs.modules.common
 import qs.modules.common.functions
 
@@ -6,10 +7,10 @@ Item {
     id: root
     z: 99
     required property Item target
-    property real fadeSize: Appearance.apple ? 16 : Appearance.m3colors.darkmode ? 40 : 20
+    property real fadeSize: 16
     property color color: Appearance.colors.colLayer1Base
-    // Surfaces are glass in the Apple mode, a solid edge would look like a stripe
-    readonly property color edgeColor: Appearance.apple ? ColorUtils.transparentize(root.color, root.transparency) : root.color
+    // Surfaces are glass, a solid edge would look like a stripe
+    readonly property color edgeColor: ColorUtils.transparentize(root.color, root.transparency)
     property real transparency: Appearance.backgroundTransparency // Of the surface under it, see Appearance.glass
     property bool vertical: true
 
@@ -44,7 +45,7 @@ Item {
         opacity: shown ? 1 : 0
         visible: opacity > 0
         Behavior on opacity {
-            animation: Appearance?.animation.elementMoveFast.numberAnimation.createObject(this)
+            NumberAnimation { duration: Theme.duration(160); easing.type: Easing.OutCubic }
         }
 
         gradient: Gradient {

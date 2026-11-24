@@ -1,3 +1,4 @@
+import qs.kit
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -29,9 +30,7 @@ StyledImage {
     mipmap: false
 
     opacity: status === Image.Ready ? 1 : 0
-    Behavior on opacity {
-        animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-    }
+    Behavior on opacity { NumberAnimation { duration: Theme.duration(160); easing.type: Easing.OutCubic } }
 
     onSourceSizeChanged: {
         if (!root.generateThumbnail) return;

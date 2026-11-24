@@ -1,3 +1,4 @@
+import qs.kit
 import qs.modules.common
 import QtQuick
 import QtQuick.Controls
@@ -6,13 +7,15 @@ import QtQuick.Controls
  * Does not include visual layout, but includes the easily neglected colors.
  */
 TextInput {
+    id: field
+    cursorDelegate: SFieldCaret { input: field }
     color: Appearance.colors.colOnLayer1
     renderType: Text.NativeRendering
-    selectedTextColor: Appearance.m3colors.m3onSecondaryContainer
-    selectionColor: Appearance.apple ? Appearance.colors.colPrimaryContainer : Appearance.colors.colSecondaryContainer
+    selectedTextColor: Theme.label
+    selectionColor: Theme.textSelection
     font {
         family: Appearance.font.family.main
-        pixelSize: Appearance?.font.pixelSize.small ?? 15
+        pixelSize: Appearance.font.pixelSize.small
         hintingPreference: Font.PreferFullHinting
         variableAxes: Appearance.font.variableAxes.main
     }

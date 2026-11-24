@@ -4,6 +4,7 @@ import qs.services
 import qs.modules.common.functions
 import Qt5Compat.GraphicalEffects
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
 
@@ -13,7 +14,7 @@ Rectangle {
     property real maxWidth
     property real maxHeight
     property bool blur: false
-    property string blurText: "Image hidden"
+    property string blurText: Translation.tr("Image hidden")
 
     property string imageDecodePath: Directories.cliphistDecode
     property string imageDecodeFileName: `${entryNumber}`
@@ -94,12 +95,15 @@ Rectangle {
         id: blurLoader
         active: root.blur
         anchors.fill: image
-        sourceComponent: GaussianBlur {
+        sourceComponent: MultiEffect {
             source: image
-            radius: 35
-            samples: radius * 2 + 1
+            autoPaddingEnabled: false
+            blurEnabled: true
+            blur: 1
+            blurMax: 48
 
             Rectangle {
+                z: 1 // Over the effect
                 anchors.fill: parent
                 color: ColorUtils.transparentize(Appearance.colors.colLayer0, 0.5)
 

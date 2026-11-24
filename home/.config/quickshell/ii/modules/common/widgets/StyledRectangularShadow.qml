@@ -1,28 +1,24 @@
 import QtQuick
-import QtQuick.Effects
 import Quickshell
+import qs.kit
 import qs.modules.common
 
-RectangularShadow {
+/** A shadow only around the shape: under it, it would darken the glass. */
+Loader {
     id: root
     required property var target
+    property real radius: target?.radius ?? 0
+    readonly property real spread: Appearance.sizes.elevationMargin
     anchors.fill: target
-    radius: target.radius
-    blur: 0.9 * Appearance.sizes.elevationMargin
-    offset: Qt.vector2d(0.0, 1.0)
-    spread: 1
-    color: Appearance.apple ? "transparent" : Appearance.colors.colShadow
-    cached: !Appearance.apple // Transparent there, no texture needed
-
-    Loader { // RectangularShadow also draws under the target, which would darken glass
-        active: Appearance.apple && Appearance.shadowsEnabled
-        anchors.fill: parent
-        anchors.margins: -Appearance.sizes.elevationMargin
-        sourceComponent: ShaderEffect {
+    active: Appearance.shadowsEnabled
+    sourceComponent: Item {
+        ShaderEffect {
+            anchors.fill: parent
+            anchors.margins: -root.spread
             readonly property real radius: root.radius
-            readonly property real spread: Appearance.sizes.elevationMargin
+            readonly property real spread: root.spread
             readonly property size size: Qt.size(width, height)
-            readonly property color color: Qt.rgba(0, 0, 0, (Appearance.m3colors.darkmode ? 0.33 : 0.2) * Appearance.shadowStrength)
+            readonly property color color: Qt.rgba(0, 0, 0, (Theme.dark ? 0.33 : 0.2) * Appearance.shadowStrength)
             fragmentShader: Quickshell.shellPath("assets/shaders/glassShadow.frag.qsb")
         }
     }

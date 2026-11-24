@@ -9,6 +9,7 @@ MouseArea {
     id: root
     hoverEnabled: true
     acceptedButtons: Qt.LeftButton
+    cursorShape: !interactive ? undefined : dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor // Else the shape of what is below
 
     property bool interactive: true
     property bool automaticallyReset: true
@@ -16,8 +17,6 @@ MouseArea {
     readonly property real dragDiffY: _dragDiffY
     property real startX: 0
     property real startY: 0
-    property real regionTopLeftX: Math.min(startX, startX + _dragDiffX)
-    property real regionTopLeftY: Math.min(startY, startY + _dragDiffY)
     property real regionWidth: Math.abs(_dragDiffX)
     property real regionHeight: Math.abs(_dragDiffY)
 

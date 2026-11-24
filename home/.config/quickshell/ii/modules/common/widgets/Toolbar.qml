@@ -4,8 +4,7 @@ import qs.modules.common
 import qs.modules.common.widgets
 
 /**
- * Material 3 expressive style toolbar.
- * https://m3.material.io/components/toolbars
+ * A floating capsule with controls.
  */
 Item {
     id: root
@@ -31,20 +30,16 @@ Item {
     Rectangle {
         id: background
         anchors.fill: parent
-        color: Appearance.apple ? Appearance.colors.colLayer0 : Appearance.m3colors.m3surfaceContainer
-        border.width: Appearance.apple ? 1 : 0
+        color: Appearance.colors.colLayer0
+        border.width: 1
         border.color: Appearance.colors.colLayer0Border
         implicitHeight: 56
         implicitWidth: toolbarLayout.implicitWidth + root.padding * 2
         radius: height / 2
 
-        Loader {
-            active: Appearance.apple
-            anchors.fill: parent
-            sourceComponent: GlassRim {
-                radius: background.radius
-                anchors.margins: background.border.width
-            }
+        GlassRim {
+            radius: background.radius
+            anchors.margins: background.border.width
         }
 
         RowLayout {

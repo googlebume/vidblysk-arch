@@ -19,10 +19,10 @@ ListView {
 
     orientation: ListView.Horizontal
     clip: true
-    spacing: Appearance.apple ? 0 : 2
+    spacing: 0
 
     model: breadcrumbDirectory.split("/")
-    delegate: Appearance.apple ? pathItem : segment
+    delegate: pathItem
 
     // Path control of macOS: names with chevrons between them
     Component {
@@ -51,26 +51,6 @@ ListView {
                     font.variableAxes: pathButton.current ? Appearance.font.variableAxes.title : Appearance.font.variableAxes.main
                     color: pathButton.current ? Appearance.colors.colOnLayer2 : Appearance.colors.colSubtext
                 }
-            }
-        }
-    }
-
-    Component {
-        id: segment
-        SelectionGroupButton {
-            id: folderButton
-            required property var modelData
-            required property int index
-            buttonText: index === 0 ? "/" : modelData
-            toggled: {
-                if (directory.trim() === "/") return index === 0;
-                return index === directory.split("/").length - 1
-            }
-            leftmost: index === 0
-            rightmost: index === breadcrumbDirectory.split("/").length - 1
-
-            onClicked: {
-                root.navigateToDirectory(breadcrumbDirectory.split("/").slice(0, index + 1).join("/"))
             }
         }
     }

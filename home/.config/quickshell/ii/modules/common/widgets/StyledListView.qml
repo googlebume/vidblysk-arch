@@ -1,5 +1,4 @@
 import qs.modules.common
-import qs.modules.common.widgets
 import QtQuick
 import QtQuick.Controls
 
@@ -68,86 +67,27 @@ ListView {
         }
     }
 
+    component Move: NumberAnimation {
+        duration: Appearance.animation.elementMove.duration
+        easing.type: Appearance.animation.elementMove.type
+        easing.bezierCurve: Appearance.animation.elementMove.bezierCurve
+    }
+    component Settle: Transition { // Also ends what was interrupted
+        Move { property: "y" }
+        Move { properties: "opacity,scale"; to: 1 }
+    }
     add: Transition {
-        animations: animateAppearance ? [
-            Appearance?.animation.elementMove.numberAnimation.createObject(this, {
-                properties: popin ? "opacity,scale" : "opacity",
-                from: 0,
-                to: 1,
-            }),
-        ] : []
+        enabled: root.animateAppearance
+        Move { properties: root.popin ? "opacity,scale" : "opacity"; from: 0; to: 1 }
     }
-
-    addDisplaced: Transition {
-        animations: animateAppearance ? [
-            Appearance?.animation.elementMove.numberAnimation.createObject(this, {
-                property: "y",
-            }),
-            Appearance?.animation.elementMove.numberAnimation.createObject(this, {
-                properties: popin ? "opacity,scale" : "opacity",
-                to: 1,
-            }),
-        ] : []
-    }
-    
-    displaced: Transition {
-        animations: root.animateMovement ? [
-            Appearance?.animation.elementMove.numberAnimation.createObject(this, {
-                property: "y",
-            }),
-            Appearance?.animation.elementMove.numberAnimation.createObject(this, {
-                properties: "opacity,scale",
-                to: 1,
-            }),
-        ] : []
-    }
-
-    move: Transition {
-        animations: root.animateMovement ? [
-            Appearance?.animation.elementMove.numberAnimation.createObject(this, {
-                property: "y",
-            }),
-            Appearance?.animation.elementMove.numberAnimation.createObject(this, {
-                properties: "opacity,scale",
-                to: 1,
-            }),
-        ] : []
-    }
-    moveDisplaced: Transition {
-        animations: root.animateMovement ? [
-            Appearance?.animation.elementMove.numberAnimation.createObject(this, {
-                property: "y",
-            }),
-            Appearance?.animation.elementMove.numberAnimation.createObject(this, {
-                properties: "opacity,scale",
-                to: 1,
-            }),
-        ] : []
-    }
-
+    addDisplaced: Settle { enabled: root.animateAppearance }
+    displaced: Settle { enabled: root.animateMovement }
+    move: Settle { enabled: root.animateMovement }
+    moveDisplaced: Settle { enabled: root.animateMovement }
     remove: Transition {
-        animations: animateAppearance ? [
-            Appearance?.animation.elementMove.numberAnimation.createObject(this, {
-                property: "x",
-                to: root.width + root.removeOvershoot,
-            }),
-            Appearance?.animation.elementMove.numberAnimation.createObject(this, {
-                property: "opacity",
-                to: 0,
-            })
-        ] : []
+        enabled: root.animateAppearance
+        Move { property: "x"; to: root.width + root.removeOvershoot }
+        Move { property: "opacity"; to: 0 }
     }
-
-    // This is movement when something is removed, not removing animation!
-    removeDisplaced: Transition { 
-        animations: animateAppearance ? [
-            Appearance?.animation.elementMove.numberAnimation.createObject(this, {
-                property: "y",
-            }),
-            Appearance?.animation.elementMove.numberAnimation.createObject(this, {
-                properties: "opacity,scale",
-                to: 1,
-            }),
-        ] : []
-    }
+    removeDisplaced: Settle { enabled: root.animateAppearance }
 }

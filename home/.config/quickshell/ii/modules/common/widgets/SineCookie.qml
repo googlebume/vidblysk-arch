@@ -1,3 +1,4 @@
+import qs.kit
 import QtQuick
 import QtQuick.Shapes
 import Quickshell
@@ -29,9 +30,7 @@ Item {
         }
     }
 
-    Behavior on sides {
-        animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-    }
+    Behavior on sides { SSpring {} }
 
     Shape {
         id: shape

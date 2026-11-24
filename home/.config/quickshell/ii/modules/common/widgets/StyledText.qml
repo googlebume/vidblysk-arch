@@ -39,6 +39,10 @@ Text {
         property real originalY: root.y
         enabled: root.animateChange
 
+        animation: root.animateChange ? change.createObject(textAnimationBehavior) : null // Made only where it is used: there are thousands of texts
+    }
+    Component {
+        id: change
         SequentialAnimation {
             alwaysRunToEnd: true
             ParallelAnimation {

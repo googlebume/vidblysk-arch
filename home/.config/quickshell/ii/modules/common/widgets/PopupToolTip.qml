@@ -11,8 +11,8 @@ Item {
     property string text: ""
     property bool extraVisibleCondition: true
     property bool alternativeVisibleCondition: false
-    property real horizontalPadding: Appearance.apple ? 8 : 10
-    property real verticalPadding: Appearance.apple ? 4 : 5
+    property real horizontalPadding: 8
+    property real verticalPadding: 4
     property real horizontalMargin: horizontalPadding
     property real verticalMargin: verticalPadding
     

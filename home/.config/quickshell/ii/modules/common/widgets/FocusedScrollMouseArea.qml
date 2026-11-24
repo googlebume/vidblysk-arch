@@ -14,6 +14,7 @@ MouseArea { // Right side | scroll to change volume
     property real moveThreshold: 20
 
     acceptedButtons: Qt.LeftButton
+    cursorShape: Qt.PointingHandCursor // A click opens a panel everywhere it is used
     hoverEnabled: true
 
     onEntered: {

@@ -5,6 +5,6 @@ import qs.modules.common.widgets
 
 StyledText {
     text: "Subsection"
-    color: Appearance.apple ? Appearance.colors.colOnLayer1 : Appearance.colors.colSubtext
-    Layout.leftMargin: Appearance.apple ? 8 : 2
+    color: Appearance.colors.colOnLayer1
+    Layout.leftMargin: 8
 }

@@ -1,10 +1,10 @@
 import qs
+import qs.kit
 import qs.modules.common
 import qs.services
 import qs.modules.common.functions
 import QtQuick
 import QtQuick.Layouts
-import Qt5Compat.GraphicalEffects
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Services.Notifications
@@ -18,7 +18,7 @@ Item { // Notification item area
     property real fontSize: Appearance.font.pixelSize.small
     property real padding: onlyNotification ? 0 : 8
     property real summaryElideRatio: 0.85
-    readonly property bool banner: Appearance.apple && onlyNotification // The body gets two lines, like on macOS
+    readonly property bool banner: onlyNotification // The body gets two lines, like on macOS
 
     property real dragConfirmThreshold: 70 // Drag further to discard notification
     property real dismissOvershoot: notificationIcon.implicitWidth + 20 // Account for gaps and bouncy animations
@@ -43,8 +43,8 @@ Item { // Notification item area
     TextMetrics {
         id: summaryTextMetrics
         font.pixelSize: root.fontSize
-        font.family: Appearance.apple ? Appearance.font.family.main : Qt.application.font.family
-        font.variableAxes: Appearance.apple ? Appearance.font.variableAxes.title : ({})
+        font.family: Appearance.font.family.main
+        font.variableAxes: Appearance.font.variableAxes.title
         text: root.notificationObject.summary || ""
     }
 
@@ -103,9 +103,7 @@ Item { // Notification item area
         opacity: (!onlyNotification && notificationObject.image != "" && expanded) ? 1 : 0
         visible: opacity > 0
 
-        Behavior on opacity {
-            animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-        }
+        Behavior on opacity { NumberAnimation { duration: Theme.duration(160); easing.type: Easing.OutCubic } }
 
         image: notificationObject.image
         anchors.right: background.left
@@ -132,13 +130,11 @@ Item { // Notification item area
         color: (expanded && !onlyNotification) ? 
             (notificationObject.urgency == NotificationUrgency.Critical) ? 
                 ColorUtils.mix(Appearance.colors.colSecondaryContainer, Appearance.colors.colLayer2, 0.35) :
-                (Appearance.apple ? Appearance.colors.colLayer2 : Appearance.colors.colLayer3) :
+                Appearance.colors.colLayer2 :
             ColorUtils.transparentize(Appearance.colors.colLayer3)
 
         implicitHeight: expanded ? (contentColumn.implicitHeight + padding * 2) : summaryRow.implicitHeight
-        Behavior on implicitHeight {
-            animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
-        }
+        Behavior on implicitHeight { SSpring {} }
 
         ColumnLayout { // Content column
             id: contentColumn
@@ -146,9 +142,7 @@ Item { // Notification item area
             anchors.margins: expanded ? root.padding : 0
             spacing: 3
 
-            Behavior on anchors.margins {
-                animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-            }
+            Behavior on anchors.margins { SSpring {} }
 
             RowLayout { // Summary row
                 id: summaryRow
@@ -160,7 +154,7 @@ Item { // Notification item area
                     Layout.fillWidth: summaryTextMetrics.width >= root.width * root.summaryElideRatio
                     visible: !root.onlyNotification
                     font.pixelSize: root.fontSize
-                    font.variableAxes: Appearance.apple ? Appearance.font.variableAxes.title : Appearance.font.variableAxes.main
+                    font.variableAxes: Appearance.font.variableAxes.title
                     color: Appearance.colors.colOnLayer3
                     elide: Text.ElideRight
                     text: root.notificationObject.summary || ""
@@ -170,9 +164,7 @@ Item { // Notification item area
                     opacity: !root.expanded ? 1 : 0
                     visible: opacity > 0
                     Layout.fillWidth: true
-                    Behavior on opacity {
-                        animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-                    }
+                    Behavior on opacity { NumberAnimation { duration: Theme.duration(160); easing.type: Easing.OutCubic } }
                     font.pixelSize: root.fontSize
                     color: root.banner ? Appearance.colors.colOnLayer1 : Appearance.colors.colSubtext
                     elide: Text.ElideRight
@@ -193,9 +185,7 @@ Item { // Notification item area
 
                 StyledText { // Notification body (expanded)
                     id: notificationBodyText
-                    Behavior on opacity {
-                        animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-                    }
+                    Behavior on opacity { NumberAnimation { duration: Theme.duration(160); easing.type: Easing.OutCubic } }
                     Layout.fillWidth: true
                     font.pixelSize: root.fontSize
                     color: root.banner ? Appearance.colors.colOnLayer1 : Appearance.colors.colSubtext
@@ -220,15 +210,7 @@ Item { // Notification item area
                     implicitWidth: actionsFlickable.implicitWidth
                     implicitHeight: actionsFlickable.implicitHeight
 
-                    layer.enabled: !Appearance.apple
-                    clip: Appearance.apple
-                    layer.effect: OpacityMask {
-                        maskSource: Rectangle {
-                            width: actionsFlickable.width
-                            height: actionsFlickable.height
-                            radius: Appearance.rounding.small
-                        }
-                    }
+                    clip: true
 
                     ScrollEdgeFade {
                         target: actionsFlickable
@@ -239,89 +221,45 @@ Item { // Notification item area
                     StyledFlickable { // Notification actions
                         id: actionsFlickable
                         anchors.fill: parent
-                        implicitHeight: actionRowLayout.implicitHeight
-                        contentWidth: actionRowLayout.implicitWidth
+                        implicitHeight: actionLoader.implicitHeight
+                        contentWidth: actionLoader.implicitWidth
 
-                        Behavior on opacity {
-                            animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-                        }
-                        Behavior on height {
-                            animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-                        }
-                        Behavior on implicitHeight {
-                            animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-                        }
+                        Behavior on opacity { NumberAnimation { duration: Theme.duration(160); easing.type: Easing.OutCubic } }
+                        Behavior on height { SSpring {} }
+                        Behavior on implicitHeight { SSpring {} }
 
-                        RowLayout {
-                            id: actionRowLayout
-                            Layout.alignment: Qt.AlignBottom
+                        Loader { // A collapsed notification keeps no buttons in memory
+                            id: actionLoader
+                            active: expandedContentColumn.visible
+                            sourceComponent: RowLayout {
+                                id: actionRowLayout
+                                readonly property real iconWidth: notificationObject.actions.length === 0 ? (actionsFlickable.width - spacing) / 2 : 52
 
-                            NotificationActionButton {
-                                Layout.fillWidth: true
-                                buttonText: Translation.tr("Close")
-                                urgency: notificationObject.urgency
-                                implicitWidth: (notificationObject.actions.length == 0) ? ((actionsFlickable.width - actionRowLayout.spacing) / 2) : 
-                                    (contentItem.implicitWidth + leftPadding + rightPadding)
-
-                                onClicked: {
-                                    root.destroyWithAnimation()
-                                }
-
-                                contentItem: MaterialSymbol {
-                                    iconSize: Appearance.font.pixelSize.larger
-                                    horizontalAlignment: Text.AlignHCenter
-                                    color: (notificationObject.urgency == NotificationUrgency.Critical) ? 
-                                        Appearance.m3colors.m3onSurfaceVariant : Appearance.m3colors.m3onSurface
-                                    text: "close"
-                                }
-                            }
-
-                            Repeater {
-                                id: actionRepeater
-                                model: notificationObject.actions
-                                NotificationActionButton {
-                                    id: notifAction
-                                    required property var modelData
+                                SButton {
                                     Layout.fillWidth: true
-                                    buttonText: modelData.text
-                                    urgency: notificationObject.urgency
-                                    onClicked: {
-                                        Notifications.attemptInvokeAction(notificationObject.notificationId, modelData.identifier);
+                                    implicitWidth: actionRowLayout.iconWidth
+                                    icon: "close"
+                                    iconSize: 18
+                                    intent: "destructive"
+                                    label: Translation.tr("Close")
+                                    onTriggered: root.destroyWithAnimation()
+                                }
+                                Repeater {
+                                    model: notificationObject.actions
+                                    SButton {
+                                        required property var modelData
+                                        Layout.fillWidth: true
+                                        text: modelData.text
+                                        onTriggered: Notifications.attemptInvokeAction(notificationObject.notificationId, modelData.identifier)
                                     }
                                 }
-                            }
-
-                            NotificationActionButton {
-                                Layout.fillWidth: true
-                                urgency: notificationObject.urgency
-                                implicitWidth: (notificationObject.actions.length == 0) ? ((actionsFlickable.width - actionRowLayout.spacing) / 2) : 
-                                    (contentItem.implicitWidth + leftPadding + rightPadding)
-
-                                onClicked: {
-                                    Quickshell.clipboardText = notificationObject.body
-                                    copyIcon.text = "inventory"
-                                    copyIconTimer.restart()
-                                }
-
-                                Timer {
-                                    id: copyIconTimer
-                                    interval: 1500
-                                    repeat: false
-                                    onTriggered: {
-                                        copyIcon.text = "content_copy"
-                                    }
-                                }
-
-                                contentItem: MaterialSymbol {
-                                    id: copyIcon
-                                    iconSize: Appearance.font.pixelSize.larger
-                                    horizontalAlignment: Text.AlignHCenter
-                                    color: (notificationObject.urgency == NotificationUrgency.Critical) ? 
-                                        Appearance.m3colors.m3onSurfaceVariant : Appearance.m3colors.m3onSurface
-                                    text: "content_copy"
+                                SCopyButton {
+                                    Layout.fillWidth: true
+                                    implicitWidth: actionRowLayout.iconWidth
+                                    iconSize: 18
+                                    value: notificationObject.body
                                 }
                             }
-                            
                         }
                     }
                 }

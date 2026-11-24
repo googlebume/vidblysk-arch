@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
+import qs.kit
 import qs.services
 import qs.modules.common
 
@@ -32,7 +33,6 @@ Item {
         id: circle
         required property int place
         required property color fill
-        required property color ink
         required property string kind
 
         x: root.edge + root.pitch * place - (place === 0 ? root.edge : 4)
@@ -40,6 +40,7 @@ Item {
         height: root.height
         focusPolicy: Qt.TabFocus
         hoverEnabled: true
+        HoverHandler { cursorShape: Qt.PointingHandCursor }
         Keys.onReturnPressed: click()
         Keys.onEnterPressed: click()
 
@@ -51,7 +52,10 @@ Item {
             width: root.circleSize
             height: width
             radius: width / 2
-            color: !lit ? Appearance.colors.colFillActive : circle.down ? Qt.darker(circle.fill, 1.3) : circle.fill
+            color: !lit ? Theme.mix(Theme.windowBg, Theme.label, 0.2) : circle.down ? Theme.mix(circle.fill, "#000000", 0.25) : circle.fill
+            border.width: 1
+            border.color: Qt.rgba(0, 0, 0, 0.14)
+            Behavior on color { enabled: !circle.down; SFade {} }
 
             Canvas { // Drawn, not from the icon font: a letter doesn't sit in the middle of the circle
                 anchors.fill: parent
@@ -59,7 +63,7 @@ Item {
                 onPaint: {
                     const c = getContext("2d"), m = width / 2, r = width * 0.2;
                     c.reset();
-                    c.strokeStyle = c.fillStyle = circle.ink;
+                    c.strokeStyle = c.fillStyle = "rgba(0, 0, 0, 0.62)";
                     c.lineWidth = Math.max(1.3, width * 0.11);
                     c.lineCap = "round";
                     c.beginPath();
@@ -87,8 +91,7 @@ Item {
     Circle {
         place: 0
         kind: "close"
-        fill: "#ff5f57"
-        ink: "#4d0000"
+        fill: Theme.red
         Accessible.name: Translation.tr("Close window")
         onClicked: root.closeRequested()
     }
@@ -96,8 +99,7 @@ Item {
         visible: !root.closeOnly
         place: 1
         kind: "minimize"
-        fill: "#febc2e"
-        ink: "#5c3d00"
+        fill: Theme.yellow
         Accessible.name: Translation.tr("Minimize window")
         onClicked: root.minimizeRequested()
     }
@@ -106,9 +108,8 @@ Item {
         enabled: root.resizable
         place: 2
         kind: "zoom"
-        fill: "#28c840"
-        ink: "#004d0f"
-        Accessible.name: Translation.tr("Zoom window")
+        fill: Theme.green
+        Accessible.name: Translation.tr("Maximize window")
         onClicked: root.zoomRequested()
     }
 }

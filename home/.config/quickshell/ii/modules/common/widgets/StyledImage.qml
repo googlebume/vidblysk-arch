@@ -1,3 +1,4 @@
+import qs.kit
 import QtQuick
 import Quickshell
 import qs.services
@@ -13,9 +14,7 @@ Image {
     property bool shown: false
     opacity: (status === Image.Ready || (status === Image.Loading && shown)) ? 1 : 0
     onSourceChanged: shown = false
-    Behavior on opacity {
-        animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
-    }
+    Behavior on opacity { NumberAnimation { duration: Theme.duration(160); easing.type: Easing.OutCubic } }
 
     property list<string> fallbacks: []
     property int currentFallbackIndex: 0

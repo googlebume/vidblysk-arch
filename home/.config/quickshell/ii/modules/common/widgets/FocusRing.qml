@@ -1,22 +1,22 @@
 import QtQuick
-import qs.modules.common
+import qs.kit
 
-/**
- * Keyboard focus ring of the Apple design mode. Put inside the shape it outlines.
- */
+/** Keyboard focus ring of the kit. Made only when it is needed: most controls never have the focus. */
 Loader {
     id: root
     required property bool shown
     property real gap: 1 // Keeps the ring visible around accent-colored shapes
     property real radius: parent?.radius ?? 0
+    property bool wanted: false
+    onShownChanged: if (shown) wanted = true
+    Component.onCompleted: if (shown) wanted = true
 
-    active: Appearance.apple && shown
+    active: wanted
     anchors.fill: parent
-    anchors.margins: -(gap + 2)
-    sourceComponent: Rectangle {
-        color: "transparent"
-        radius: root.radius + root.gap + 2
-        border.width: 2
-        border.color: Appearance.colors.colPrimary
+    sourceComponent: SFocusRing {
+        shown: root.shown
+        gap: root.gap
+        targetRadius: root.radius
+        onVisibleChanged: if (!visible && !root.shown) root.wanted = false
     }
 }

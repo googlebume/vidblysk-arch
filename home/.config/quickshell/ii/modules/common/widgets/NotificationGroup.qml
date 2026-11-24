@@ -1,4 +1,5 @@
 import qs.services
+import qs.kit
 import qs.modules.common
 import qs.modules.common.functions
 import QtQuick
@@ -8,7 +9,6 @@ import Quickshell.Services.Notifications
 
 /**
  * A group of notifications from the same app.
- * Similar to Android's notifications
  */
 MouseArea { // Notification group area
     id: root
@@ -18,7 +18,7 @@ MouseArea { // Notification group area
     property bool multipleNotifications: notificationCount > 1
     property bool expanded: false
     property bool popup: false
-    property real padding: Appearance.apple ? 12 : 10
+    property real padding: 12
     implicitHeight: background.implicitHeight
 
     property real dragConfirmThreshold: 70 // Drag further to discard notification
@@ -115,16 +115,33 @@ MouseArea { // Notification group area
 
     StyledRectangularShadow {
         target: background
-        visible: popup
+        visible: popup && !root.flows
+    }
+    readonly property bool flows: flowLoader.item?.on ?? false
+    Loader { // Only popups come out of the edge of the screen
+        id: flowLoader
+        active: root.popup
+        anchors.fill: parent
+        sourceComponent: PanelFlow {
+            target: background
+            kind: "notification"
+            shown: true
+            color: Appearance.glass.notifications.color
+            edge: "right"
+            depth: Appearance.sizes.elevationMargin / 2 // There is a neighbour, and the end of the window
+            gap: root.ListView.view?.anchors.rightMargin ?? 0
+        }
     }
     Rectangle { // Background of the notification
         id: background
         anchors.left: parent.left
         width: parent.width
-        color: popup ? (Appearance.apple ? Appearance.glass.notifications.color : Appearance.colors.colBackgroundSurfaceContainer) :
-            Appearance.apple ? Appearance.colors.colLayer1 : Appearance.colors.colLayer2
-        radius: (Appearance.apple && popup) ? Appearance.rounding.large : Appearance.rounding.normal
-        border.width: (Appearance.apple && popup) ? 1 : 0
+        opacity: flowLoader.item?.contentOpacity ?? 1
+        transform: flowLoader.item?.contentTransform ?? []
+        color: root.flows ? "transparent" : popup ? Appearance.glass.notifications.color :
+            Appearance.colors.colLayer1
+        radius: popup ? Appearance.rounding.large : Appearance.rounding.normal
+        border.width: popup && !root.flows ? 1 : 0
         border.color: Appearance.colors.colLayer0Border
         anchors.leftMargin: root.xOffset
 
@@ -148,12 +165,12 @@ MouseArea { // Notification group area
         }
 
         Loader { // Only popups float. In the sidebar the cards are already on glass.
-            active: Appearance.apple && root.popup
+            active: root.popup
             anchors.fill: parent
             anchors.margins: background.border.width
             z: 100
             sourceComponent: GlassRim {
-                radius: background.radius - background.border.width
+                radius: Theme.concentric(background.radius, background.border.width)
             }
         }
 
@@ -180,14 +197,10 @@ MouseArea { // Notification group area
                 spacing: expanded ? (root.multipleNotifications ? 
                     (notificationGroup?.notifications[root.notificationCount - 1].image != "") ? 35 : 
                     5 : 0) : 0
-                // spacing: 00
-                Behavior on spacing {
-                    animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-                }
+                Behavior on spacing { SSpring {} }
 
                 Item { // App name (or summary when there's only 1 notif) and time
                     id: topRow
-                    // spacing: 0
                     Layout.fillWidth: true
                     property real fontSize: Appearance.font.pixelSize.smaller
                     property bool showAppName: root.multipleNotifications
@@ -199,8 +212,8 @@ MouseArea { // Notification group area
                         anchors.right: expandButton.left
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 5
-                        Loader { // The icon has no urgent shape in Apple mode
-                            active: Appearance.apple && root.notifications.some(n => n.urgency === NotificationUrgency.Critical.toString())
+                        Loader { // Critical
+                            active: root.notifications.some(n => n.urgency === NotificationUrgency.Critical.toString())
                             visible: active
                             sourceComponent: MaterialSymbol {
                                 text: "priority_high"
@@ -218,14 +231,13 @@ MouseArea { // Notification group area
                             font.pixelSize: topRow.showAppName ?
                                 topRow.fontSize :
                                 Appearance.font.pixelSize.small
-                            font.variableAxes: (Appearance.apple && !topRow.showAppName) ? Appearance.font.variableAxes.title : Appearance.font.variableAxes.main
+                            font.variableAxes: !topRow.showAppName ? Appearance.font.variableAxes.title : Appearance.font.variableAxes.main
                             color: topRow.showAppName ?
                                 Appearance.colors.colSubtext :
                                 Appearance.colors.colOnLayer2
                         }
                         StyledText {
                             id: timeText
-                            // Layout.fillWidth: true
                             Layout.rightMargin: 10
                             horizontalAlignment: Text.AlignLeft
                             text: NotificationUtils.getFriendlyNotifTimeString(notificationGroup?.time)
@@ -233,19 +245,27 @@ MouseArea { // Notification group area
                             color: Appearance.colors.colSubtext
                         }
                     }
-                    NotificationGroupExpandButton {
+                    SButton {
                         id: expandButton
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        count: root.notificationCount
-                        expanded: root.expanded
-                        fontSize: topRow.fontSize
-                        onClicked: { root.toggleExpanded() }
-                        altAction: () => { root.toggleExpanded() }
-
-                        StyledToolTip {
-                            text: Translation.tr("Tip: right-clicking a group\nalso expands it")
+                        controlSize: "small"
+                        borderShape: "capsule"
+                        width: Math.max(30, implicitWidth)
+                        padding: 8
+                        iconPosition: "trailing"
+                        text: root.notificationCount > 1 ? root.notificationCount : ""
+                        label: root.expanded ? Translation.tr("Collapse") : Translation.tr("Expand")
+                        iconView: SIcon {
+                            name: "keyboard_arrow_down"
+                            size: 16
+                            rotation: root.expanded ? 180 : 0
+                            Behavior on rotation { SSpring {} }
                         }
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        onTriggered: root.toggleExpanded()
+                        onRightClicked: root.toggleExpanded()
+                        SHelpTag { text: Translation.tr("Tip: you can also right-click\nto expand a group") }
                     }
                 }
 
@@ -254,11 +274,8 @@ MouseArea { // Notification group area
                     implicitHeight: contentHeight
                     Layout.fillWidth: true
                     spacing: expanded ? 5 : 3
-                    // clip: true
                     interactive: false
-                    Behavior on spacing {
-                        animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-                    }
+                    Behavior on spacing { SSpring {} }
                     model: ScriptModel {
                         values: root.expanded ? root.notifications.slice().reverse() : 
                             root.notifications.slice().reverse().slice(0, 2)

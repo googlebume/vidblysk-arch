@@ -1,36 +1,28 @@
 import QtQuick
 import QtQuick.Controls
+import qs.kit
 import qs.modules.common
-import qs.modules.common.functions
 
+/** Scroll bar of macOS: shows while something scrolls, widens under the pointer. */
 ScrollBar {
     id: root
-
+    readonly property bool wide: hovered || pressed
     policy: ScrollBar.AsNeeded
-    topPadding: Appearance.rounding.normal
-    bottomPadding: Appearance.rounding.normal
-    active: hovered || pressed
-
-    // Apple mode: also show while scrolling
-    onPositionChanged: if (Appearance.apple) scrolledTimer.restart()
-    Timer {
-        id: scrolledTimer
-        interval: 800
-    }
+    topPadding: Appearance.rounding.normal // Stays out of the round corners
+    bottomPadding: topPadding
+    active: wide
+    minimumSize: 28 / Math.max(28, availableHeight)
+    onPositionChanged: rest.restart()
+    Timer { id: rest; interval: 900 }
 
     contentItem: Rectangle {
-        implicitWidth: !Appearance.apple ? 4 : (root.hovered || root.pressed) ? 8 : 6
+        implicitWidth: root.wide ? 9 : 6
         implicitHeight: root.visualSize
         radius: width / 2
-        color: Appearance.colors.colOnSurfaceVariant
-        
-        opacity: root.policy === ScrollBar.AlwaysOn || ((root.active || scrolledTimer.running) && root.size < 1.0) ? (Appearance.apple && root.pressed ? 0.7 : 0.5) : 0
-        Behavior on opacity {
-            NumberAnimation {
-                duration: Appearance.duration(350)
-                easing.type: Appearance.animation.elementMoveFast.type
-                easing.bezierCurve: Appearance.animation.elementMoveFast.bezierCurve
-            }
-        }
+        color: Qt.alpha(Theme.label, (Theme.increaseContrast ? 0.35 : 0) + (root.pressed ? 0.62 : root.hovered ? 0.52 : 0.38))
+        opacity: root.policy === ScrollBar.AlwaysOn || ((root.active || rest.running) && root.size < 1) ? 1 : 0
+        Behavior on implicitWidth { SSpring { response: 0.25 } }
+        Behavior on color { SFade {} }
+        Behavior on opacity { NumberAnimation { duration: Theme.duration(260) } }
     }
 }

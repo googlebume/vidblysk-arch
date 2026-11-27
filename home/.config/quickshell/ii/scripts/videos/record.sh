@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+source "$(dirname "$(realpath "$0")")/../ui_text.sh"
 
 CONFIG_FILE="$HOME/.config/illogical-impulse/config.json"
 JSON_PATH=".screenRecord.savePath"
@@ -36,7 +37,7 @@ for ((i=0;i<${#ARGS[@]};i++)); do
         if (( i+1 < ${#ARGS[@]} )); then
             MANUAL_REGION="${ARGS[i+1]}"
         else
-            notify-send "Recording cancelled" "No region specified for --region" -a 'Recorder' & disown
+            notify-send "$(ui_text "Recording canceled")" "$(ui_text "There is no area for the --region option")" -a "$(ui_text "Recorder")" & disown
             exit 1
         fi
     elif [[ "${ARGS[i]}" == "--sound" ]]; then
@@ -47,11 +48,11 @@ for ((i=0;i<${#ARGS[@]};i++)); do
 done
 
 if pgrep wf-recorder > /dev/null; then
-    notify-send "Recording Stopped" "Stopped" -a 'Recorder' &
+    notify-send "$(ui_text "Recording stopped")" "$(ui_text "The video is in %1" "$RECORDING_DIR")" -a "$(ui_text "Recorder")" &
     pkill wf-recorder &
 else
     if [[ $FULLSCREEN_FLAG -eq 1 ]]; then
-        notify-send "Starting recording" 'recording_'"$(getdate)"'.mp4' -a 'Recorder' & disown
+        notify-send "$(ui_text "Recording started")" 'recording_'"$(getdate)"'.mp4' -a "$(ui_text "Recorder")" & disown
         if [[ $SOUND_FLAG -eq 1 ]]; then
             wf-recorder -o "$(getactivemonitor)" --pixel-format yuv420p -f './recording_'"$(getdate)"'.mp4' -t --audio="$(getaudiooutput)"
         else
@@ -63,12 +64,12 @@ else
             region="$MANUAL_REGION"
         else
             if ! region="$(slurp 2>&1)"; then
-                notify-send "Recording cancelled" "Selection was cancelled" -a 'Recorder' & disown
+                notify-send "$(ui_text "Recording canceled")" "$(ui_text "You did not select an area")" -a "$(ui_text "Recorder")" & disown
                 exit 1
             fi
         fi
 
-        notify-send "Starting recording" 'recording_'"$(getdate)"'.mp4' -a 'Recorder' & disown
+        notify-send "$(ui_text "Recording started")" 'recording_'"$(getdate)"'.mp4' -a "$(ui_text "Recorder")" & disown
         if [[ $SOUND_FLAG -eq 1 ]]; then
             wf-recorder --pixel-format yuv420p -f './recording_'"$(getdate)"'.mp4' -t --geometry "$region" --audio="$(getaudiooutput)"
         else

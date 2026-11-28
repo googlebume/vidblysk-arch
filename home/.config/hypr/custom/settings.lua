@@ -1,3 +1,22 @@
 -- Записує вікно налаштувань (Super+I), застосовує hyprland/shellOverrides/settings.lua. Правки руками збережуться, якщо лишити по одному ключу в рядку
 return {
+    ["cursor:hide_on_key_press"] = false,
+    ["cursor:inactive_timeout"] = 0,
+    ["cursor_theme:name"] = "Breeze_Light",
+    ["cursor_theme:size"] = 24,
+    ["general:border_size"] = 0,
+    ["general:gaps_in"] = 3,
+    ["general:gaps_out"] = 5,
+    ["general:layout"] = "dwindle",
+    ["general:snap:enabled"] = true,
+    ["input:accel_profile"] = "adaptive",
+    ["input:follow_mouse"] = 1,
+    ["input:natural_scroll"] = false,
+    ["input:sensitivity"] = 1,
+    ["input:touchpad:disable_while_typing"] = false,
+    ["master:new_status"] = "master",
+    ["master:orientation"] = "left",
+    ["misc:animate_manual_resizes"] = true,
+    ["misc:animate_mouse_windowdragging"] = true,
+    ["misc:enable_swallow"] = true,
 }

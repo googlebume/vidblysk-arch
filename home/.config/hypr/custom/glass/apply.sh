@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Дає Hyprland шейдер із заломленням (refraction.glsl). Запускає apple.lua після старту Hyprland,
-# а оболонка — після зміни повзунка «Сила розмиття»: від нього залежить і сила заломлення.
+# а оболонка — після зміни повзунків «Сила розмиття», «Заломлення» та «Блік на краю».
 # Основа береться із заголовків встановленої версії, тому після оновлення шейдер збирається заново.
 # Помилка в шейдері дає білий екран, тож спершу його перевіряє glslangValidator. Не зійшлося — лишається звичайне розмиття.
 set -euo pipefail
@@ -25,9 +25,15 @@ try: options = json.loads(pathlib.Path(os.environ.get("XDG_CONFIG_HOME", os.path
 except (OSError, ValueError, KeyError): options = {}
 glass = lens.read_text()
 # The stronger the blur, the more it hides the lens, so the lens follows it. 1 at 40%
-strength = max(0, options.get("blurStrength", 100) / 40) ** 0.5
-glass, found = re.subn(r"(const float STRENGTH +=) 1\.0;", lambda m: f"{m[1]} {strength:.3f};", glass)
-if not found: sys.exit("немає STRENGTH у refraction.glsl")
+kit = options.get("kit", {})
+values = {
+    "BLUR": max(0, options.get("blurStrength", 100) / 40) ** 0.5,
+    "BEND": max(0, kit.get("glassBend", 100)) / 100,
+    "GLOW": max(0, kit.get("glassRim", 100)) / 100 if options.get("specular", True) else 0,
+}
+for name, value in values.items():
+    glass, found = re.subn(rf"(const float {name} +=) 1\.0;", lambda m: f"{m[1]} {value:.3f};", glass)
+    if not found: sys.exit(f"немає {name} у refraction.glsl")
 
 source, sampled = re.subn(r"texture\(blurredBG, blurUV\)", "glassBackdrop(blurUV, pixColor.a)", stock("surface.frag"))
 source, placed = re.subn(r"^void main\(\)", lambda m: glass + m[0], source, count=1, flags=re.M)

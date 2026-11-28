@@ -3,14 +3,18 @@
 // The shape comes from the alpha of the surface itself: a panel ends where alpha drops below ignore_alpha,
 // a control is a small step up from the panel. Nothing moves by itself, so a still screen costs nothing.
 #if USE_BLUR && USE_RGBA && !USE_MOTION_BLUR
-const float STRENGTH      = 1.0;  // apply.sh puts the slider “Blur strength” of the settings here
+// apply.sh puts the sliders of the settings here: “Blur strength”, “Refraction” and “Edge light”
+const float BLUR          = 1.0;
+const float BEND          = 1.0;
+const float GLOW          = 1.0;
+const float STRENGTH      = BLUR * BEND;
 const float EDGE_WIDTH    = 36.0; // px, curved band along the edge of a panel
 const float EDGE_BEND     = 104.0 * STRENGTH; // px, how far the background moves at the very edge
 const float CONTROL_WIDTH = 13.0; // px, the same for buttons and cards on the panel
 const float CONTROL_BEND  = 38.0 * STRENGTH;
 const float PRESS_BEND    = 0.8;  // A pressed button is thicker glass and bends more, most of all next to the pointer
-const float LIGHT         = 0.38 * sqrt(STRENGTH); // Lit from the top left, darker on the other side
-const float SHEEN         = 0.05; // White light along the edge
+const float LIGHT         = 0.38 * GLOW * sqrt(BLUR); // Lit from the top left, darker on the other side
+const float SHEEN         = 0.05 * GLOW; // White light along the edge
 const int   RAYS          = 16;
 
 float glassAlpha(vec2 uv) {

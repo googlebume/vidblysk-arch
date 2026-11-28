@@ -11,3 +11,7 @@ end
 
 -- Стиль кнопок і повзунків Qt-програм: ~/.config/quickshell/ii/qtstyle
 hl.env("QT_PLUGIN_PATH", os.getenv("HOME") .. "/.local/lib/qt6/plugins")
+
+-- Діалоги «Відкрити» і «Зберегти» в програмах Qt і GTK 3 теж від вибраного файлового менеджера, через портал
+hl.env("PLASMA_INTEGRATION_USE_PORTAL", "1")
+hl.env("GTK_USE_PORTAL", "1")

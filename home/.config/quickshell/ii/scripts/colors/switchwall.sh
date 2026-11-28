@@ -11,6 +11,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SHELL_CONFIG_FILE="$XDG_CONFIG_HOME/illogical-impulse/config.json"
 MATUGEN_DIR="$XDG_CONFIG_HOME/matugen"
 terminalscheme="$SCRIPT_DIR/terminal/scheme-base.json"
+source "$SCRIPT_DIR/../ui_text.sh"
 
 set_gtk_mode() {
     local mode_flag="$1"
@@ -48,19 +49,19 @@ check_and_prompt_upscale() {
             img_height=$(identify -format "%h" "$img" 2>/dev/null)
         fi
         if [[ "$img_width" -lt "$min_width_desired" || "$img_height" -lt "$min_height_desired" ]]; then
-            action=$(notify-send "Upscale?" \
-                "Image resolution (${img_width}x${img_height}) is lower than screen resolution (${min_width_desired}x${min_height_desired})" \
-                -A "open_upscayl=Open Upscayl"\
-                -a "Wallpaper switcher")
+            action=$(notify-send "$(ui_text "Increase the image size?")" \
+                "$(ui_text "The image (%1) is smaller than the screen (%2)" "${img_width}×${img_height}" "${min_width_desired}×${min_height_desired}")" \
+                -A "open_upscayl=$(ui_text "Open Upscayl")"\
+                -a "$(ui_text "Wallpaper")")
             if [[ "$action" == "open_upscayl" ]]; then
                 if command -v upscayl &>/dev/null; then
                     nohup upscayl > /dev/null 2>&1 &
                 else
                     action2=$(notify-send \
-                        -a "Wallpaper switcher" \
+                        -a "$(ui_text "Wallpaper")" \
                         -c "im.error" \
-                        -A "install_upscayl=Install Upscayl (Arch)" \
-                        "Install Upscayl?" \
+                        -A "install_upscayl=$(ui_text "Install")" \
+                        "$(ui_text "Install Upscayl?")" \
                         "yay -S upscayl-bin")
                     if [[ "$action2" == "install_upscayl" ]]; then
                         kitty -1 yay -S upscayl-bin
@@ -141,6 +142,7 @@ switch() {
     type_flag="$3"
     color_flag="$4"
     color="$5"
+    local asked_mode="$2"
 
     # Start Gemini auto-categorization if enabled
     aiStylingEnabled=$(jq -r '.background.widgets.clock.cookie.aiStyling' "$SHELL_CONFIG_FILE")
@@ -185,15 +187,15 @@ switch() {
                 echo "Missing deps: ${missing_deps[*]}"
                 echo "Arch: sudo pacman -S ${missing_deps[*]}"
                 action=$(notify-send \
-                    -a "Wallpaper switcher" \
+                    -a "$(ui_text "Wallpaper")" \
                     -c "im.error" \
-                    -A "install_arch=Install (Arch)" \
-                    "Can't switch to video wallpaper" \
-                    "Missing dependencies: ${missing_deps[*]}")
+                    -A "install_arch=$(ui_text "Install")" \
+                    "$(ui_text "Cannot set the video wallpaper")" \
+                    "$(ui_text "Install these programs: %1" "${missing_deps[*]}")")
                 if [[ "$action" == "install_arch" ]]; then
                     kitty -1 sudo pacman -S "${missing_deps[*]}"
                     if command -v mpvpaper &>/dev/null && command -v ffmpeg &>/dev/null; then
-                        notify-send 'Wallpaper switcher' 'Alright, try again!' -a "Wallpaper switcher"
+                        notify-send "$(ui_text "The programs are installed")" "$(ui_text "Set the wallpaper again")" -a "$(ui_text "Wallpaper")"
                     fi
                 fi
                 exit 0
@@ -277,6 +279,11 @@ switch() {
         enable_apps_shell=$(jq -r '.appearance.wallpaperTheming.enableAppsAndShell' "$SHELL_CONFIG_FILE")
         if [ "$enable_apps_shell" == "false" ]; then
             echo "App and shell theming disabled, skipping matugen and color generation"
+            # Light and dark still change: the shell has its colors of both already
+            local modes="$STATE_DIR/user/generated/color-modes.json" colors="$STATE_DIR/user/generated/colors.json"
+            if [[ -n "$asked_mode" && -s "$modes" ]]; then
+                jq -e --arg mode "$asked_mode" '.[$mode]' "$modes" > "$colors.tmp" && mv "$colors.tmp" "$colors" || rm -f "$colors.tmp"
+            fi
             set_gtk_mode "$mode_flag"
             return
         fi
@@ -421,7 +428,7 @@ main() {
     if [[ -z "$imgpath" && -z "$color_flag" && -z "$noswitch_flag" ]]; then
         cd "$(xdg-user-dir PICTURES)/Wallpapers/showcase" 2>/dev/null || cd "$(xdg-user-dir PICTURES)/Wallpapers" 2>/dev/null || cd "$(xdg-user-dir PICTURES)" || return 1
         # The shell runs with qt6ct, where kdialog falls back to a dialog without previews and icon view
-        imgpath="$(QT_QPA_PLATFORMTHEME=kde kdialog --getopenfilename . --title 'Choose wallpaper')"
+        imgpath="$(QT_QPA_PLATFORMTHEME=kde kdialog --getopenfilename . --title "$(ui_text "Select a wallpaper")")"
     fi
 
     if [[ -n "$imgpath" && -z "$noswitch_flag" ]]; then

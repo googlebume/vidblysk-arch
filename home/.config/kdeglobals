@@ -119,8 +119,8 @@ ForegroundPositive=36,138,61
 ForegroundVisited=137,68,171
 
 [General]
-ColorScheme=AppleLight
-ColorSchemeHash=ed734ce9f3f957371a414f6392c361600e0cacb6
+ColorScheme=AppleLight2
+ColorSchemeHash=22e715bef3f71cfdf4f3bc60aa6154534ec9cb70
 LastUsedCustomAccentColor=184,117,220
 TerminalApplication=kitty -1
 XftHintStyle=hintslight
@@ -137,7 +137,7 @@ Theme=breeze-plus
 [KDE]
 contrast=4
 frameContrast=0.2
-widgetStyle=kvantum
+widgetStyle=AppleGlass
 
 [KFileDialog Settings]
 Allow Expansion=false
@@ -149,7 +149,7 @@ Places Icons Static Size=22
 Preview Width=340
 Show Full Path=false
 Show Inline Previews=true
-Show Preview=true
+Show Preview=false
 Show Speedbar=true
 Show hidden files=true
 Sort by=Date
@@ -157,7 +157,7 @@ Sort directories first=true
 Sort hidden files last=false
 Sort reversed=false
 Speedbar Width=179
-View Style=Simple
+View Style=DetailTree
 
 [Sounds]
 Theme=freedesktop

@@ -1,6 +1,6 @@
 // Sliders and buttons of Qt apps, drawn like the widgets of the shell. Everything else is Kvantum with the theme from
-// scripts/colors/apple_kvantum.py. The formulas are those of assets/shaders/{glassRim,liquidLens}.frag,
-// StyledSlider.qml, LiquidKnob.qml, LiquidSelection.qml, GroupButton.qml and DialogButton.qml.
+// scripts/colors/apple_kvantum.py. The formulas are those of glassRim.frag and liquidLens.frag of the Kit,
+// StyledSlider.qml, LiquidKnob.qml and DialogButton.qml.
 // Windows also get close, minimize and zoom, like WindowControls.qml.
 #include <QtWidgets>
 #include <cmath>
@@ -70,7 +70,7 @@ QColor blend(const QColor &a, const QColor &b, double t)
 
 struct Look { // Written by scripts/colors/apple_apps.py
     bool dark = false, specular = true, contrast = false, motion = true, controls = true;
-    QColor accent{0, 122, 255}, onAccent{Qt::white}, ink{29, 29, 31}, window{242, 242, 245}, outline{91, 91, 97};
+    QColor accent{0, 122, 255}, onAccent{Qt::white}, ink{29, 29, 31}, window{242, 242, 245}, outline{91, 91, 97}, error{215, 0, 21}, alert{Qt::white};
 
     static QString path()
     {
@@ -92,7 +92,7 @@ struct Look { // Written by scripts/colors/apple_apps.py
         };
         flag("dark", l.dark), flag("specular", l.specular), flag("contrast", l.contrast), flag("motion", l.motion), flag("controls", l.controls);
         color("accent", l.accent), color("onAccent", l.onAccent), color("ink", l.ink);
-        color("window", l.window), color("outline", l.outline);
+        color("window", l.window), color("outline", l.outline), color("error", l.error), color("alert", l.alert);
         return l;
     }
     QColor fill() const { return withAlpha(ink, contrast ? .16 : dark ? .12 : .08); }
@@ -275,8 +275,10 @@ public:
     void polish(QWidget *widget) override
     {
         QProxyStyle::polish(widget);
-        if (toolbarOf(widget))
-            widget->installEventFilter(this);
+        if (auto label = qobject_cast<QLabel *>(widget); label && qobject_cast<QMessageBox *>(label->window()))
+            polishAlert(label);
+        if (toolbarOf(widget) || qobject_cast<QDialog *>(widget))
+            widget->installEventFilter(this); // After Kvantum, so it runs before that of Kvantum
         if (wantsControls(widget)) {
             widget->installEventFilter(this);
             if (widget->isVisible()) // The style was changed
@@ -286,6 +288,11 @@ public:
     void unpolish(QWidget *widget) override
     {
         widget->removeEventFilter(this);
+        if (widget->property(ALERT).isValid()) {
+            widget->setFont(QFont());
+            widget->setPalette(QPalette());
+            widget->setProperty(ALERT, QVariant());
+        }
         if (placed.contains(widget))
             removeControls(widget, true); // QApplication::setStyle goes through a list of widgets now, none may disappear
         QProxyStyle::unpolish(widget);
@@ -308,6 +315,17 @@ public:
                         strip->update();
                 } else {
                     placeControls(widget);
+                }
+            }
+        }
+        // Kvantum makes every window glass, but Hyprland blurs only behind the apps of KDE. An alert is solid everywhere, like in GTK
+        if (event->type() == QEvent::Paint) {
+            if (auto dialog = qobject_cast<QDialog *>(object); dialog && dialog->isWindow()) {
+                const bool alert = qobject_cast<QMessageBox *>(dialog);
+                if (alert || !kdeApp()) {
+                    QPainter(dialog).fillRect(static_cast<QPaintEvent *>(event)->rect(), alert ? look.alert : look.window);
+                    object->event(event); // Past the filter of Kvantum, which would clear this
+                    return true;
                 }
             }
         }
@@ -336,7 +354,7 @@ public:
         if (auto button = qstyleoption_cast<const QStyleOptionButton *>(option)) {
             if (element == CE_PushButtonBevel)
                 return drawPushButton(button, painter, widget);
-            if (element == CE_PushButtonLabel && colored(button))
+            if (element == CE_PushButtonLabel && (colored(button) || destructive(button, widget)))
                 return drawColoredLabel(button, painter, widget);
             if (element == CE_PushButton) {
                 proxy()->drawControl(CE_PushButtonBevel, option, painter, widget);
@@ -398,6 +416,8 @@ public:
     QSize sizeFromContents(ContentsType type, const QStyleOption *option, const QSize &size, const QWidget *widget) const override
     {
         QSize result = QProxyStyle::sizeFromContents(type, option, size, widget);
+        if (type == CT_PushButton && widget && qobject_cast<const QMessageBox *>(widget->window()))
+            result = result.expandedTo(QSize(0, 34)); // The size "large" of SButton.qml
         if (type == CT_Slider) { // Enough for the swollen knob
             if (auto slider = qstyleoption_cast<const QStyleOptionSlider *>(option))
                 result = result.expandedTo(slider->orientation == Qt::Horizontal ? QSize(0, 26) : QSize(26, 0));
@@ -406,6 +426,27 @@ public:
     }
 
 private:
+    // SAlert.qml: the title is bold, the text below it is dimmer. Without that text the title itself is the message
+    static constexpr const char *ALERT = "appleAlertLabel";
+    void polishAlert(QLabel *label) const
+    {
+        const bool title = label->objectName() == QLatin1String("qt_msgbox_label");
+        if (!title && label->objectName() != QLatin1String("qt_msgbox_informativelabel"))
+            return;
+        if (title) {
+            if (static_cast<QMessageBox *>(label->window())->informativeText().isEmpty())
+                return;
+            QFont font = label->font();
+            font.setWeight(QFont::DemiBold); // Bolder than that Qt draws a variable font bold once more
+            label->setFont(font);
+        } else {
+            QPalette palette = label->palette();
+            palette.setColor(QPalette::WindowText, withAlpha(look.ink, look.contrast ? .85 : look.dark ? .66 : .64));
+            label->setPalette(palette);
+        }
+        label->setProperty(ALERT, true);
+    }
+
     static constexpr int KNOB_LENGTH = 22, KNOB_THICKNESS = 16, EDGE = 3; // EDGE is room for the shadow at the ends
     static constexpr double TRACK = 6, SHADOW = 8, INSET = 2;
     const Look look;
@@ -516,17 +557,21 @@ private:
 
     // ---- Close, minimize and zoom
 
-    bool wantsControls(const QWidget *widget) const
+    static bool kdeApp()
     {
         // The same list is in services/WindowActions.qml: these windows have no buttons in the menu bar of the shell
-        static const bool ours = [] {
+        static const bool kde = [] {
             static const QRegularExpression apps(QStringLiteral(
                 "^(org\\.freedesktop\\.impl\\.portal\\.desktop\\.kde|org\\.kde\\..+|systemsettings|kcm_.*|pavucontrol-qt|qt6ct)$"));
             const QString id = QGuiApplication::desktopFileName();
             return qEnvironmentVariableIsSet("HYPRLAND_INSTANCE_SIGNATURE")
                 && apps.match(id.isEmpty() ? QFileInfo(QCoreApplication::applicationFilePath()).fileName() : id).hasMatch();
         }();
-        if (!ours || !look.controls || !widget->isWindow())
+        return kde;
+    }
+    bool wantsControls(const QWidget *widget) const
+    {
+        if (!kdeApp() || !look.controls || !widget->isWindow())
             return false;
         const auto type = widget->windowType();
         return (type == Qt::Window || type == Qt::Dialog) && !(widget->windowFlags() & Qt::FramelessWindowHint)
@@ -681,14 +726,21 @@ private:
         return (option->state & State_Enabled) && !(option->features & QStyleOptionButton::Flat)
             && ((option->features & QStyleOptionButton::DefaultButton) || (option->state & State_On));
     }
+    static bool destructive(const QStyleOptionButton *option, const QWidget *widget) // Its text is red, and as the default one it is red itself
+    {
+        const auto box = widget ? qobject_cast<const QDialogButtonBox *>(widget->parentWidget()) : nullptr;
+        const auto button = qobject_cast<const QPushButton *>(widget);
+        return box && button && (option->state & State_Enabled) && box->buttonRole(const_cast<QPushButton *>(button)) == QDialogButtonBox::DestructiveRole;
+    }
     void drawPushButton(const QStyleOptionButton *option, QPainter *painter, const QWidget *widget) const
     {
         const bool enabled = option->state & State_Enabled, held = enabled && (option->state & State_Sunken);
         const Motion m = motionOf(ownerOf(option, widget), enabled && (option->state & State_MouseOver), option->state & State_On);
         QColor color;
         if (colored(option)) {
-            const auto shade = [this](double part) { return blend(look.ink, look.accent, part); };
-            color = held ? shade(.82) : blend(look.accent, shade(.92), m.hover);
+            const QColor main = destructive(option, widget) ? look.error : look.accent;
+            const auto shade = [&](double part) { return blend(look.ink, main, part); };
+            color = held ? shade(.82) : blend(main, shade(.92), m.hover);
         } else {
             const bool flat = (option->features & QStyleOptionButton::Flat) && !(option->state & State_On);
             color = held ? look.fillActive() : blend(flat ? look.clear() : look.fill(), look.fillHover(), m.hover);
@@ -708,11 +760,12 @@ private:
         const bool mnemonic = proxy()->styleHint(SH_UnderlineShortcut, option, widget);
         QRect rect = option->rect;
         painter->save();
-        painter->setPen(look.onAccent);
+        const QColor ink = !destructive(option, widget) ? look.onAccent : colored(option) ? QColor(Qt::white) : look.error;
+        painter->setPen(ink);
         if (option->features & QStyleOptionButton::HasMenu) {
             const QPointF c(option->direction == Qt::RightToLeft ? rect.left() + 15 : rect.right() - 14, rect.center().y() + .5);
             painter->setRenderHint(QPainter::Antialiasing);
-            painter->setPen(QPen(look.onAccent, 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            painter->setPen(QPen(ink, 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
             painter->drawPolyline(QPolygonF{c + QPointF(-4, -2), c + QPointF(0, 2), c + QPointF(4, -2)});
             option->direction == Qt::RightToLeft ? rect.setLeft(rect.left() + 16) : rect.setRight(rect.right() - 16);
         }

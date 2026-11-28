@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Gives Qt/KDE and GTK apps the look of the shell. Run by shell.qml with one JSON argument:
 {"dark": bool, "font": str, "accent": str, "glass": opacity of windows 0..1, "specular": bool, "refraction": bool, "contrast": bool, "motion": bool,
-"controls": bool, window buttons,
+"controls": bool, window buttons, "corners": 1 is the usual radius,
 "palette": {m3 role: "#rrggbb"}, "other": the palette of the other theme}
 Open apps follow: Qt through qtstyle/appleglass.cpp, GTK 3 through the name of its theme, GTK 4 between light and dark."""
-import configparser, fcntl, hashlib, json, os, re, select, subprocess, sys, time
+import colorsys, configparser, fcntl, hashlib, json, os, re, select, shutil, subprocess, sys, time
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -79,6 +79,15 @@ def set_ini(values):  # {(file, group, key): value or None to delete}
 def strip_gtk(path):
     text = path.read_text(encoding="utf-8") if path.exists() else ""
     return re.sub(re.escape(BEGIN) + ".*?" + re.escape(END) + r"\n?", "", text, flags=re.S).rstrip() + "\n"
+
+
+def nearest_icons(color):
+    """Folder icons come in ready colors only"""
+    hue, _, saturation = colorsys.rgb_to_hls(*(int(color[i:i + 2], 16) / 255 for i in (1, 3, 5)))
+    if saturation < .15:
+        return "grey"
+    hues = {"pink": .96, "yellow": .13, "green": .37, "blue": .58, "purple": .78}
+    return min(hues, key=lambda name: min(abs(hue - hues[name]), 1 - abs(hue - hues[name])))
 
 
 def rgb(color):
@@ -165,7 +174,7 @@ def qt6ct_palette(p, dark):
     return f"[ColorScheme]\nactive_colors={line(roles)}\ndisabled_colors={line(off)}\ninactive_colors={line(roles)}\n"
 
 
-def gtk_colors(p, dark, menu, gtk4):
+def gtk_colors(p, dark, menu, contrast, gtk4):
     view = "#1a1a1c" if dark else "#ffffff"
     colors = {
         "accent_color": p["primary"], "accent_bg_color": p["primary"], "accent_fg_color": p["onPrimary"],
@@ -176,6 +185,15 @@ def gtk_colors(p, dark, menu, gtk4):
         "secondary_sidebar_bg_color": p["background"], "view_bg_color": view, "overview_bg_color": view,
         "popover_bg_color": p["surfaceContainer"], "dialog_bg_color": p["surfaceContainer"],
         "sidebar_border_color": p["outlineVariant"],
+    }
+    # The fills, the border and the ring of kit/Theme.qml
+    ink = lambda usual, more: "rgba(%s, %s)" % (rgb(p["onSurface"]), more if contrast else usual)
+    colors |= {
+        "control_fill": ink(.12 if dark else .08, .17), "control_fill_hover": ink(.17 if dark else .12, .23),
+        "control_fill_active": ink(.25 if dark else .2, .32), "control_border": ink(.2 if dark else .16, .75),
+        "control_edge": ink(0, .75), "control_ring": "rgba(%s, %s)" % (rgb(p["primary"]), 1 if contrast else .65),
+        "control_main": p["primary"], "control_danger": p["error"],
+        "control_shade": "#ffffff" if dark else "#000000", "control_label2": ink(.66 if dark else .64, .85),
     }
     for name in ("window", "headerbar", "card", "sidebar", "secondary_sidebar", "view", "overview", "popover", "dialog"):
         colors[name + "_fg_color"] = p["onSurface"]
@@ -195,19 +213,33 @@ def gtk_colors(p, dark, menu, gtk4):
     if menu < 1:  # Otherwise the menus of the theme stay as they are
         css += f"{GTK4_MENUS if gtk4 else GTK3_MENUS} {{ background-color: alpha(@popover_bg_color, {menu}); }}\n"
         css += "popover listview.view { background: none; }\n" if gtk4 else ""  # Drop-down lists
+        if gtk4:  # GTK 4.24 tells Hyprland itself where to blur, and without this it says nowhere.
+            # The opacity keeps GTK from reporting solid parts, such as the item under the pointer: Hyprland does not blur under them,
+            # but the lens of custom/glass bends the background from there too, and a sharp frame would appear around the item
+            css += "popover > contents { backdrop-filter: blur(24px); opacity: 0.999; }\n"
     return css
 
 
-def gtk4_css(palettes, menu):
+def gtk_common(corners):
+    return GTK_COMMON.replace("@R@", f"{round(8 * corners)}px")
+
+
+def gtk4_css(palettes, menu, corners, contrast):
     """Apps read this file once, but choose between the two halves whenever the theme changes."""
-    return "".join(f"@media (prefers-color-scheme: {'dark' if dark else 'light'}) {{\n{gtk_colors(p, dark, menu[dark], True)}}}\n"
-                   for dark, p in palettes.items()) + GTK_COMMON + GTK4
+    now = next(iter(palettes))  # GTK before 4.20, as in Flatpak, skips @media and keeps these colors
+    return gtk_colors(palettes[now], now, menu[now], contrast, True) + "".join(
+        f"@media (prefers-color-scheme: {'dark' if dark else 'light'}) {{\n{gtk_colors(p, dark, menu[dark], contrast, True)}}}\n"
+        for dark, p in palettes.items()) + gtk_common(corners) + GTK4 + dialogs(GTK4_BUTTONS, ":focus:focus-visible") + GTK4_DIALOGS.replace("@A@", f"{round(20 * corners) + 4}px")
 
 
-def gtk3_theme(p, dark, menu):
+def gtk3_theme(p, dark, menu, corners, contrast):
     """GTK 3 reads its own gtk.css once, but a theme again whenever its name changes. So the look is a theme with two names."""
     parent = Path("/usr/share/themes") / ("adw-gtk3-dark" if dark else "adw-gtk3")
-    css = f'@import url("file://{parent}/gtk-3.0/gtk.css");\n{gtk_colors(p, dark, menu, False)}{GTK_COMMON}{GTK3}'
+    # A copy, because Flatpak apps have another /usr
+    copy, original = DATA / "themes" / GTK3_NAMES[0] / parent.name, parent / "gtk-3.0/gtk.css"
+    if original.exists() and (not (copy / "gtk.css").exists() or original.stat().st_mtime != (copy / "gtk.css").stat().st_mtime):
+        shutil.copytree(original.parent, copy, dirs_exist_ok=True)
+    css = f'@import url("../../{GTK3_NAMES[0]}/{parent.name}/gtk.css");\n{gtk_colors(p, dark, menu, contrast, False)}{gtk_common(corners)}{GTK3}{dialogs(GTK3_BUTTONS, ":focus")}{GTK3_DIALOGS}'
     now = run("gsettings", "get", IFACE, "gtk-theme").strip("'")
     current = DATA / "themes" / now / "gtk-3.0/gtk.css"
     if now in GTK3_NAMES and current.exists() and current.read_text(encoding="utf-8") == css:
@@ -222,6 +254,11 @@ def gtk3_theme(p, dark, menu):
         link.unlink()
     if not link.exists():
         link.symlink_to(parent / "gtk-4.0")
+    link = HOME / ".themes" / name  # Where GTK looks in Flatpak
+    if (DATA / "flatpak").is_dir() and not link.exists():
+        link.parent.mkdir(exist_ok=True)
+        link.unlink(missing_ok=True)
+        link.symlink_to(theme)
     return name
 
 
@@ -231,19 +268,19 @@ GTK3_NAMES = ("Vidblysk", "Vidblysk-2")
 GTK3_MENUS = "menu, .menu, .context-menu, popover.background"
 GTK4_MENUS = "popover > contents, popover > arrow"
 
-# Same controls as in apple_kvantum.py. GTK 3 and 4 share the selectors unless noted
+# Same controls as in apple_kvantum.py. GTK 3 and 4 share the selectors unless noted. @R@ is the radius of a field
 GTK_COMMON = """\
 button.text-button, button.image-button, combobox button, menubutton > button { border-radius: 99px; }
 button, combobox, dropdown { font-weight: 500; }
 treeview header button { border-radius: 0; }
-entry, spinbutton { border-radius: 8px; }
+entry, spinbutton { border-radius: @R@; }
 .linked > entry:not(:first-child) { border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .linked > entry:not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
 spinbutton button.image-button { border-radius: 0; }
-spinbutton button.image-button:last-child { border-radius: 0 8px 8px 0; }
+spinbutton button.image-button:last-child { border-radius: 0 @R@ @R@ 0; }
 .linked:not(.vertical) > button:not(:first-child) { border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .linked:not(.vertical) > button:not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
-.linked.vertical > button { border-radius: 8px; }
+.linked.vertical > button { border-radius: @R@; }
 .linked.vertical > button:not(:first-child) { border-top-left-radius: 0; border-top-right-radius: 0; }
 .linked.vertical > button:not(:last-child) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 button.text-button.toggle:checked, button.image-button.toggle:checked:not(.popup) {
@@ -274,6 +311,103 @@ switch { background: alpha(currentColor, 0.2); }
 switch:checked { background: var(--accent-bg-color); }
 switch > slider, switch:checked > slider { min-width: 20px; min-height: 16px; margin: 0; background: #ffffff; outline: none; }
 """
+
+# Dialogs: kit/SAlert.qml, SButton.qml of the size "large", SToggle.qml, SFocusRing.qml. The long selectors outweigh those of adw-gtk3
+GTK3_BUTTONS = (".background .dialog-vbox .dialog-action-box .dialog-action-area button:not(.link)",)
+GTK4_BUTTONS = ("window.dialog .dialog-action-box .dialog-action-area > button", "window.messagedialog .response-area > button",
+                "dialog-host > dialog.alert .response-area > button")
+
+
+def dialogs(buttons, focus):
+    return ("".join(DIALOG_BUTTONS.replace("@B@", b) for b in buttons) + CHECKS).replace("@F@", focus)
+
+
+DIALOG_BUTTONS = """
+@B@ {
+  min-height: 34px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 99px;
+  font-size: 13px;
+  font-weight: 500;
+  color: @dialog_fg_color;
+  background-image: none;
+  background-color: @control_fill;
+  box-shadow: inset 0 0 0 1px @control_edge;
+}
+@B@:hover { background-color: @control_fill_hover; }
+@B@:active { background-color: @control_fill_active; }
+@B@.destructive-action { color: @destructive_color; }
+@B@.suggested-action, @B@.default { background-color: @control_main; color: @accent_fg_color; font-weight: 600; }
+@B@.suggested-action:hover, @B@.default:hover { background-color: mix(@control_main, @control_shade, 0.08); }
+@B@.suggested-action:active, @B@.default:active { background-color: mix(@control_main, @control_shade, 0.2); }
+@B@.destructive-action.default { background-color: @control_danger; color: @destructive_fg_color; }
+@B@.destructive-action.default:hover { background-color: mix(@control_danger, @control_shade, 0.08); }
+@B@.destructive-action.default:active { background-color: mix(@control_danger, @control_shade, 0.2); }
+/* Only one button has a color: the one that Return presses */
+@B@.default ~ button.suggested-action { background-color: @control_fill; color: @dialog_fg_color; font-weight: 500; }
+@B@:disabled { background-color: @control_fill; color: @dialog_fg_color; opacity: 0.4; }
+@B@@F@ { outline: 3px solid @control_ring; outline-offset: 1px; }
+"""
+CHECKS = """
+checkbutton > check, checkbutton > radio {
+  min-width: 14px;
+  min-height: 14px;
+  padding: 0;
+  border: 1px solid @control_border;
+  background-image: none;
+  background-color: @control_fill;
+  box-shadow: none;
+}
+checkbutton > check { margin: 0; border-radius: 5px; }
+checkbutton:hover > check, checkbutton:hover > radio { background-color: @control_fill_hover; }
+checkbutton > check:checked, checkbutton > check:indeterminate, checkbutton > radio:checked, checkbutton > radio:indeterminate {
+  border-color: @control_main;
+  background-color: @control_main;
+  color: @accent_fg_color;
+}
+checkbutton@F@ { outline: none; }
+checkbutton@F@ > check, checkbutton@F@ > radio { box-shadow: 0 0 0 1px @dialog_bg_color, 0 0 0 4px @control_ring; }
+"""
+GTK3_DIALOGS = """
+.background .dialog-vbox .dialog-action-box .dialog-action-area button:not(.link) { margin: 0 4px; -gtk-outline-radius: 99px; }
+window.dialog .dialog-action-area, dialog .dialog-action-area { padding: 6px 6px 8px; }
+messagedialog.background .dialog-action-area { margin: 0; padding: 12px 14px 18px; }
+messagedialog.csd.background, messagedialog.csd .titlebar, messagedialog.csd decoration { border-radius: 0; } /* Hyprland rounds windows */
+messagedialog.background .titlebar .title { font-size: 11px; color: @control_label2; }
+/* The first label is the title. GTK itself makes it bold and 1.2 times larger when there is a second one */
+messagedialog.background .dialog-vbox > box:not(.dialog-action-box) label { font-size: 12px; }
+messagedialog.background .dialog-vbox > box:not(.dialog-action-box) label:first-child { font-weight: 600; }
+messagedialog.background .dialog-vbox > box:not(.dialog-action-box) > box > label:not(:first-child) { color: @control_label2; }
+checkbutton > check:not(:only-child) { margin-right: 7px; }
+"""
+GTK4_DIALOGS = """
+window.dialog.message .dialog-action-area, window.messagedialog .response-area, dialog.alert .response-area { margin: 0; padding: 12px 18px 18px; border-spacing: 8px; }
+dialog-host > dialog.alert sheet { border-radius: @A@; }
+window.dialog.message.csd:not(.solid-csd), window.messagedialog.csd:not(.solid-csd) { border-radius: 0; } /* Hyprland rounds windows */
+window.dialog.message .titlebar { background: none; }
+window.dialog.message .titlebar .title { font-size: 11px; color: @control_label2; }
+window.dialog.message .dialog-vbox > box > box > box > label, window.messagedialog .body, dialog.alert .body { font-size: 12px; color: @control_label2; }
+window.dialog.message box.dialog-vbox.vertical > box > box > box > label.title, window.messagedialog .heading-bin label, dialog.alert .heading-bin label {
+  font-size: 13px;
+  font-weight: 700;
+  color: @dialog_fg_color;
+}
+window.dialog.message .dialog-vbox checkbutton, window.messagedialog checkbutton, dialog.alert checkbutton { font-size: 12px; }
+checkbutton { border-spacing: 7px; }
+"""
+
+
+def hyprtoolkit(p, dark, font, corners):
+    """The dialogs of Hyprland itself: an app that does not respond, permissions, what to share. They read it when they open."""
+    argb = lambda c: "0xff" + c[1:]
+    values = {
+        "background": argb(p["surfaceContainer"]), "base": argb(p["surfaceContainerHigh"]), "alternate_base": argb(p["surfaceContainerHighest"]),
+        "text": argb(p["onSurface"]), "bright_text": argb(p["onPrimary"]), "accent": argb(p["primary"]), "accent_secondary": argb(p["primary"]),
+        "link_text": argb(p["primary"]), "font_family": font, "rounding_large": round(12 * corners), "rounding_small": round(8 * corners),
+        "h1_size": 15, "h2_size": 13, "h3_size": 12, "font_size": 11, "small_font_size": 10,
+    }
+    return "# Written by scripts/colors/apple_apps.py of the shell\n" + "".join(f"{k} = {v}\n" for k, v in values.items())
 
 
 def finder_layout():
@@ -311,10 +445,12 @@ def apply(o, state):
     p, dark, font = o["palette"], o["dark"], o["font"]
     kfont = lambda size, weight=400: f"{font},{size},-1,5,{weight},0,0,0,0,0,0,0,0,0,0,1"
     icons = "breeze-plus-dark" if dark else "breeze-plus"
-    glass = round(o["glass"], 2)
+    glass, corners = round(o["glass"], 2), o.get("corners", 1)
     # Hyprland blurs behind menus (popups in apple.lua). They are denser than windows, since text lies right on the glass
     menu = 1 if glass >= 1 or o.get("contrast") or not o.get("refraction") else max(glass, .62 if dark else .68)
     tela = {"wallpaper": "grey", "graphite": "grey", "red": "pink", "orange": "yellow"}.get(o["accent"], o["accent"])
+    if tela.startswith("#"):
+        tela = nearest_icons(tela)
     # Apps load the style only if they know where it is. This script and they get the environment from the same place
     own = (PLUGINS / "styles/appleglass.so").exists() and str(PLUGINS) in env("QT_PLUGIN_PATH", "").split(":")
     values = {
@@ -329,7 +465,7 @@ def apply(o, state):
         ("Kvantum/kvantum.kvconfig", "Applications", "AppleGlass"): GLASS_APPS if glass < 1 and not dark else None,
         ("Kvantum/kvantum.kvconfig", "Applications", "AppleGlassDark"): GLASS_APPS if glass < 1 and dark else None,
         ("dolphinrc", "General", "ShowStatusBar"): "Small",
-        ("darklyrc", "Common", "CornerRadius"): "8",
+        ("darklyrc", "Common", "CornerRadius"): str(round(8 * corners)),
         ("darklyrc", "Style", "TabDrawHighlight"): "false",
         ("qt6ct/qt6ct.conf", "Appearance", "style"): "AppleGlass" if own else "Darkly",  # Ark and other apps that don't read kdeglobals
         ("qt6ct/qt6ct.conf", "Appearance", "custom_palette"): "true",
@@ -351,23 +487,25 @@ def apply(o, state):
         file_apps = kvantum.replace("Apple", "AppleGlass")
         for path, clear in ((f"Apple/{kvantum}", False), (f"{file_apps}/{file_apps}", True)):
             path = CONFIG / "Kvantum" / path
-            write(path.with_suffix(".svg"), apple_kvantum.svg(p, dark, glass, menu, clear, own))
-            write(path.with_suffix(".kvconfig"), apple_kvantum.kvconfig(p, dark, clear, menu < 1))
+            write(path.with_suffix(".svg"), apple_kvantum.svg(p, dark, glass, menu, clear, own, corners))
+            write(path.with_suffix(".kvconfig"), apple_kvantum.kvconfig(p, dark, clear, menu < 1, corners))
         set_ini({k: v for k, v in values.items() if k[0].startswith("Kvantum/")})
         write(CONFIG / "qt6ct/colors/apple.conf", qt6ct_palette(p, dark))
+        if os.access(CONFIG / "hypr", os.W_OK):  # Not in the sandbox of box/box.sh
+            write(CONFIG / "hypr/hyprtoolkit.conf", hyprtoolkit(p, dark, font, corners))
         style = {
             "dark": dark, "specular": o.get("specular", True), "contrast": o.get("contrast", False), "motion": o.get("motion", True), "controls": o.get("controls", True),
-            "accent": p["primary"], "onAccent": p["onPrimary"], "ink": p["onSurface"], "window": p["background"], "outline": p["outline"],
+            "accent": p["primary"], "onAccent": p["onPrimary"], "ink": p["onSurface"], "window": p["background"], "outline": p["outline"], "error": p["error"], "alert": p["surfaceContainer"],
             "theme": key,  # So the file changes with the Kvantum theme too
         }
         write(STYLE, json.dumps(style))
     # The other theme gets its own density of menus
     menus = {d: 1 if menu >= 1 else max(glass, .62 if d else .68) for d in (False, True)}
-    gtk3 = gtk3_theme(p, dark, menu)
+    gtk3 = gtk3_theme(p, dark, menu, corners, o.get("contrast", False))
     gsettings["gtk-theme"] = gtk3
     for path, text in ((CONFIG / "gtk-3.0/gtk.css", "/* The colors are in the theme Vidblysk, see scripts/colors/apple_apps.py of the shell */\n"),
                        (CONFIG / "gtk-4.0/gtk.css", None)):  # Matugen rewrites these, so check every time
-        text = text or strip_gtk(path) + f"\n{BEGIN}\n{gtk4_css({dark: p, not dark: o.get('other') or p}, menus).strip()}\n{END}\n"
+        text = text or strip_gtk(path) + f"\n{BEGIN}\n{gtk4_css({dark: p, not dark: o.get('other') or p}, menus, corners, o.get('contrast', False)).strip()}\n{END}\n"
         if not path.exists() or path.read_text(encoding="utf-8") != text:
             write(path, text)
     if state.get("gtk") != gsettings:

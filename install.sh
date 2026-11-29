@@ -61,11 +61,24 @@ install_packages() {
     fi
 }
 
+# Своя збірка HyprFM ніде не викладена, тому її пакет кладуть поруч із текою репозиторію.
+# Без нього типовим лишається Dolphin: його ставить illogical-impulse-kde
+install_hyprfm() {
+    say "HyprFM"
+    local file=${HYPRFM_PKG:-$REPO/../hyprfm.pkg.tar.zst}
+    if [ -f "$file" ]; then sudo pacman -U --needed --noconfirm "$file" || problems+=("HyprFM: $file")
+    elif ! has_hyprfm; then problems+=("HyprFM: немає файлу $file, типовий файловий менеджер — Dolphin"); fi
+}
+has_hyprfm() { [ -f "/usr/share/applications/$HYPRFM_APP.desktop" ]; }
+
 install_files() {
     say "Налаштування"
     local tree opts=(-rl --checksum); tree=$(mktemp -d)
     cp -a home/. "$tree"
     grep -rlIZ '@HOME@' "$tree" | xargs -0r sed -i "s#@HOME@#$HOME#g"
+    if ! has_hyprfm; then # Щоб у доку не було порожнього значка
+        sed -i "s/\"$HYPRFM_APP\"/\"org.kde.dolphin\"/" "$tree/.config/illogical-impulse/config.json"
+    fi
     if [ $dry = 1 ]; then rsync "${opts[@]}" -ni "$tree/" "$HOME/"; rm -rf "$tree"; return; fi
     # Усе, що буде замінено, лишається в ~/.dotfiles-backup
     rsync "${opts[@]}" --backup --backup-dir="$HOME/.dotfiles-backup/$STAMP" "$tree/" "$HOME/"
@@ -126,7 +139,7 @@ install_system() {
     for s in ydotool camera-glare-auto; do systemctl --user enable "$s" || problems+=("служба користувача $s"); done
 }
 
-if [ $packages = 1 ] && [ $dry = 0 ]; then install_packages; fi
+if [ $packages = 1 ] && [ $dry = 0 ]; then install_packages; install_hyprfm; fi
 if [ $files = 1 ]; then install_files; fi
 if [ $system = 1 ]; then install_system; fi
 if [ $dry = 1 ]; then exit; fi

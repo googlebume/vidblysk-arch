@@ -7,12 +7,13 @@ text/vnd.trolltech.linguist=code.desktop;
 x-scheme-handler/tg=org.telegram.desktop.desktop;
 x-scheme-handler/tonsite=org.telegram.desktop.desktop;
 x-scheme-handler/ton=org.telegram.desktop.desktop;
+inode/directory=io.github.soyeb_jim285.HyprFM.desktop;org.kde.dolphin.desktop;
 
 [Default Applications]
 application/pdf=google-chrome.desktop;
 application/schema+json=code.desktop;
 image/jpeg=satty.desktop;
-inode/directory=org.kde.dolphin.desktop
+inode/directory=io.github.soyeb_jim285.HyprFM.desktop;org.kde.dolphin.desktop;
 text/html=google-chrome.desktop
 text/plain=com.microsoft.VSCode.desktop;
 text/vnd.trolltech.linguist=code.desktop;

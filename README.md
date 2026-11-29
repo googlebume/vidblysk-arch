@@ -73,6 +73,8 @@ You need a new Arch Linux system, a standard user with `sudo` permission and an 
    cd ~/Projects/vidblysk-arch
    ```
 
+   The installer sets up two file managers: HyprFM as the default and Dolphin as a spare. This repository does not include the HyprFM package. If you have it, put it next to the repository folder with the name `hyprfm.pkg.tar.zst`, here `~/Projects/hyprfm.pkg.tar.zst`. Without it, Dolphin is the default. You can change the choice in Settings: Super+I → Apps → Folders.
+
 2. Look at the files in the home folder that will change. This command changes nothing:
 
    ```bash

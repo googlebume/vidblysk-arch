@@ -3,6 +3,8 @@ HOME_FILES=(
   # Оболонка, Hyprland, швидкі дії, розкладка клавіатури, змінні оточення
   .config/hypr .config/quickshell/ii .config/illogical-impulse .config/uwsm .config/environment.d .config/matugen
   .config/xdg-desktop-portal .config/xdg-terminals.list .config/systemd/user
+  # Файлові менеджери: «показати в теці» та HyprFM. Налаштування Dolphin нижче
+  .local/share/dbus-1/services/org.freedesktop.FileManager1.service .config/hyprfm/config.toml
   # Вигляд програм
   .config/Kvantum .config/qt5ct .config/qt6ct .config/gtk-3.0 .config/gtk-4.0 .config/fontconfig .config/kdeglobals
   .config/darklyrc .config/kde-material-you-colors .config/xsettingsd .config/nwg-look .config/menus
@@ -34,6 +36,7 @@ EXCLUDE=(--exclude='*.bak' --exclude='*.bak-*' --exclude='*.old' --exclude='.git
   # Позначки «вигляд програм уже застосовано»: на новій машині apple_apps.py має застосувати його заново
   --exclude='apple_apps.json' --exclude='apple_dolphin')
 
+HYPRFM_APP=io.github.soyeb_jim285.HyprFM
 # Загальносистемні файли. laptop — лише для Lenovo 82XF (адреси PCI та тачпад саме цієї моделі)
 SYSTEM_FILES=(
   /etc/X11/xorg.conf.d/00-keyboard.conf /etc/X11/xorg.conf.d/30-touchpad.conf /etc/vconsole.conf /etc/locale.conf

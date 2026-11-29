@@ -6,6 +6,7 @@ anydesk-bin
 ark
 base
 base-devel
+bat
 bibata-cursor-theme
 blueman
 bluez
@@ -29,6 +30,7 @@ dunst
 efibootmgr
 exfatprogs
 fastfetch
+fd
 ffmpegthumbs
 flameshot
 flatpak
@@ -40,6 +42,9 @@ github-desktop-bin
 go
 google-chrome
 gst-plugin-pipewire
+gvfs
+gvfs-mtp
+gvfs-smb
 heroic-games-launcher-bin
 hyprpaper
 hyprpolkitagent

@@ -75,6 +75,25 @@ def category(name):
     return {"current": current, "apps": sorted(found, key=lambda app: app["name"].lower()), "others": others}
 
 
+def follow_file_dialog(app_id):
+    """Open and save dialogs of other apps come from the chosen file manager: HyprFM has its own, KDE's fit the rest"""
+    path = os.path.join(GLib.get_user_config_dir(), "xdg-desktop-portal", "hyprland-portals.conf")
+    if not os.path.isfile(path):
+        return
+    keys = load(path)
+    key = "org.freedesktop.impl.portal.FileChooser"
+    dialogs = "hyprfm;kde" if "hyprfm" in app_id.lower() else "kde;hyprfm"
+    try:
+        if keys.get_string("preferred", key) == dialogs:
+            return
+    except GLib.Error:
+        pass
+    keys.set_string("preferred", key, dialogs)
+    keys.save_to_file(path)
+    # The portal reads its settings only when it starts
+    subprocess.run(["systemctl", "--user", "try-restart", "xdg-desktop-portal.service"], check=False, stderr=subprocess.DEVNULL)
+
+
 def set_default(name, app_id):
     app = DesktopAppInfo.new(app_id)
     if app is None:
@@ -82,6 +101,8 @@ def set_default(name, app_id):
     for index, mime in enumerate(CATEGORIES[name]):
         if index == 0 or app_id in [other.get_id() for other in Gio.AppInfo.get_recommended_for_type(mime)]:
             app.set_as_default_for_type(mime)
+    if name == "files":
+        follow_file_dialog(app_id)
 
 
 def load(path):

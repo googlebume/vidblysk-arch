@@ -13,6 +13,11 @@ find home -type d -empty -delete
 # Налаштування без ключів, яких оболонка вже не читає
 cfg=home/.config/illogical-impulse/config.json
 jq --indent 4 'del(.appearance.apple | .enable, .menuBarBackground, .apps, .menuBar)' "$cfg" > "$cfg.new" && mv "$cfg.new" "$cfg"
+# На новій машині типовий файловий менеджер — HyprFM, Dolphin запасний, хоч би що було вибрано тут
+jq --indent 4 --arg new "$HYPRFM_APP" 'if .dock.pinnedApps then .dock.pinnedApps |= (map(if . == "org.kde.dolphin" then $new else . end)
+    | reduce .[] as $a ([]; if index($a) then . else . + [$a] end)) else . end' "$cfg" > "$cfg.new" && mv "$cfg.new" "$cfg"
+sed -i "s/^inode\/directory=.*/inode\/directory=$HYPRFM_APP.desktop;org.kde.dolphin.desktop;/" home/.config/mimeapps.list
+sed -i 's/^\(org\.freedesktop\.impl\.portal\.FileChooser\) *=.*/\1=hyprfm;kde/' home/.config/xdg-desktop-portal/hyprland-portals.conf
 wallpaper=$(jq -r '.background.wallpaperPath' "$cfg")
 if [[ $wallpaper == "$HOME"/* && -f $wallpaper ]]; then (cd ~ && rsync -aR "./${wallpaper#"$HOME"/}" "$OLDPWD/home/"); fi
 # Тимчасові ярлики Telegram замінює постійний, тека останнього розпакування нікому не потрібна
@@ -40,7 +45,8 @@ grep -v '^#' /etc/locale.gen | sed 's/ *$//' | grep . > system/locales
 for p in "${DCONF_PATHS[@]}"; do echo "# $p"; dconf dump "$p"; done > system/dconf.ini
 
 echo "Програми"
-pacman -Qqe | grep -v '^illogical-impulse-' > packages/packages.txt
+# Свого HyprFM немає в жодному репозиторії: install.sh бере його з файлу
+pacman -Qqe | grep -vE '^(illogical-impulse-|vidblysk-hyprfm)' > packages/packages.txt
 printf '%s\n' tela-circle-icon-theme-all bibata-cursor-theme noto-fonts-cjk jq rsync uv github-cli >> packages/packages.txt
 sort -u -o packages/packages.txt packages/packages.txt
 if command -v flatpak >/dev/null; then flatpak list --app --columns=application | sort -u > packages/flatpak.txt; fi

@@ -1,0 +1,72 @@
+[appearance]
+anim_curve_enter = 'OutCubic'
+anim_curve_exit = 'InCubic'
+anim_curve_transition = 'Bezier'
+anim_duration = 200
+anim_duration_fast = 100
+anim_duration_slow = 350
+animations_enabled = true
+radius_large = 12
+radius_medium = 8
+radius_small = 4
+transparency_enabled = true
+transparency_level = 1.0
+
+[confirmations]
+close_tabs = false
+delete = true
+empty_trash = true
+open_many = true
+run_executable = true
+trash = false
+
+[general]
+auto_refresh_icons = true
+builtin_terminal = false
+dark_theme = 'vidblysk-dark'
+default_view = 'grid'
+dependency_startup_check = true
+drop_menu = true
+expandable_folders = true
+file_manager_dbus = false
+folders_first = true
+font_family = ''
+grid_fixed_columns = false
+grid_info = []
+group_items = false
+hidden_last = false
+icon_theme = 'Tela-circle-blue'
+inline_rename = true
+language = 'uk'
+light_theme = 'vidblysk-light'
+remember_sort_per_folder = true
+remember_view_per_folder = true
+right_click_to_edit_path = true
+show_hidden = false
+show_previews = true
+single_click_opens_folders = false
+sort_ascending = true
+sort_by = 'name'
+split_orientation = 'vertical'
+theme = 'vidblysk-dark'
+
+[sidebar]
+auto_hide_width = 700
+header = 'button'
+hidden_places = []
+hidden_quick_access = []
+position = 'left'
+visible = true
+width = 200
+
+[terminal]
+cursor_blink = true
+cursor_style = 'block'
+font_family = ''
+font_size = 0.0
+ligatures = false
+scrollback_lines = 10000
+
+[window]
+button_layout = ':minimize,maximize,close'
+show_controls = true

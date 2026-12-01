@@ -139,25 +139,50 @@ ContentPage {
                 values: autostart.entries
                 objectProp: "file"
             }
-            RowLayout {
+            ColumnLayout {
                 id: entry
                 required property var modelData
+                Layout.fillWidth: true
                 spacing: 4
-                SettingsOption {
-                    icon: "rocket_launch"
-                    label: entry.modelData.name
-                    value: entry.modelData.enabled
-                    onEdited: newValue => page.run(["autostart", newValue ? "on" : "off", entry.modelData.file])
+                RowLayout {
+                    spacing: 4
+                    SettingsOption {
+                        icon: "rocket_launch"
+                        label: entry.modelData.name
+                        value: entry.modelData.enabled
+                        onEdited: newValue => page.run(["autostart", newValue ? "on" : "off", entry.modelData.file])
+                    }
+                    SettingsAction {
+                        visible: entry.modelData.removable
+                        icon: "close"
+                        intent: "destructive"
+                        name: Translation.tr("Remove from the list")
+                        label: Translation.tr("Remove %1 from the list").arg(entry.modelData.name)
+                        onTriggered: {
+                            place.item?.choose("");
+                            page.run(["autostart", "remove", entry.modelData.file]);
+                        }
+                    }
                 }
-                SettingsAction {
-                    visible: entry.modelData.removable
-                    icon: "close"
-                    intent: "destructive"
-                    name: Translation.tr("Remove from the list")
-                    label: Translation.tr("Remove %1 from the list").arg(entry.modelData.name)
-                    onTriggered: page.run(["autostart", "remove", entry.modelData.file])
+                Loader { // Entries of the system are services without windows
+                    id: place
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 36 // Under the name
+                    Layout.rightMargin: 8
+                    Layout.bottomMargin: 6
+                    active: entry.modelData.removable
+                    visible: active && entry.modelData.enabled
+                    sourceComponent: AutostartPlace {
+                        file: entry.modelData.file
+                        name: entry.modelData.name
+                    }
                 }
             }
+        }
+        SettingsNote {
+            // search: робочий простір воркспейс фон згорнуто після вимкнення workspace background minimized restore
+            visible: autostart.entries.some(entry => entry.removable && entry.enabled)
+            text: Translation.tr("“Last used” opens each window on its workspace from before the shutdown. In the background, windows wait in the Dock.")
         }
         SettingsPicker {
             // search: автозапуск автозавантаження автостарт при вході startup autostart login

@@ -249,6 +249,10 @@ Singleton {
                 property string volumeMixer: "~/.config/quickshell/ii/scripts/settings.sh sound"
             }
 
+            property JsonObject autostart: JsonObject {
+                property list<var> places: [] // { file, place: "background" or the number of a workspace }. Without one: the last workspaces, see WindowPlaces.qml
+            }
+
             property JsonObject background: JsonObject {
                 property JsonObject widgets: JsonObject {
                     property JsonObject clock: JsonObject {

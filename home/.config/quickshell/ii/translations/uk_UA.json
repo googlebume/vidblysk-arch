@@ -2081,5 +2081,11 @@
   "Dialogs": "Діалоги",
   "Window previews of the Dock": "Перегляд вікон у Dock",
   "Wallpapers and keyboard shortcuts": "Шпалери й сполучення клавіш",
-  "App grid and session screen": "Сітка програм і екран сеансу"
+  "App grid and session screen": "Сітка програм і екран сеансу",
+  "On a workspace": "У робочому просторі",
+  "In the background": "У фоні",
+  "Last used": "Останній",
+  "Where %1 opens": "Де відкривається %1",
+  "Workspace for %1": "Робочий простір для %1",
+  "“Last used” opens each window on its workspace from before the shutdown. In the background, windows wait in the Dock.": "«Останній» відкриває кожне вікно в робочому просторі, де воно було до вимкнення. У фоні вікна чекають у Dock."
 }

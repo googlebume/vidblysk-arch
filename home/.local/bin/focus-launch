@@ -7,6 +7,8 @@
 Помічник ловить подію urgent від Hyprland протягом кількох секунд після запуску і фокусує вікно,
 лише якщо його клас збігається з очікуваним (сповіщення інших програм не перехопить).
 
+Автозапуск після входу — виняток: там вікна розставляє оболонка (services/WindowPlaces.qml), і перемикати на них не треба.
+
     focus-launch КЛАС_REGEX -- команда [аргументи...]
 """
 import json
@@ -38,12 +40,23 @@ def window_class(address):
     return next((c["class"] for c in clients if c["address"] == address), "")
 
 
+def after_login():
+    """Чи запустив нас сам юніт автозапуску. Його нащадки (посилання з уже відкритої програми) мають іншого батька."""
+    try:
+        with open("/proc/self/cgroup") as cgroup, open(f"/proc/{os.getppid()}/comm") as parent:
+            return cgroup.read().strip().endswith("@autostart.service") and parent.read().strip() == "systemd"
+    except OSError:
+        return False
+
+
 def main():
     if "--" not in sys.argv[2:]:
         sys.exit(__doc__)
     sep = sys.argv.index("--", 2)
     wanted = re.compile(sys.argv[1], re.IGNORECASE)
     command = sys.argv[sep + 1:]
+    if after_login():
+        os.execvp(command[0], command)
 
     sock = events_socket()  # підключаємось ДО запуску, щоб не пропустити подію
     subprocess.Popen(command, start_new_session=True,

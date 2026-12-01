@@ -39,6 +39,17 @@ Singleton {
         return 1.05 / (luminance(accent) + 0.05) >= (contrast ? 4.5 : 3) ? "#ffffff" : "#1d1d1f";
     }
 
+    // Fill of a glass button: the accent, deeper (or paler, under a dark label) until the label reads at 4.5 over `under`
+    function glassTint(accent: color, label: color, under: color, alpha: real): color {
+        const text = luminance(label);
+        for (let shift = 0; ; shift += 0.02) {
+            const deep = v => Math.pow(v, 1 + 3 * shift) * (1 - shift / 2); // Black alone would make it dull
+            const tint = text > 0.5 ? Qt.rgba(deep(accent.r), deep(accent.g), deep(accent.b), 1) : ColorUtils.mix("#ffffff", accent, shift);
+            const back = luminance(ColorUtils.mix(tint, under, alpha));
+            if (shift >= 0.5 || (Math.max(text, back) + 0.05) / (Math.min(text, back) + 0.05) >= 4.5) return Qt.alpha(tint, alpha);
+        }
+    }
+
     // m3 role -> color. Only roles that differ from the generated Material theme.
     function palette(dark: bool, wallpaperAccent: color): var {
         const options = Config.options.appearance.apple;

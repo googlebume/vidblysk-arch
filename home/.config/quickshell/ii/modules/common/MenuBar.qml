@@ -12,6 +12,7 @@ Singleton {
     readonly property bool clear: Appearance.apple && style === "clear"
 
     property size wallpaperSize // Set by Background.qml
+    property real wallpaperZoom: Config.options.background.parallax.workspaceZoom // Too, once the slider stops
     readonly property real minContrast: 5
 
     readonly property var choice: {
@@ -57,10 +58,9 @@ Singleton {
         imageRect: { // Same geometry as in Background.qml, the whole width because the wallpaper slides sideways
             const w = root.wallpaperSize.width, h = root.wallpaperSize.height, screen = Quickshell.screens[0];
             if (!ready || !screen) return Qt.rect(0, 0, 0, 0);
-            const parallax = background.parallax;
-            const scale = Math.max(screen.width / w, screen.height / h) * parallax.workspaceZoom;
+            const scale = Math.max(screen.width / w, screen.height / h) * root.wallpaperZoom;
             const hidden = Math.max(0, h - screen.height / scale), bar = Appearance.sizes.barHeight / scale;
-            const slides = parallax.vertical || (parallax.autoVertical && h > w);
+            const slides = Appearance.wallpaperMovesVertically(w, h);
             const top = (slides ? 0 : hidden / 2) + (Config.options.bar.bottom ? screen.height / scale - bar : 0);
             return Qt.rect(0, Math.floor(top), w, Math.ceil(bar + (slides ? hidden : 0)));
         }

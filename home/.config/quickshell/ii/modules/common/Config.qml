@@ -10,7 +10,7 @@ Singleton {
     property string filePath: Directories.shellConfigPath
     property alias options: configOptionsJsonAdapter
     property bool ready: false
-    property int readWriteDelay: 50 // milliseconds
+    property int readWriteDelay: 16 // milliseconds. At most one read and one write in this time, also while a slider moves
     property bool blockWrites: false
 
     function setNestedValue(nestedKey, value) {
@@ -57,7 +57,19 @@ Singleton {
         interval: root.readWriteDelay
         repeat: false
         onTriggered: {
+            ownWrites.restart()
             configFileView.writeAdapter()
+        }
+    }
+
+    // While this process keeps writing, the file is always a step behind its own values: don't read them back
+    Timer {
+        id: ownWrites
+        property bool missed: false
+        interval: 300
+        onTriggered: {
+            if (missed && !fileWriteTimer.running) fileReloadTimer.start();
+            missed = false;
         }
     }
 
@@ -66,8 +78,11 @@ Singleton {
         path: root.filePath
         watchChanges: true
         blockWrites: root.blockWrites
-        onFileChanged: fileReloadTimer.restart()
-        onAdapterUpdated: fileWriteTimer.restart()
+        onFileChanged: {
+            if (ownWrites.running || fileWriteTimer.running) ownWrites.missed = true;
+            else fileReloadTimer.start(); // Not restart(): it would wait until the slider stops
+        }
+        onAdapterUpdated: fileWriteTimer.start()
         onLoaded: root.ready = true
         onLoadFailed: error => {
             if (error == FileViewError.FileNotFound) {
@@ -107,10 +122,36 @@ Singleton {
             property JsonObject appearance: JsonObject {
                 property JsonObject apple: JsonObject { // macOS-like design. See AppleDesign.qml
                     property string accent: "blue" // wallpaper, blue, purple, pink, red, orange, yellow, green, graphite
-                    property string glass: "regular" // clear, regular, solid
+                    property string glass: "regular" // clear, regular, custom (glassLevel), solid
+                    property int glassLevel: 30 // Percent that shows through
+                    property JsonObject surfaces: JsonObject { // Percent that shows through one surface, -1: as common. See Appearance.glass
+                        property int menuBar: -1
+                        property int dock: -1
+                        property int leftSidebar: -1
+                        property int rightSidebar: -1
+                        property int barPopups: -1
+                        property int notifications: -1
+                        property int osd: -1
+                        property int search: -1
+                        property int mediaControls: -1
+                        property int cheatsheet: -1
+                        property int overlay: -1
+                        property int wallpaperSelector: -1
+                        property int osk: -1
+                        property int session: -1
+                        property int settings: -1
+                        property int qtApps: -1 // Applied by apple_apps.py
+                    }
+                    // Everything about blur, shadows and windows is applied by ~/.config/hypr/custom/apple.lua. It finds the keys by name, so names in `apple` are unique
                     property string blur: "balanced" // light, balanced, rich
+                    property int blurStrength: 100 // Percent of the radius
+                    property int blurVibrancy: 20 // Percent
+                    property real blurNoise: 2.5 // Percent
+                    property bool windowBlur: false // Behind ordinary windows, seen if they are translucent
+                    property bool refraction: true // Glass bends what is behind it, see ~/.config/hypr/custom/glass. When off, only blur
                     property bool specular: true // Light along the edge of glass
                     property bool shadows: true
+                    property int shadowStrength: 100 // Percent
                     property string menuBarStyle: "glass" // glass, tinted, clear: right on the wallpaper, see MenuBar.qml
                     property bool menuBarResources: false // When off, a value still appears once it crosses its warning threshold
                     property bool menuBarMonitor: true // Button that opens taskManager.qml
@@ -119,11 +160,23 @@ Singleton {
                     property bool dockMagnification: true
                     property bool increaseContrast: false
                     property bool reduceMotion: false
+                    property JsonObject motion: JsonObject {
+                        property bool animations: true // Of the shell and of the windows
+                        property int shellSpeed: 100 // Percent
+                        property bool liquidPress: true // Controls stretch and light up under the pointer, see Liquid.qml
+                        property int scrollDuration: 200 // ms, a step of the wheel
+                        property bool windowAnimations: true
+                        property int windowSpeed: 100 // Percent
+                        property string windowStyle: "popin" // popin, slide, fade
+                        property string workspaceStyle: "slide" // slide, slidevert, slidefade, slidefadevert, fade
+                        property string panelStyle: "auto" // auto: every panel its own way, slide, popin, fade
+                    }
                     property string font: "Inter Variable"
                 }
                 property JsonObject terminal: JsonObject { // Applied by applycolor.sh (opacity) and ~/.config/hypr/custom/apple.lua (blur)
                     property int opacity: 80 // Percent
                     property bool blur: true
+                    property bool refraction: false // Liquid glass, blurs by itself
                 }
                 property bool extraBackgroundTint: true
                 property int fakeScreenRounding: 2 // 0: None | 1: Always | 2: When not fullscreen
@@ -238,7 +291,7 @@ Singleton {
                     property bool enableWorkspace: false
                     property real workspaceZoom: 1.07 // Relative to wallpaper size
                     property bool enableSidebar: false
-                    property real widgetsFactor: 1.2
+                    property real widgetsFactor: 0 // 0: widgets stay in place, 1: move with the wallpaper, more: move further
                 }
             }
 
@@ -301,6 +354,12 @@ Singleton {
                 property JsonObject tooltips: JsonObject {
                     property bool clickToShow: false
                 }
+                property JsonObject openOn: JsonObject { // "hover" or "click"
+                    property string player: "hover"
+                    property string monitor: "hover"
+                    property string leftSidebar: "click"
+                    property string rightSidebar: "click"
+                }
             }
 
             property JsonObject battery: JsonObject {
@@ -347,6 +406,7 @@ Singleton {
                 property real height: 60
                 property real hoverRegionHeight: 2
                 property bool pinnedOnStartup: false
+                property int previewDelay: 150 // Milliseconds over an icon until the windows of the app show
                 property bool hoverToReveal: true // When false, only reveals on empty workspace
                 property list<string> pinnedApps: [ // IDs of pinned entries
                     "org.kde.dolphin", "kitty",]
@@ -607,7 +667,8 @@ Singleton {
             }
             
             property JsonObject windows: JsonObject {
-                property bool showTitlebar: true // Client-side decoration for shell apps
+                property bool showTitlebar: true // Close, minimize and zoom in windows of the shell and in Qt apps
+                property bool menuBarControls: true // The same buttons in the menu bar, for apps without their own
                 property bool centerTitle: true
             }
 

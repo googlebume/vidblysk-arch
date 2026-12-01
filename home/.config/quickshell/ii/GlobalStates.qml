@@ -20,6 +20,7 @@ Singleton {
     property bool oskOpen: false
     property bool overlayOpen: false
     property bool overviewOpen: false
+    property bool launchpadOpen: false
     property bool regionSelectorOpen: false
     property bool searchOpen: false
     property bool screenLocked: false
@@ -32,12 +33,34 @@ Singleton {
     property bool wallpaperSelectorOpen: false
     property bool workspaceShowNumbers: false
 
-    onSidebarRightOpenChanged: {
-        if (GlobalStates.sidebarRightOpen) {
-            Notifications.timeoutAll();
-            Notifications.markAllRead();
+    // The panels that can open by hovering their bar button
+    readonly property HoverPeek mediaControlsPeek: HoverPeek {
+        owner: root
+        flag: "mediaControlsOpen"
+        mode: Config.options.bar.openOn.player
+    }
+    readonly property HoverPeek sidebarLeftPeek: HoverPeek {
+        owner: root
+        flag: "sidebarLeftOpen"
+        mode: Config.options.bar.openOn.leftSidebar
+        onActiveChanged: if (active) root.sidebarRightPeek.closePeek()
+    }
+    readonly property HoverPeek sidebarRightPeek: HoverPeek {
+        owner: root
+        flag: "sidebarRightOpen"
+        mode: Config.options.bar.openOn.rightSidebar
+        onActiveChanged: {
+            if (active) root.sidebarLeftPeek.closePeek();
+            else root.readNotifications(); // Pinned
         }
     }
+
+    function readNotifications(): void { // Passing over the button doesn't count as reading them
+        if (!root.sidebarRightOpen || root.sidebarRightPeek.active) return;
+        Notifications.timeoutAll();
+        Notifications.markAllRead();
+    }
+    onSidebarRightOpenChanged: readNotifications()
 
     GlobalShortcut {
         name: "workspaceNumber"

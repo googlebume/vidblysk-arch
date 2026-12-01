@@ -22,34 +22,78 @@ Singleton {
     property string lastContent: ""
     signal applied()
 
-    function applyApplePalette() {
-        const palette = AppleDesign.palette(Appearance.m3colors.darkmode, Appearance.m3colors.m3primary);
-        for (const role in palette)
-            Appearance.m3colors[`m3${role}`] = palette[role];
-    }
-
     Connections { // Re-derive colors when the design settings change
         target: Config.options.appearance.apple
         function onAccentChanged() { root.applyColors(root.lastContent); }
         function onIncreaseContrastChanged() { root.applyColors(root.lastContent); }
     }
 
+    function isDark(json): bool {
+        return Qt.color(json.background).hslLightness < 0.5;
+    }
+
     function applyColors(fileContent) {
         if (!fileContent) return;
+        const json = JSON.parse(fileContent);
+        const dark = root.isDark(json);
+        // An earlier run of the script can still write the theme that was just left
+        if (switcher.running && dark !== root.targetDark) return;
         root.lastContent = fileContent;
-        const json = JSON.parse(fileContent)
-        for (const key in json) {
-            if (json.hasOwnProperty(key)) {
-                // Convert snake_case to CamelCase
-                const camelCaseKey = key.replace(/_([a-z])/g, (g) => g[1].toUpperCase())
-                const m3Key = `m3${camelCaseKey}`
-                Appearance.m3colors[m3Key] = json[key]
-            }
-        }
-        
-        Appearance.m3colors.darkmode = (Appearance.m3colors.m3background.hslLightness < 0.5)
-        if (Appearance.apple) root.applyApplePalette();
+        const colors = {};
+        for (const key in json) // snake_case to camelCase
+            colors[key.replace(/_([a-z])/g, (g) => g[1].toUpperCase())] = json[key];
+        if (Appearance.apple) Object.assign(colors, AppleDesign.palette(dark, json.primary));
+        // Every color is set once: the whole shell depends on them
+        Appearance.m3colors.darkmode = dark;
+        for (const role in colors)
+            Appearance.m3colors[`m3${role}`] = colors[role];
         root.applied();
+    }
+
+    // Light and dark. The shell shows the other theme at once, switchwall.sh brings the apps after it
+    property bool owner: false // Set in shell.qml. The settings window asks the shell instead
+    property bool targetDark: true
+    signal modeRequested()
+    signal modeSettled()
+
+    function setDarkMode(dark: bool): void {
+        const mode = dark ? "dark" : "light";
+        if (!root.owner) {
+            Quickshell.execDetached(["bash", "-c", 'qs -p "$1" ipc call theme set "$2" || "$3" --mode "$2" --noswitch',
+                "bash", Quickshell.shellPath(""), mode, Directories.wallpaperSwitchScriptPath]);
+            return;
+        }
+        root.targetDark = dark;
+        root.modeRequested(); // ThemeFade calls commitMode()
+    }
+
+    function commitMode(): void {
+        const modes = modesFileView.text();
+        if (modes && Config.options.appearance.wallpaperTheming.enableAppsAndShell)
+            root.applyColors(JSON.stringify(JSON.parse(modes)[root.targetDark ? "dark" : "light"]));
+        if (!switcher.running) switcher.start();
+    }
+
+    Process {
+        id: switcher
+        property bool dark
+        function start(): void {
+            dark = root.targetDark;
+            command = [Directories.wallpaperSwitchScriptPath, "--mode", dark ? "dark" : "light", "--noswitch"];
+            running = true;
+        }
+        onExited: {
+            if (dark !== root.targetDark) Qt.callLater(start); // Changed while it was running
+            else root.modeSettled();
+        }
+    }
+
+    FileView {
+        id: modesFileView
+        path: Qt.resolvedUrl(Directories.generatedMaterialModesPath)
+        watchChanges: true
+        printErrors: false // Doesn't exist until colors are generated for the first time
+        onFileChanged: reload()
     }
 
     function resetFilePathNextTime() {
@@ -93,8 +137,7 @@ Singleton {
     }
 
     function toggleLightDark() {
-        const currentlyDark = Appearance.m3colors.darkmode;
-        Quickshell.execDetached([Directories.wallpaperSwitchScriptPath, "--mode", currentlyDark ? "light" : "dark", "--noswitch"]);
+        root.setDarkMode(!Appearance.m3colors.darkmode);
     }
 
     GlobalShortcut {
@@ -111,6 +154,10 @@ Singleton {
 
         function toggleLightDark(): void {
             root.toggleLightDark();
+        }
+
+        function set(mode: string): void { // "dark" or "light"
+            root.setDarkMode(mode === "dark");
         }
     }
 }

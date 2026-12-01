@@ -20,9 +20,7 @@ RippleButton {
     colBackgroundToggledHover: Appearance.apple ? colBackgroundHover : Appearance.colors.colPrimaryHover
     colRippleToggled: Appearance.apple ? colRipple : Appearance.colors.colPrimaryActive
     toggled: Appearance.m3colors.darkmode === dark
-    onClicked: {
-        Quickshell.execDetached(["bash", "-c", `${Directories.wallpaperSwitchScriptPath} --mode ${dark ? "dark" : "light"} --noswitch`])
-    }
+    onClicked: MaterialThemeLoader.setDarkMode(dark)
     contentItem: Item {
         anchors.centerIn: parent
         implicitWidth: buttonContentLayout.implicitWidth

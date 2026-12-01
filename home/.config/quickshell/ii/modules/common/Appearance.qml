@@ -18,13 +18,58 @@ Singleton {
     // Apple design mode. Tokens that differ from Material branch on this.
     readonly property var appleOptions: Config.options.appearance.apple
     readonly property bool apple: true // The only design. Material branches are kept as they came from upstream
-    readonly property bool reduceMotion: apple && appleOptions.reduceMotion
+    readonly property bool animationsEnabled: appleOptions.motion.animations
+    readonly property bool reduceMotion: apple && (appleOptions.reduceMotion || !animationsEnabled)
+    readonly property real motionSpeed: Math.max(0.1, appleOptions.motion.shellSpeed / 100)
+    function duration(ms: real): real { // Of any animation that happens once
+        return !animationsEnabled ? 0 : appleOptions.reduceMotion ? Math.min(ms, 80) : ms / motionSpeed;
+    }
+    function velocity(pxPerSecond: real): real {
+        return !animationsEnabled ? 1e6 : pxPerSecond * motionSpeed;
+    }
     readonly property bool shadowsEnabled: !apple || appleOptions.shadows
+    readonly property real shadowStrength: Math.max(0, Math.min(1, appleOptions.shadowStrength / 100)) // Above 1 Hyprland would blur under the shadow
     readonly property real glassTransparency: {
         if (appleOptions.glass === "solid") return 0;
         if (appleOptions.increaseContrast) return 0.08;
         if (appleOptions.glass === "clear") return m3colors.darkmode ? 0.5 : 0.42;
+        if (appleOptions.glass === "custom") return Math.max(0, Math.min(maxGlassTransparency, appleOptions.glassLevel / 100));
         return m3colors.darkmode ? 0.3 : 0.25;
+    }
+    // Filled controls let the refracted background through too
+    readonly property bool tintedGlass: apple && appleOptions.refraction !== false && appleOptions.glass !== "solid" && !appleOptions.increaseContrast
+    // Hyprland blurs only what is more opaque than ignore_alpha in apple.lua (0.35, above the shadows)
+    readonly property real maxGlassTransparency: 0.6
+
+    // Background of every glass surface: Appearance.glass.dock.color
+    component GlassSurface: QtObject {
+        required property string key // In appearance.apple.surfaces
+        property real common: root.glassTransparency
+        property real limit: root.maxGlassTransparency
+        readonly property int own: root.appleOptions.surfaces[key]
+        readonly property real transparency: Math.min(limit, own < 0 || root.appleOptions.glass === "solid" || root.appleOptions.increaseContrast ? common : own / 100)
+        readonly property color color: ColorUtils.transparentize(root.colors.colLayer0Base, transparency)
+    }
+    readonly property QtObject glass: QtObject {
+        readonly property GlassSurface menuBar: GlassSurface { key: "menuBar" }
+        readonly property GlassSurface dock: GlassSurface { key: "dock" }
+        readonly property GlassSurface leftSidebar: GlassSurface { key: "leftSidebar" }
+        readonly property GlassSurface rightSidebar: GlassSurface { key: "rightSidebar" }
+        readonly property GlassSurface barPopups: GlassSurface { key: "barPopups" }
+        readonly property GlassSurface notifications: GlassSurface { key: "notifications" }
+        readonly property GlassSurface osd: GlassSurface { key: "osd" }
+        readonly property GlassSurface search: GlassSurface { key: "search" }
+        readonly property GlassSurface mediaControls: GlassSurface { key: "mediaControls" }
+        readonly property GlassSurface cheatsheet: GlassSurface { key: "cheatsheet" }
+        readonly property GlassSurface overlay: GlassSurface { key: "overlay"; limit: 0.5 } // Its ignore_alpha is 0.45, above the scrim
+        readonly property GlassSurface wallpaperSelector: GlassSurface { key: "wallpaperSelector" }
+        readonly property GlassSurface osk: GlassSurface { key: "osk" }
+        readonly property GlassSurface session: GlassSurface { key: "session"; common: Math.min(0.25, root.glassTransparency) } // Covers the whole screen
+        readonly property GlassSurface settings: GlassSurface { key: "settings" }
+        readonly property GlassSurface qtApps: GlassSurface { // Same numbers as in apple_apps.py
+            key: "qtApps"
+            common: root.appleOptions.increaseContrast ? root.glassTransparency : ({ solid: 0, clear: 0.4, custom: root.glassTransparency })[root.appleOptions.glass] ?? 0.22
+        }
     }
 
     // Transparency. The quadratic functions were derived from analysis of hand-picked transparency values.
@@ -45,6 +90,17 @@ Singleton {
     property real autoContentTransparency: 0.9
     property real backgroundTransparency: apple ? glassTransparency : Config?.options.appearance.transparency.enable ? Config?.options.appearance.transparency.automatic ? autoBackgroundTransparency : Config?.options.appearance.transparency.backgroundTransparency : 0
     property real contentTransparency: apple ? (m3colors.darkmode ? 0.88 : 0.45) : Config?.options.appearance.transparency.automatic ? autoContentTransparency : Config?.options.appearance.transparency.contentTransparency
+
+    // The wallpaper moves the way workspaces slide. Its own direction only counts when they fade
+    readonly property string workspaceDirection: {
+        const style = appleOptions.motion.workspaceStyle;
+        return style === "fade" ? "" : style.endsWith("vert") ? "vertical" : "horizontal";
+    }
+    function wallpaperMovesVertically(width: real, height: real): bool {
+        const parallax = Config.options.background.parallax;
+        if (workspaceDirection) return workspaceDirection === "vertical";
+        return parallax.vertical || (parallax.autoVertical && height > width);
+    }
 
     m3colors: QtObject {
         property bool darkmode: true
@@ -162,6 +218,11 @@ Singleton {
         property color colOnPrimary: m3colors.m3onPrimary
         property color colPrimaryHover: root.apple ? ColorUtils.mix(colors.colPrimary, m3colors.m3onSurface, 0.92) : ColorUtils.mix(colors.colPrimary, colLayer1Hover, 0.87)
         property color colPrimaryActive: root.apple ? ColorUtils.mix(colors.colPrimary, m3colors.m3onSurface, 0.82) : ColorUtils.mix(colors.colPrimary, colLayer1Active, 0.7)
+        // Fills of buttons and pills on glass. Text, icons, sliders and thin marks take colPrimary
+        readonly property color colPrimaryGlass: root.tintedGlass ? AppleDesign.glassTint(colPrimary, colOnPrimary,
+            ColorUtils.mix(colLayer0Base, AppleDesign.luminance(colOnPrimary) > 0.5 ? "#ffffff" : "#000000", 1 - root.maxGlassTransparency), 0.72) : colPrimary
+        readonly property color colPrimaryGlassHover: ColorUtils.mix(colPrimaryGlass, Qt.alpha(m3colors.m3onSurface, colPrimaryGlass.a), 0.92)
+        readonly property color colPrimaryGlassActive: ColorUtils.mix(colPrimaryGlass, Qt.alpha(m3colors.m3onSurface, colPrimaryGlass.a), 0.82)
         property color colPrimaryContainer: m3colors.m3primaryContainer
         property color colPrimaryContainerHover: ColorUtils.mix(colors.colPrimaryContainer, colors.colOnPrimaryContainer, 0.9)
         property color colPrimaryContainerActive: ColorUtils.mix(colors.colPrimaryContainer, colors.colOnPrimaryContainer, 0.8)
@@ -174,6 +235,9 @@ Singleton {
         property color colSecondaryContainer: m3colors.m3secondaryContainer
         property color colSecondaryContainerHover: ColorUtils.mix(m3colors.m3secondaryContainer, m3colors.m3onSecondaryContainer, 0.90)
         property color colSecondaryContainerActive: root.apple ? ColorUtils.mix(m3colors.m3secondaryContainer, m3colors.m3onSecondaryContainer, 0.8) : ColorUtils.mix(m3colors.m3secondaryContainer, m3colors.m3onSecondaryContainer, 0.54)
+        readonly property color colSecondaryContainerGlass: Qt.alpha(colSecondaryContainer, root.tintedGlass ? 0.5 : 1)
+        readonly property color colSecondaryContainerGlassHover: Qt.alpha(colSecondaryContainerHover, root.tintedGlass ? 0.6 : 1)
+        readonly property color colSecondaryContainerGlassActive: Qt.alpha(colSecondaryContainerActive, root.tintedGlass ? 0.7 : 1)
         property color colOnSecondaryContainer: m3colors.m3onSecondaryContainer
         // Tertiary
         property color colTertiary: m3colors.m3tertiary
@@ -201,7 +265,7 @@ Singleton {
         readonly property color colFill: ColorUtils.applyAlpha(m3colors.m3onSurface, root.appleOptions.increaseContrast ? 0.16 : m3colors.darkmode ? 0.12 : 0.08)
         readonly property color colFillHover: ColorUtils.applyAlpha(m3colors.m3onSurface, root.appleOptions.increaseContrast ? 0.22 : m3colors.darkmode ? 0.17 : 0.12)
         readonly property color colFillActive: ColorUtils.applyAlpha(m3colors.m3onSurface, root.appleOptions.increaseContrast ? 0.3 : m3colors.darkmode ? 0.24 : 0.2)
-        readonly property color colSegment: m3colors.darkmode ? "#6b6b70" : "#ffffff" // Raised selected segment of a segmented Picker
+        readonly property color colSegment: root.tintedGlass ? (m3colors.darkmode ? "#b858585d" : "#8cffffff") : m3colors.darkmode ? "#6b6b70" : "#ffffff" // Raised selected segment of a segmented Picker
         readonly property color colSeparator: root.appleOptions.increaseContrast ? m3colors.m3outline : ColorUtils.applyAlpha(m3colors.m3onSurface, m3colors.darkmode ? 0.16 : 0.12)
         property color colScrim: ColorUtils.transparentize(m3colors.m3scrim, root.apple ? 0.7 : 0.5)
         property color colShadow: ColorUtils.transparentize(m3colors.m3shadow, 0.7)
@@ -280,10 +344,10 @@ Singleton {
         readonly property list<real> standard: [0.2, 0, 0, 1, 1, 1]
         readonly property list<real> standardAccel: [0.3, 0, 1, 1, 1, 1]
         readonly property list<real> standardDecel: [0, 0, 0, 1, 1, 1]
-        readonly property real expressiveFastSpatialDuration: root.reduceMotion ? 80 : root.apple ? 280 : 350
-        readonly property real expressiveDefaultSpatialDuration: root.reduceMotion ? 80 : root.apple ? 360 : 500
-        readonly property real expressiveSlowSpatialDuration: root.reduceMotion ? 80 : root.apple ? 450 : 650
-        readonly property real expressiveEffectsDuration: root.reduceMotion ? 80 : root.apple ? 160 : 200
+        readonly property real expressiveFastSpatialDuration: root.duration(280)
+        readonly property real expressiveDefaultSpatialDuration: root.duration(360)
+        readonly property real expressiveSlowSpatialDuration: root.duration(450)
+        readonly property real expressiveEffectsDuration: root.duration(160)
     }
 
     animation: QtObject {
@@ -291,7 +355,7 @@ Singleton {
             property int duration: animationCurves.expressiveDefaultSpatialDuration
             property int type: Easing.BezierSpline
             property list<real> bezierCurve: animationCurves.expressiveDefaultSpatial
-            property int velocity: 650
+            property int velocity: root.velocity(650)
             property Component numberAnimation: Component {
                 NumberAnimation {
                     duration: root.animation.elementMove.duration
@@ -305,7 +369,7 @@ Singleton {
             property int duration: animationCurves.expressiveFastSpatialDuration
             property int type: Easing.BezierSpline
             property list<real> bezierCurve: animationCurves.expressiveFastSpatial
-            property int velocity: 650
+            property int velocity: root.velocity(650)
             property Component numberAnimation: Component {
                 NumberAnimation {
                     duration: root.animation.elementMoveSmall.duration
@@ -316,10 +380,10 @@ Singleton {
         }
 
         property QtObject elementMoveEnter: QtObject {
-            property int duration: root.reduceMotion ? 80 : root.apple ? 300 : 400
+            property int duration: root.duration(300)
             property int type: Easing.BezierSpline
             property list<real> bezierCurve: animationCurves.emphasizedDecel
-            property int velocity: 650
+            property int velocity: root.velocity(650)
             property Component numberAnimation: Component {
                 NumberAnimation {
                     alwaysRunToEnd: true
@@ -331,10 +395,10 @@ Singleton {
         }
 
         property QtObject elementMoveExit: QtObject {
-            property int duration: 200
+            property int duration: root.duration(200)
             property int type: Easing.BezierSpline
             property list<real> bezierCurve: animationCurves.emphasizedAccel
-            property int velocity: 650
+            property int velocity: root.velocity(650)
             property Component numberAnimation: Component {
                 NumberAnimation {
                     alwaysRunToEnd: true
@@ -349,7 +413,7 @@ Singleton {
             property int duration: animationCurves.expressiveEffectsDuration
             property int type: Easing.BezierSpline
             property list<real> bezierCurve: animationCurves.expressiveEffects
-            property int velocity: 850
+            property int velocity: root.velocity(850)
             property Component colorAnimation: Component { ColorAnimation {
                 duration: root.animation.elementMoveFast.duration
                 easing.type: root.animation.elementMoveFast.type
@@ -364,10 +428,10 @@ Singleton {
         }
 
         property QtObject elementResize: QtObject {
-            property int duration: root.reduceMotion ? 80 : 300
+            property int duration: root.duration(300)
             property int type: Easing.BezierSpline
             property list<real> bezierCurve: animationCurves.emphasized
-            property int velocity: 650
+            property int velocity: root.velocity(650)
             property Component numberAnimation: Component {
                 NumberAnimation {
                     alwaysRunToEnd: true
@@ -379,10 +443,10 @@ Singleton {
         }
 
         property QtObject clickBounce: QtObject {
-            property int duration: root.reduceMotion ? 80 : root.apple ? 300 : 400
+            property int duration: root.duration(300)
             property int type: Easing.BezierSpline
             property list<real> bezierCurve: animationCurves.expressiveDefaultSpatial
-            property int velocity: 850
+            property int velocity: root.velocity(850)
             property Component numberAnimation: Component { NumberAnimation {
                 alwaysRunToEnd: true
                 duration: root.animation.clickBounce.duration
@@ -392,13 +456,13 @@ Singleton {
         }
         
         property QtObject scroll: QtObject {
-            property int duration: 200
+            property int duration: !root.animationsEnabled ? 0 : root.reduceMotion ? Math.min(80, root.appleOptions.motion.scrollDuration) : root.appleOptions.motion.scrollDuration
             property int type: Easing.BezierSpline
             property list<real> bezierCurve: root.animationCurves.standardDecel
         }
 
         property QtObject menuDecel: QtObject {
-            property int duration: 350
+            property int duration: root.duration(350)
             property int type: Easing.OutExpo
         }
     }

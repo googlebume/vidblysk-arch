@@ -5,6 +5,11 @@ version_check = false
 input_path = '~/.config/matugen/templates/colors.json'
 output_path = '~/.local/state/quickshell/user/generated/colors.json'
 
+# Both themes at once: the shell switches between them without waiting for switchwall.sh
+[templates.modes]
+input_path = '~/.config/matugen/templates/color-modes.json'
+output_path = '~/.local/state/quickshell/user/generated/color-modes.json'
+
 [templates.hyprland]
 input_path = '~/.config/matugen/templates/hyprland/colors.lua'
 output_path = '~/.config/hypr/hyprland/colors.lua'

@@ -13,7 +13,7 @@ Singleton {
     id: root
 
     function press(item: Item, x: real, y: real): void {
-        if (!Appearance.apple || !item) return;
+        if (!Appearance.apple || !item || !Appearance.appleOptions.motion.liquidPress) return;
         const slot = first.item === item ? first : second.item === item ? second : !first.item ? first : !second.item ? second : first.held ? second : first;
         slot.attach(item, x, y);
     }
@@ -157,7 +157,7 @@ Singleton {
                 // Follows the finger closely, lets go with a bounce
                 const stiffness = slot.held ? 620 : 420, damping = slot.held ? 34 : 17;
                 let moving = false;
-                const steps = Math.max(1, Math.ceil(Math.min(frameTime, 0.05) / 0.006)), dt = Math.min(frameTime, 0.05) / steps;
+                const total = Math.min(frameTime, 0.05) * Appearance.motionSpeed, steps = Math.max(1, Math.ceil(total / 0.006)), dt = total / steps;
                 const now = slot.now.slice(), speed = slot.speed.slice();
                 for (let i = 0; i < 5; i++) {
                     const light = i === 4;

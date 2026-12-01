@@ -31,10 +31,6 @@ pre_process() {
 }
 
 post_process() {
-    local screen_width="$1"
-    local screen_height="$2"
-    local wallpaper_path="$3"
-
     "$SCRIPT_DIR/code/material-code-set-color.sh" &
 }
 
@@ -299,21 +295,27 @@ switch() {
 
     # Локальна правка: щоб оболонка, GTK, термінали й рамки Hyprland перемикались одночасно,
     # спершу рахуємо кольори терміналу, а вже потім matugen (оболонка/GTK/Hyprland), термінали й gsettings — підряд.
-    source "$(eval echo $ILLOGICAL_IMPULSE_VIRTUAL_ENV)/bin/activate"
-    python3 "$SCRIPT_DIR/generate_colors_material.py" "${generate_colors_material_args[@]}" \
-        > "$STATE_DIR"/user/generated/material_colors.scss
-    deactivate
+    # The first line of the cache says what the colors were made from
+    scss="$STATE_DIR/user/generated/material_colors.scss"
+    scss_cache="$STATE_DIR/user/generated/material_colors-$mode_flag.cache"
+    scss_key="// ${generate_colors_material_args[*]} $(stat -c %Y "$SCRIPT_DIR/generate_colors_material.py" "$terminalscheme" | xargs)"
+    if [[ -n "$cached_color$color_flag" && "$(head -n 1 "$scss_cache" 2>/dev/null)" == "$scss_key" ]]; then
+        tail -n +2 "$scss_cache" > "$scss.tmp" && mv "$scss.tmp" "$scss"
+    else
+        source "$(eval echo $ILLOGICAL_IMPULSE_VIRTUAL_ENV)/bin/activate"
+        if python3 "$SCRIPT_DIR/generate_colors_material.py" "${generate_colors_material_args[@]}" > "$scss.tmp"; then
+            mv "$scss.tmp" "$scss"
+            { echo "$scss_key"; cat "$scss"; } > "$scss_cache.tmp" && mv "$scss_cache.tmp" "$scss_cache"
+        fi
+        deactivate
+    fi
     if [[ -n "$write_color_src" ]]; then echo "$write_color_src" > "$STATE_DIR/user/generated/color.src"
     elif [[ -z "$cached_color" ]]; then rm -f "$STATE_DIR/user/generated/color.src"; fi
     matugen "${matugen_args[@]}"
     "$SCRIPT_DIR"/applycolor.sh &
     set_gtk_mode "$mode_flag"
     wait $!
-
-    # Pass screen width, height, and wallpaper path to post_process
-    max_width_desired="$(hyprctl monitors -j | jq '([.[].width] | min)' | xargs)"
-    max_height_desired="$(hyprctl monitors -j | jq '([.[].height] | min)' | xargs)"
-    post_process "$max_width_desired" "$max_height_desired" "$imgpath"
+    post_process
 }
 
 main() {
@@ -336,10 +338,18 @@ main() {
     }
 
     detect_scheme_type_from_image() {
-        local img="$1"
+        local img="$1" cache="$STATE_DIR/user/generated/scheme.src" key cached type
+        # Loading OpenCV takes 170 ms, and the same wallpaper always gives the same answer
+        key="$img|$(stat -c %Y "$img" 2>/dev/null)"
+        if [[ -f "$cache" ]]; then
+            { IFS= read -r cached; IFS= read -r type; } < "$cache"
+            [[ "$cached" == "$key" && -n "$type" ]] && { echo -n "$type"; return; }
+        fi
         source "$(eval echo $ILLOGICAL_IMPULSE_VIRTUAL_ENV)/bin/activate"
-        "$SCRIPT_DIR"/scheme_for_image.py "$img" 2>/dev/null | tr -d '\n'
+        type=$("$SCRIPT_DIR"/scheme_for_image.py "$img" 2>/dev/null | tr -d '\n')
         deactivate
+        [[ -n "$type" ]] && printf '%s\n%s\n' "$key" "$type" > "$cache"
+        echo -n "$type"
     }
 
     while [[ $# -gt 0 ]]; do

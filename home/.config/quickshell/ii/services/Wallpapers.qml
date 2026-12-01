@@ -112,12 +112,32 @@ Singleton {
         folderModel.navigateForward()
     }
 
+    // Forgiving typos: files found by name when the patterns of the folder model can't find them: none has the query as it
+    // is typed, or it has several words. The model can only filter by patterns, so it gets the names of these files
+    readonly property list<string> misspelledFiles: {
+        const query = root.searchQuery.trim().toLowerCase();
+        if (!query || !Config.options?.search.sloppy || allFiles.status !== FolderListModel.Ready) return [];
+        const names = [];
+        for (let i = 0; i < allFiles.count; i++) names.push(allFiles.get(i, "fileName"));
+        const bare = name => name.replace(/\.[^.]*$/, "");
+        return !/\s/.test(query) && names.some(name => bare(name).toLowerCase().includes(query)) ? [] : Levendist.search(names, query, bare);
+    }
+    FolderListModel {
+        id: allFiles
+        folder: folderModel.folder
+        caseSensitive: false
+        nameFilters: root.extensions.map(ext => `*.${ext}`)
+        showDirs: false
+        showOnlyReadable: true
+    }
+
     // Folder model
     FolderListModelWithHistory {
         id: folderModel
         folder: Qt.resolvedUrl(root.defaultFolder)
         caseSensitive: false
-        nameFilters: root.extensions.map(ext => `*${searchQuery.split(" ").filter(s => s.length > 0).map(s => `*${s}*`)}*.${ext}`)
+        nameFilters: root.misspelledFiles.length > 0 ? root.misspelledFiles.map(name => name.replace(/[\[\]*?\\]/g, "[$&]"))
+            : root.extensions.map(ext => `*${searchQuery.split(" ").filter(s => s.length > 0).map(s => `*${s}*`)}*.${ext}`)
         showDirs: true
         showDotAndDotDot: false
         showOnlyReadable: true

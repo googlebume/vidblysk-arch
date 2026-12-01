@@ -95,7 +95,7 @@
             "enableSidebar": true,
             "enableWorkspace": true,
             "vertical": false,
-            "widgetsFactor": 1.2,
+            "widgetsFactor": 0,
             "workspaceZoom": 1.07
         },
         "thumbnailPath": "",
@@ -244,6 +244,7 @@
         "enable": true,
         "height": 60,
         "hoverRegionHeight": 2,
+        "previewDelay": 150,
         "hoverToReveal": true,
         "ignoredAppRegexes": [],
         "monochromeIcons": true,
@@ -564,6 +565,7 @@
     },
     "windows": {
         "centerTitle": true,
+        "menuBarControls": true,
         "showTitlebar": true
     },
     "workSafety": {

@@ -2,6 +2,7 @@
 """Default apps and apps started at login, for the Settings window. Prints everything as one JSON object, also after a change.
 
 default_apps.py list | set CATEGORY APP_ID | autostart on|off|add|remove FILE_NAME
+default_apps.py started: only the apps that start after login, with the classes their windows may have
 """
 import json
 import os
@@ -154,6 +155,17 @@ def autostart():
     return {"available": running, "entries": sorted(entries, key=lambda e: e["name"].lower())}
 
 
+def started():
+    apps = []
+    for entry in autostart()["entries"]:
+        if not entry["enabled"]:
+            continue
+        own = os.path.join(USER_AUTOSTART, entry["file"])
+        classes = [entry["file"].removesuffix(".desktop"), value(load(own if os.path.isfile(own) else system_file(entry["file"])), "StartupWMClass")]
+        apps.append({"file": entry["file"], "classes": list(dict.fromkeys(name.lower() for name in classes if name))})
+    return apps
+
+
 def save(keys, name):
     os.makedirs(USER_AUTOSTART, exist_ok=True)
     path = os.path.join(USER_AUTOSTART, name)
@@ -197,6 +209,9 @@ def change_autostart(action, name):
 
 
 def main(args):
+    if args[:1] == ["started"]:
+        print(json.dumps(started()))
+        return
     error = ""
     try:
         if args[:1] == ["set"]:

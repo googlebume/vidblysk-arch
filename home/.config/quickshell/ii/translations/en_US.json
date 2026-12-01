@@ -2081,5 +2081,11 @@
   "Dialogs": "Dialogs",
   "Window previews of the Dock": "Window previews of the Dock",
   "Wallpapers and keyboard shortcuts": "Wallpapers and keyboard shortcuts",
-  "App grid and session screen": "App grid and session screen"
+  "App grid and session screen": "App grid and session screen",
+  "On a workspace": "On a workspace",
+  "In the background": "In the background",
+  "Last used": "Last used",
+  "Where %1 opens": "Where %1 opens",
+  "Workspace for %1": "Workspace for %1",
+  "“Last used” opens each window on its workspace from before the shutdown. In the background, windows wait in the Dock.": "“Last used” opens each window on its workspace from before the shutdown. In the background, windows wait in the Dock."
 }

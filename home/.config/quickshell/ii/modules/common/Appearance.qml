@@ -47,11 +47,30 @@ Singleton {
         property real limit: root.maxGlassTransparency
         readonly property int own: root.appleOptions.surfaces[key]
         readonly property real transparency: Math.min(limit, own < 0 || root.appleOptions.glass === "solid" || root.appleOptions.increaseContrast ? common : own / 100)
-        readonly property color color: ColorUtils.transparentize(root.colors.colLayer0Base, transparency)
+        property color base: root.colors.colLayer0Base
+        // Never nothing at all: by a trace of color Hyprland knows where the glass is
+        readonly property color color: ColorUtils.transparentize(base, Math.min(transparency, 0.976))
+    }
+    component DockSurface: GlassSurface {
+        key: "dock"
+        readonly property var saved: Config.options.dock
+        readonly property bool plain: root.appleOptions.glass === "solid" || root.appleOptions.increaseContrast // The levels do nothing
+        // With more contrast the panel comes back, as under the widgets
+        readonly property string style: root.appleOptions.increaseContrast && saved.style === "none" ? "material" : ["clear", "tinted", "edge", "none"].includes(saved.style) ? saved.style : "material"
+        // The shader of ~/.config/hypr/custom/glass does both, a blur of its own and glass that is clearer than its shadow
+        readonly property bool free: !plain && root.appleOptions.refraction
+        common: style === "clear" && !plain ? 0.85 : root.glassTransparency // Same numbers as in dock_rule of apple.lua
+        limit: free ? 1 : root.maxGlassTransparency
+        readonly property int usualBlur: style === "clear" ? 30 : 100
+        readonly property int blur: !free ? 100 : saved.blur >= 0 ? Math.min(100, saved.blur) : usualBlur
+        base: style === "tinted" ? ColorUtils.mix(root.colors.colPrimary, root.colors.colLayer0Base, 0.45) : root.colors.colLayer0Base
+        readonly property bool sheer: style === "none" || transparency > root.maxGlassTransparency // Marks on it need an outline
+        // Windows and their names need more behind them than icons do: the less blur, the denser
+        readonly property color previewColor: ColorUtils.transparentize(base, Math.min(root.maxGlassTransparency, style === "clear" ? root.glassTransparency : transparency) * (0.3 + 0.7 * blur / 100))
     }
     readonly property QtObject glass: QtObject {
         readonly property GlassSurface menuBar: GlassSurface { key: "menuBar" }
-        readonly property GlassSurface dock: GlassSurface { key: "dock" }
+        readonly property DockSurface dock: DockSurface {}
         readonly property GlassSurface leftSidebar: GlassSurface { key: "leftSidebar" }
         readonly property GlassSurface rightSidebar: GlassSurface { key: "rightSidebar" }
         readonly property GlassSurface barPopups: GlassSurface { key: "barPopups" }

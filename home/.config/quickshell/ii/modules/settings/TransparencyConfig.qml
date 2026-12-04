@@ -25,19 +25,22 @@ ContentPage {
         readonly property string key: modelData.key
         // A tinted or a clear menu bar has no glass
         readonly property bool noGlass: key === "menuBar" && !Config.options.bar.vertical && page.apple.menuBarStyle !== "glass"
+        readonly property bool noPanel: key === "dock" && Appearance.glass.dock.style === "none"
+        readonly property bool ownUsual: key === "dock" && Appearance.glass.dock.style === "clear" // The style has a level of its own
         shown: !page.solid
-        enabled: !page.locked && !noGlass
+        enabled: !page.locked && !noGlass && !noPanel
         icon: modelData.icon
         label: modelData.label
-        note: noGlass ? Translation.tr("This works with the “%1” background. Select it on the page “%2”.").arg(Translation.tr("Frosted glass")).arg(Translation.tr("Menu bar")) : modelData.note ?? ""
+        note: noGlass ? Translation.tr("This works with the “%1” background. Select it on the page “%2”.").arg(Translation.tr("Frosted glass")).arg(Translation.tr("Menu bar"))
+            : noPanel ? Translation.tr("The Dock has no background. Select another style on the page “%1”.").arg("Dock") : modelData.note ?? ""
         to: Math.round(Appearance.glass[key].limit * 100)
         value: Math.round(Appearance.glass[key].transparency * 100)
         resettable: true
         changed: page.apple.surfaces[key] >= 0
-        resetHint: Translation.tr("Use the general level")
+        resetHint: ownUsual ? Translation.tr("Restore the default value") : Translation.tr("Use the general level")
         tint: changed ? Theme.accent : Theme.label2
         valueWidth: 88
-        format: v => changed ? `${Math.round(v)}%` : Translation.tr("General level")
+        format: v => changed || ownUsual ? `${Math.round(v)}%` : Translation.tr("General level")
         onEdited: newValue => page.apple.surfaces[key] = newValue
         onReset: page.apple.surfaces[key] = -1
     }

@@ -17,8 +17,21 @@ const float LIGHT         = 0.38 * GLOW * sqrt(BLUR); // Lit from the top left, 
 const float SHEEN         = 0.05 * GLOW; // White light along the edge
 const int   RAYS          = 16;
 
+// The Dock has a blur of its own. Hyprland has one for all surfaces, so its strength comes in the fraction of ignore_alpha, see dock_rule in
+// apple.lua. Only the blurred background is given here, so 0 to 1 mixes it with the sharp one below. -1: not the Dock
+float ownBlur() {
+#if USE_DISCARD && !USE_ROUNDING
+    float mark = fract(discardAlphaValue * 255.0);
+    if (discardAlpha && discardAlphaValue < 0.3525 && mark > 0.295 && mark < 0.705)
+        return clamp((mark - 0.3) / 0.4, 0.0, 1.0);
+#endif
+    return -1.0;
+}
+
+// Clear glass is weaker than a shadow. A shadow is pure black, and glass never is
 float glassAlpha(vec2 uv) {
-    return texture(tex, clamp(uv, vec2(0.0), vec2(1.0))).a;
+    vec4 c = texture(tex, clamp(uv, vec2(0.0), vec2(1.0)));
+    return ownBlur() >= 0.0 && c.a < 0.35 && max(c.r, max(c.g, c.b)) < 0.002 ? 0.0 : c.a;
 }
 
 // Both vectors point outward, length 0 (flat) to 1 (the very edge)
@@ -80,6 +93,9 @@ vec4 glassBackdrop(vec2 uv, float alphaHere) {
     float edgeAlpha = 0.35;
 #endif
     float here = glassAlpha(v_texcoord);
+    float own  = ownBlur();
+    if (own >= 0.0 && here <= edgeAlpha)
+        return vec4(0.0);
 #if !USE_ROUNDING
     // The lock screen has no ignore_alpha: outside its glass the background, with the clock, stays as it is
     if (!hasLimit && here <= edgeAlpha)
@@ -92,9 +108,13 @@ vec4 glassBackdrop(vec2 uv, float alphaHere) {
     vec2  edge, control;
     float press;
     glassShape(px, here, edgeAlpha, edge, control, press);
+    if (own >= 0.0 && edgeAlpha < 0.1)
+        control = vec2(0.0); // On glass this clear the soft edge of every icon would look like a button
     vec2 relief = edge + control * (1.0 - length(edge)) * 0.6;
+    // The very edge of the Dock bends the light at any blur, or clear glass would be only a film
+    float share = own < 0.0 ? 1.0 : mix(smoothstep(0.4, 0.9, length(edge)), 1.0, own);
     if (dot(relief, relief) < 1e-5)
-        return texture(blurredBG, uv);
+        return texture(blurredBG, uv) * share;
 
     vec2 shift = -(edge * EDGE_BEND + control * CONTROL_BEND * (1.0 + PRESS_BEND * press)) * px * uvSize;
     vec4 color = texture(blurredBG, uv + shift);
@@ -107,7 +127,7 @@ vec4 glassBackdrop(vec2 uv, float alphaHere) {
     color.rgb   *= 1.0 + LIGHT * dot(relief, vec2(-0.45, -0.89));
     color.rgb   += SHEEN * min(length(relief), 1.0);
     color.rgb    = clamp(color.rgb, 0.0, 1.0);
-    return color;
+    return color * share;
 }
 #else
 #define glassBackdrop(uv, alphaHere) texture(blurredBG, uv)

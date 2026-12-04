@@ -6,9 +6,9 @@ ToolbarButton {
     id: iconBtn
     implicitWidth: height
 
-    colBackgroundToggled: Appearance.colors.colSecondaryContainer
-    colBackgroundToggledHover: Appearance.colors.colSecondaryContainerHover
-    colRippleToggled: Appearance.colors.colSecondaryContainerActive
+    colBackgroundToggled: Appearance.colors.colSecondaryContainerGlass
+    colBackgroundToggledHover: Appearance.colors.colSecondaryContainerGlassHover
+    colRippleToggled: Appearance.colors.colSecondaryContainerGlassActive
     property color colText: toggled ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnSurfaceVariant
 
     contentItem: MaterialSymbol {

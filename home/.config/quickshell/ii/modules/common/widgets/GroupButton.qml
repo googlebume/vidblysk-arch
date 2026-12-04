@@ -41,9 +41,9 @@ Button {
     property color colBackground: ColorUtils.transparentize(colBackgroundHover, 1) || "transparent"
     property color colBackgroundHover: Appearance?.colors.colLayer1Hover ?? "#E5DFED"
     property color colBackgroundActive: Appearance?.colors.colLayer1Active ?? "#D6CEE2"
-    property color colBackgroundToggled: Appearance?.colors.colPrimary ?? "#65558F"
-    property color colBackgroundToggledHover: Appearance?.colors.colPrimaryHover ?? "#77699C"
-    property color colBackgroundToggledActive: Appearance?.colors.colPrimaryActive ?? "#D6CEE2"
+    property color colBackgroundToggled: Appearance?.colors.colPrimaryGlass ?? "#65558F"
+    property color colBackgroundToggledHover: Appearance?.colors.colPrimaryGlassHover ?? "#77699C"
+    property color colBackgroundToggledActive: Appearance?.colors.colPrimaryGlassActive ?? "#D6CEE2"
 
     // Pressed look. In the Apple mode it goes away while the pointer is dragged off the button.
     readonly property bool looksDown: Appearance.apple ? (root.pressed || (root.down && buttonMouseArea.containsMouse)) : root.down

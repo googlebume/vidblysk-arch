@@ -121,7 +121,7 @@ MouseArea { // Notification group area
         id: background
         anchors.left: parent.left
         width: parent.width
-        color: popup ? (Appearance.apple ? Appearance.colors.colLayer0 : Appearance.colors.colBackgroundSurfaceContainer) :
+        color: popup ? (Appearance.apple ? Appearance.glass.notifications.color : Appearance.colors.colBackgroundSurfaceContainer) :
             Appearance.apple ? Appearance.colors.colLayer1 : Appearance.colors.colLayer2
         radius: (Appearance.apple && popup) ? Appearance.rounding.large : Appearance.rounding.normal
         border.width: (Appearance.apple && popup) ? 1 : 0
@@ -268,6 +268,7 @@ MouseArea { // Notification group area
                         required property var modelData
                         notificationObject: modelData
                         expanded: root.expanded
+                        popup: root.popup
                         onlyNotification: (root.notificationCount === 1)
                         opacity: (!root.expanded && index == 1 && root.notificationCount > 2) ? 0.5 : 1
                         visible: root.expanded || (index < 2)

@@ -11,6 +11,7 @@ Item {
     property alias iconText: fabWidget.iconText
     default property alias fabData: fabWidget.data
     property bool enableShadow: true
+    property color colGlass: Appearance.colors.colLayer0
 
     anchors {
         verticalCenter: parent.verticalCenter
@@ -30,9 +31,9 @@ Item {
         id: fabWidget
         onClicked: e => root.clicked(e)
         baseSize: 48
-        colBackground: Appearance.apple ? Appearance.colors.colLayer0 : Appearance.colors.colTertiaryContainer
-        colBackgroundHover: Appearance.apple ? ColorUtils.mix(Appearance.colors.colLayer0, Appearance.colors.colOnLayer0, 0.9) : Appearance.colors.colTertiaryContainerHover
-        colRipple: Appearance.apple ? ColorUtils.mix(Appearance.colors.colLayer0, Appearance.colors.colOnLayer0, 0.8) : Appearance.colors.colTertiaryContainerActive
+        colBackground: Appearance.apple ? root.colGlass : Appearance.colors.colTertiaryContainer
+        colBackgroundHover: Appearance.apple ? ColorUtils.mix(root.colGlass, Appearance.colors.colOnLayer0, 0.9) : Appearance.colors.colTertiaryContainerHover
+        colRipple: Appearance.apple ? ColorUtils.mix(root.colGlass, Appearance.colors.colOnLayer0, 0.8) : Appearance.colors.colTertiaryContainerActive
         colOnBackground: Appearance.colors.colOnTertiaryContainer
     }
     Loader {

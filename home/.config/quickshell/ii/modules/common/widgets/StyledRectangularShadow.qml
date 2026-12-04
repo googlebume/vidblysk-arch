@@ -22,7 +22,7 @@ RectangularShadow {
             readonly property real radius: root.radius
             readonly property real spread: Appearance.sizes.elevationMargin
             readonly property size size: Qt.size(width, height)
-            readonly property color color: Qt.rgba(0, 0, 0, Appearance.m3colors.darkmode ? 0.33 : 0.2)
+            readonly property color color: Qt.rgba(0, 0, 0, (Appearance.m3colors.darkmode ? 0.33 : 0.2) * Appearance.shadowStrength)
             fragmentShader: Quickshell.shellPath("assets/shaders/glassShadow.frag.qsb")
         }
     }

@@ -53,8 +53,8 @@ TabBar {
             AnimatedTabIndexPair {
                 id: idxPair
                 index: root.currentIndex
-                idx1Duration: Appearance.reduceMotion ? 0 : Appearance.apple ? 200 : 100
-                idx2Duration: Appearance.reduceMotion ? 0 : Appearance.apple ? 200 : 300
+                idx1Duration: Appearance.reduceMotion ? 0 : Appearance.duration(200)
+                idx2Duration: Appearance.reduceMotion ? 0 : Appearance.duration(200)
             }
             height: Appearance.apple ? parent.height - root.indicatorPadding * 2 : 3
             x: Math.min(idxPair.idx1, idxPair.idx2) * baseWidth + root.indicatorPadding

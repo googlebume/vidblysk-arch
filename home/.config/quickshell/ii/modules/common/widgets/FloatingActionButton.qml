@@ -15,9 +15,9 @@ RippleButton {
     implicitWidth: expanded ? (Math.max(contentRowLayout.implicitWidth + 10 * 2, baseSize)) : baseSize
     implicitHeight: baseSize
     buttonRadius: Appearance.apple ? baseSize / 2 : baseSize / 14 * 4
-    colBackground: Appearance.apple ? Appearance.colors.colPrimary : Appearance.colors.colPrimaryContainer
-    colBackgroundHover: Appearance.apple ? Appearance.colors.colPrimaryHover : Appearance.colors.colPrimaryContainerHover
-    colRipple: Appearance.apple ? Appearance.colors.colPrimaryActive : Appearance.colors.colPrimaryContainerActive
+    colBackground: Appearance.apple ? Appearance.colors.colPrimaryGlass : Appearance.colors.colPrimaryContainer
+    colBackgroundHover: Appearance.apple ? Appearance.colors.colPrimaryGlassHover : Appearance.colors.colPrimaryContainerHover
+    colRipple: Appearance.apple ? Appearance.colors.colPrimaryGlassActive : Appearance.colors.colPrimaryContainerActive
     property color colOnBackground: Appearance.apple ? Appearance.colors.colOnPrimary : Appearance.colors.colOnPrimaryContainer
     contentItem: Row {
         id: contentRowLayout

@@ -9,7 +9,8 @@ Item {
     property real fadeSize: Appearance.apple ? 16 : Appearance.m3colors.darkmode ? 40 : 20
     property color color: Appearance.colors.colLayer1Base
     // Surfaces are glass in the Apple mode, a solid edge would look like a stripe
-    readonly property color edgeColor: Appearance.apple ? ColorUtils.transparentize(root.color, Appearance.backgroundTransparency) : root.color
+    readonly property color edgeColor: Appearance.apple ? ColorUtils.transparentize(root.color, root.transparency) : root.color
+    property real transparency: Appearance.backgroundTransparency // Of the surface under it, see Appearance.glass
     property bool vertical: true
 
     anchors.fill: target

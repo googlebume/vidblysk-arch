@@ -111,7 +111,7 @@ ComboBox {
         required property var model
         required property int index
         property color color: {
-            if (Appearance.apple) return itemDelegate.appleHighlight ? Appearance.colors.colPrimary : ColorUtils.transparentize(Appearance.colors.colPrimary);
+            if (Appearance.apple) return itemDelegate.appleHighlight ? Appearance.colors.colPrimaryGlass : ColorUtils.transparentize(Appearance.colors.colPrimaryGlass);
             if (root.currentIndex === itemDelegate.index) {
                 if (itemDelegate.down) return Appearance.colors.colSecondaryContainerActive;
                 if (itemDelegate.hovered) return Appearance.colors.colSecondaryContainerHover;

@@ -20,9 +20,9 @@ RippleButton {
 
     property color colEnabled: Appearance.apple ? (prominent ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer3) : Appearance?.colors.colPrimary ?? "#65558F"
     property color colDisabled: Appearance.apple ? colEnabled : Appearance?.m3colors.m3outline ?? "#8D8C96"
-    colBackground: Appearance.apple ? (prominent ? Appearance.colors.colPrimary : Appearance.colors.colFill) : ColorUtils.transparentize(Appearance.colors.colLayer3)
-    colBackgroundHover: Appearance.apple ? (prominent ? Appearance.colors.colPrimaryHover : Appearance.colors.colFillHover) : Appearance.colors.colLayer3Hover
-    colRipple: Appearance.apple ? (prominent ? Appearance.colors.colPrimaryActive : Appearance.colors.colFillActive) : Appearance.colors.colLayer3Active
+    colBackground: Appearance.apple ? (prominent ? Appearance.colors.colPrimaryGlass : Appearance.colors.colFill) : ColorUtils.transparentize(Appearance.colors.colLayer3)
+    colBackgroundHover: Appearance.apple ? (prominent ? Appearance.colors.colPrimaryGlassHover : Appearance.colors.colFillHover) : Appearance.colors.colLayer3Hover
+    colRipple: Appearance.apple ? (prominent ? Appearance.colors.colPrimaryGlassActive : Appearance.colors.colFillActive) : Appearance.colors.colLayer3Active
     property alias colText: buttonTextWidget.color
 
     contentItem: StyledText {

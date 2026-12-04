@@ -9,7 +9,10 @@ Image {
     asynchronous: true
     retainWhileLoading: true
     visible: opacity > 0
-    opacity: (status === Image.Ready) ? 1 : 0
+    // The same picture in another size: the old one stays until the new one is decoded
+    property bool shown: false
+    opacity: (status === Image.Ready || (status === Image.Loading && shown)) ? 1 : 0
+    onSourceChanged: shown = false
     Behavior on opacity {
         animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
     }
@@ -18,6 +21,7 @@ Image {
     property int currentFallbackIndex: 0
 
     onStatusChanged: {
+        if (status === Image.Ready) shown = true;
         if (status === Image.Error && currentFallbackIndex < fallbacks.length) {
             source = fallbacks[currentFallbackIndex];
             currentFallbackIndex += 1;

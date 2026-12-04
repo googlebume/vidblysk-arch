@@ -51,7 +51,7 @@ Item {
             radius: height / 2
             color: Appearance.colors.colFill
             LiquidSelection {
-                readonly property Item segment: root.shownIndex >= 0 ? repeater.itemAt(root.shownIndex) : null
+                readonly property Item segment: repeater.revision >= 0 && root.shownIndex >= 0 ? repeater.itemAt(root.shownIndex) : null
                 target: segment ? Qt.rect(segment.x + 2, 2, segment.width - 4, segment.height - 4) : Qt.rect(0, 0, 0, 0)
                 held: finger.active
             }
@@ -65,6 +65,8 @@ Item {
 
         Repeater {
             id: repeater
+            property int revision: 0 // itemAt() doesn't tell bindings about new buttons, e.g. after a change of the language
+            onItemAdded: Qt.callLater(() => repeater.revision++)
             model: root.menu ? [] : root.options
             delegate: SelectionGroupButton {
                 id: paletteButton

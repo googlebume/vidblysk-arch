@@ -70,14 +70,14 @@ Item {
         property Item targetItem: contentItem.children[root.currentIndex]
         AnimatedTabIndexPair {
             id: leftBound
-            idx1Duration: Appearance.reduceMotion ? 0 : Appearance.apple ? 200 : 50
-            idx2Duration: Appearance.reduceMotion ? 0 : 200
+            idx1Duration: Appearance.reduceMotion ? 0 : Appearance.duration(200)
+            idx2Duration: Appearance.reduceMotion ? 0 : Appearance.duration(200)
             index: activeIndicator.targetItem.x
         }
         AnimatedTabIndexPair {
             id: rightBound
-            idx1Duration: Appearance.reduceMotion ? 0 : Appearance.apple ? 200 : 50
-            idx2Duration: Appearance.reduceMotion ? 0 : 200
+            idx1Duration: Appearance.reduceMotion ? 0 : Appearance.duration(200)
+            idx2Duration: Appearance.reduceMotion ? 0 : Appearance.duration(200)
             index: activeIndicator.targetItem.x + activeIndicator.targetItem.width
         }
         x: Math.min(leftBound.idx1, leftBound.idx2)

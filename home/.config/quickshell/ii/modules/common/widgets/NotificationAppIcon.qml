@@ -71,7 +71,7 @@ Item { // App icon
         sourceComponent: IconImage {
             id: appIconImage
             implicitSize: root.appIconSize
-            asynchronous: true
+            asynchronous: false // Qt crashes when two threads read the icon theme
             source: Quickshell.iconPath(root.appIcon, "image-missing")
         }
     }
@@ -108,7 +108,7 @@ Item { // App icon
                 anchors.right: parent.right
                 sourceComponent: IconImage {
                     implicitSize: root.smallAppIconSize
-                    asynchronous: true
+                    asynchronous: false // Qt crashes when two threads read the icon theme
                     source: Quickshell.iconPath(root.appIcon, "image-missing")
                 }
             }

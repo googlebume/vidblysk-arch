@@ -9,8 +9,8 @@ RippleButton {
     leftInset: Appearance.apple ? 5 : 0
     rightInset: leftInset
     buttonRadius: Appearance.apple ? Appearance.rounding.small - leftInset : 0
-    colBackgroundHover: Appearance.apple ? Appearance.colors.colPrimary : Appearance.colors.colLayer1Hover
-    colRipple: Appearance.apple ? Appearance.colors.colPrimary : Appearance.colors.colLayer1Active
+    colBackgroundHover: Appearance.apple ? Appearance.colors.colPrimaryGlass : Appearance.colors.colLayer1Hover
+    colRipple: Appearance.apple ? Appearance.colors.colPrimaryGlass : Appearance.colors.colLayer1Active
     implicitHeight: Appearance.apple ? Appearance.sizes.controlHeight : 36
     implicitWidth: buttonTextWidget.implicitWidth + 14 * 2
 

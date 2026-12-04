@@ -48,7 +48,7 @@ Rectangle {
             const t = root.target, goal = [t.x, t.x + t.width, t.y, t.height, root.held ? 2 : 0];
             const right = goal[0] + goal[1] > root.now[0] + root.now[1];
             const stiffness = [right ? 230 : 520, right ? 520 : 230, 420, 420, 420], damping = [right ? 25 : 32, right ? 32 : 25, 32, 32, 18];
-            const total = Math.min(frameTime, 0.05) * root.pace, steps = Math.max(1, Math.ceil(total / 0.006)), dt = total / steps;
+            const total = Math.min(frameTime, 0.05) * root.pace * Appearance.motionSpeed, steps = Math.max(1, Math.ceil(total / 0.006)), dt = total / steps;
             const now = root.now.slice(), speed = root.speed.slice();
             let moving = false;
             for (let i = 0; i < 5; i++) {

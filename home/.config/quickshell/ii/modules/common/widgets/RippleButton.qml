@@ -26,10 +26,10 @@ Button {
 
     property color colBackground: ColorUtils.transparentize(Appearance?.colors.colLayer1Hover, 1) || "transparent"
     property color colBackgroundHover: Appearance?.colors.colLayer1Hover ?? "#E5DFED"
-    property color colBackgroundToggled: Appearance?.colors.colPrimary ?? "#65558F"
-    property color colBackgroundToggledHover: Appearance?.colors.colPrimaryHover ?? "#77699C"
+    property color colBackgroundToggled: Appearance?.colors.colPrimaryGlass ?? "#65558F"
+    property color colBackgroundToggledHover: Appearance?.colors.colPrimaryGlassHover ?? "#77699C"
     property color colRipple: Appearance?.colors.colLayer1Active ?? "#D6CEE2"
-    property color colRippleToggled: Appearance?.colors.colPrimaryActive ?? "#D6CEE2"
+    property color colRippleToggled: Appearance?.colors.colPrimaryGlassActive ?? "#D6CEE2"
 
     // Pressed look of the Apple mode. Goes away while the pointer is dragged off the button.
     readonly property bool appleDown: Appearance.apple && (root.pressed || (root.down && buttonMouseArea.containsMouse))

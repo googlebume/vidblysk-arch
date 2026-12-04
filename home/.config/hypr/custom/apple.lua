@@ -57,12 +57,32 @@ local function lock_config()
     return { session_lock_blur = refraction_config().use_shader_blur_blend }
 end
 
+-- Dock має власні прозорість і розмиття. Hyprland розмиває всі поверхні однаково, а від правила до шейдера доходить лише ignore_alpha.
+-- Прозорість текселя кратна 1/255, тож дробова частина порогу вільна: 0.30–0.70 несе розмиття Dock (0–100 %), його читає glass/refraction.glsl.
+-- Без цього запису шейдер малює Dock, як усі панелі. Без заломлення свого шейдера немає, тоді поріг і розмиття загальні
+local function dock_rule()
+    local dock = config:match('"dock"%s*:%s*(%b{})') or ""
+    local style = dock:match('"style"%s*:%s*"(%w+)"') or "material"
+    -- Типові значення «прозорого» вигляду ті самі, що в Appearance.glass.dock
+    local usual = style == "clear" and { 85, 30 } or { 0, 100 }
+    local through, blur = number("dock", -1), tonumber(dock:match('"blur"%s*:%s*(%-?%d+)') or "") or -1
+    if through < 0 then through = usual[1] end
+    if blur < 0 then blur = usual[2] end
+    local threshold = 0.35
+    if refraction_config().use_shader_blur_blend and style ~= "none" and (through > 60 or blur ~= 100) then
+        -- Прозоріше за 60 % скло слабше за тінь. Тоді тінь упізнає шейдер, а поріг лише відкидає порожнє
+        threshold = ((through > 60 and 2 or 89) + 0.3 + 0.4 * math.min(100, blur) / 100) / 255
+    end
+    hl.layer_rule({ name = "glass dock", match = { namespace = "quickshell:dock" }, ignore_alpha = threshold })
+end
+
 -- Оболонка викликає це через hyprctl eval, поки рухається повзунок розмиття, тіні чи кутів вікон: без перезавантаження Hyprland
 function apple_glass()
     read_options()
     -- Ігровий режим лишається, поки його не вимкнуть. Тоді Hyprland перечитає все, зокрема нові значення
     if hl.get_config("animations:enabled") == false then return end
     hl.config({ decoration = glass_config(), render = refraction_config(), misc = lock_config() })
+    dock_rule()
 end
 
 do
@@ -81,8 +101,10 @@ do
     -- Скло прозоріше за типовий поріг 0.79, тож без цього фон під ним не розмивався б.
     -- Поріг вищий за прозорість тіней (до 0.3), щоб не розмивати навколо панелей.
     for _, namespace in ipairs({ "quickshell:.*", "quickshell:popup", "quickshell:mediaControls" }) do
-        hl.layer_rule({ match = { namespace = namespace }, ignore_alpha = 0.35 })
+        -- З назвою правило лишається на своєму місці, коли файл читають ще раз, і не перекриває dock_rule
+        hl.layer_rule({ name = "glass " .. namespace, match = { namespace = namespace }, ignore_alpha = 0.35 })
     end
+    dock_rule() -- Після загального правила, бо діє останнє
     -- Скло всюди показує те, що справді під ним, а не готове розмиття шпалер (xray).
     -- Для вікон це треба казати явно: new_optimizations бере шпалери для всіх вікон у плитці
     hl.layer_rule({ match = { namespace = ".*" }, xray = false })

@@ -13,6 +13,20 @@ ContentPage {
     forceWidth: true
 
     readonly property var dock: Config.options.dock
+    readonly property var surfaces: Config.options.appearance.apple.surfaces
+    readonly property var glass: Appearance.glass.dock
+    readonly property string plain: Config.options.appearance.apple.increaseContrast ? Translation.tr("When the contrast is increased, panels are almost opaque")
+        : glass.plain ? Translation.tr("The transparency of all panels is off") : ""
+
+    // Every style begins with its own levels. While the page is open, the levels of the others are kept for the way back
+    property var kept: ({})
+    function setStyle(style: string): void {
+        kept[dock.style] = [surfaces.dock, dock.blur];
+        const [transparency, blur] = kept[style] ?? [-1, -1];
+        dock.style = style;
+        surfaces.dock = transparency;
+        dock.blur = blur;
+    }
 
     ContentSection {
         icon: "call_to_action"
@@ -47,11 +61,62 @@ ContentPage {
             shown: page.dock.enable && !page.dock.pinnedOnStartup && page.dock.hoverToReveal
             icon: "border_bottom"
             label: Translation.tr("Height of the edge area")
-            from: 1
-            to: 30
+            note: value < 1 ? Translation.tr("At 0 px, the pointer cannot show the Dock. It appears only when no window is active.") : ""
+            from: 0
+            to: 45
             format: v => Translation.tr("%1 px").arg(Math.round(v))
             value: page.dock.hoverRegionHeight
             onEdited: newValue => page.dock.hoverRegionHeight = newValue
+        }
+    }
+
+    ContentSection {
+        shown: page.dock.enable
+        icon: "blur_on"
+        title: Translation.tr("Background of the Dock")
+
+        SettingsChoice {
+            // search: стиль тло скло матовий прозорий тонований без тла style background glass
+            title: Translation.tr("Look")
+            note: page.dock.style === "none" && page.glass.style !== "none" ? Translation.tr("While the contrast is increased, the Dock has a background")
+                : page.dock.style === "tinted" ? Translation.tr("The glass has the accent color") : ""
+            currentValue: page.dock.style
+            onSelected: newValue => page.setStyle(newValue)
+            options: [
+                { displayName: Translation.tr("Frosted look"), icon: "blur_on", value: "material" },
+                { displayName: Translation.tr("Transparent look"), icon: "water_drop", value: "clear" },
+                { displayName: Translation.tr("Tinted look"), icon: "palette", value: "tinted" },
+                { displayName: Translation.tr("At the edge"), icon: "bottom_panel_open", value: "edge" },
+                { displayName: Translation.tr("No background"), icon: "hide_source", value: "none" }
+            ]
+        }
+        SettingsSlider {
+            // search: прозорість непрозорість opacity
+            shown: page.glass.style !== "none"
+            enabled: !page.plain
+            icon: "opacity"
+            label: Translation.tr("Transparency")
+            note: page.plain
+            to: Math.round(page.glass.limit * 100)
+            value: Math.round(page.glass.transparency * 100)
+            resettable: true
+            changed: page.surfaces.dock >= 0
+            onEdited: newValue => page.surfaces.dock = Math.round(newValue)
+            onReset: page.surfaces.dock = -1
+        }
+        SettingsSlider {
+            // search: розмиття blur
+            shown: page.glass.style !== "none"
+            enabled: page.glass.free
+            icon: "blur_on"
+            label: Translation.tr("Blur")
+            note: page.plain ? "" : !enabled ? Translation.tr("Turn on “%1” on the page “%2” first").arg(Translation.tr("Liquid glass")).arg(Translation.tr("Transparency"))
+                : Translation.tr("At 100%, the blur is the same as on the other panels")
+            value: page.glass.blur
+            resettable: true
+            changed: page.dock.blur >= 0
+            onEdited: newValue => page.dock.blur = Math.round(newValue)
+            onReset: page.dock.blur = -1
         }
     }
 

@@ -423,6 +423,8 @@ Singleton {
 
             property JsonObject dock: JsonObject {
                 property bool enable: false
+                property string style: "material" // material, clear, tinted, edge, none. See Appearance.glass.dock
+                property int blur: -1 // Percent of the blur of all glass. -1: the usual one of the style. The transparency is in appearance.apple.surfaces
                 property real height: 60
                 property real hoverRegionHeight: 2
                 property bool pinnedOnStartup: false

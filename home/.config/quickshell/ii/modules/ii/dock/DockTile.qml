@@ -113,24 +113,39 @@ Item {
         ScriptAction { script: root.squash() }
     }
 
+    Rectangle { // Under the dot, where the glass is too clear or missing: then a mark of one color is lost on some background
+        visible: root.running && root.host.look.sheer
+        anchors { fill: dot; margins: -1.5 }
+        radius: height / 2
+        color: "black"
+        opacity: 0.55
+    }
     Rectangle { // Running
+        id: dot
         visible: root.running
         anchors.horizontalCenter: parent.horizontalCenter
         y: root.height - root.host.gap - height - Math.max(2, Math.floor((root.host.baseline - height) / 2))
         width: 4
         height: 4
         radius: height / 2
-        color: Theme.label
-        opacity: 0.8
+        color: root.host.look.sheer ? "white" : Theme.label
+        opacity: root.host.look.sheer ? 1 : 0.8
     }
 
     Rectangle {
+        visible: line.visible && root.host.look.sheer
+        anchors { fill: line; margins: -1 }
+        color: "black"
+        opacity: 0.45
+    }
+    Rectangle {
+        id: line
         visible: root.separator && root.restWidth > 0
         anchors.horizontalCenter: parent.horizontalCenter
         width: 1
         height: Math.round(root.host.panelHeight * 0.62)
         y: root.height - root.host.gap - (root.host.panelHeight + height) / 2
-        color: Theme.label
-        opacity: Theme.increaseContrast ? 0.6 : 0.22
+        color: root.host.look.sheer ? "white" : Theme.label
+        opacity: Theme.increaseContrast || root.host.look.sheer ? 0.6 : 0.22
     }
 }

@@ -100,7 +100,7 @@ Item {
                 kind: "preview"
                 depth: Appearance.sizes.elevationMargin / 2 // Or the window would cut the shadow
                 shown: previewPopup.show
-                color: Appearance.glass.dock.color
+                color: Appearance.glass.dock.previewColor
                 edge: "bottom"
                 at: popupMouseArea.middle - popupMouseArea.x
                 gap: Appearance.sizes.elevationMargin
@@ -117,7 +117,7 @@ Item {
                     NumberAnimation { duration: Theme.duration(160) }
                 }
                 clip: true
-                color: flow.on ? "transparent" : Appearance.glass.dock.color
+                color: flow.on ? "transparent" : Appearance.glass.dock.previewColor
                 GlassRim {}
                 radius: Theme.radius.window
                 anchors.bottom: parent.bottom

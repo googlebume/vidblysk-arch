@@ -33,10 +33,28 @@ Scope {
             color: "transparent"
             WlrLayershell.namespace: "quickshell:dock"
 
-            readonly property bool reveal: root.pinned || (Config.options.dock.hoverToReveal && pointer.containsMouse) || preview.show || menu.isOpen || dragged || !ToplevelManager.activeToplevel?.activated
+            readonly property bool reveal: root.pinned || (Config.options.dock.hoverToReveal && pointer.containsMouse) || preview.show || menu.isOpen || dragged || changing.running || !ToplevelManager.activeToplevel?.activated
+
+            // Its look, see Appearance.glass.dock
+            readonly property var look: Appearance.glass.dock
+            readonly property bool attached: look.style === "edge"
+            readonly property bool bare: look.style === "none"
+            Timer { // A hidden Dock comes out to show what the settings do to it
+                id: changing
+                interval: 1600
+            }
+            Connections {
+                target: Config.options.dock
+                function onStyleChanged(): void { changing.restart(); }
+                function onBlurChanged(): void { changing.restart(); }
+            }
+            Connections {
+                target: Config.options.appearance.apple.surfaces
+                function onDockChanged(): void { changing.restart(); }
+            }
 
             // Sizes
-            readonly property real gap: Appearance.sizes.hyprlandGapsOut // Below the panel
+            readonly property real gap: attached ? 0 : Appearance.sizes.hyprlandGapsOut // Below the panel
             readonly property real size: Config.options.dock.height
             readonly property real panelHeight: size + 6
             readonly property real iconSize: 2 * Math.round(size * 0.385)
@@ -227,79 +245,89 @@ Scope {
                 visible: y < dock.panelHeight + dock.gap + Appearance.sizes.elevationMargin
                 Behavior on y { SSpring { response: 0.36 } }
 
-                StyledRectangularShadow { target: panel }
+                StyledRectangularShadow { target: panel; visible: panel.visible }
                 Rectangle {
                     id: panel
                     x: dock.warp(0)
                     width: dock.warp(dock.panelWidth) - x
-                    y: parent.height - dock.gap - height
-                    height: dock.panelHeight
-                    radius: Math.min(Appearance.rounding.verylarge, height / 2)
-                    color: Appearance.glass.dock.color
+                    y: parent.height - dock.gap - dock.panelHeight
+                    height: dock.panelHeight + (dock.attached ? radius : 0) // Then its lower corners are behind the edge of the screen
+                    radius: Math.min(Appearance.rounding.verylarge, dock.panelHeight / 2)
+                    visible: !dock.bare
+                    color: dock.look.color
                     border.width: 1
                     border.color: Appearance.colors.colLayer0Border
                     GlassRim {}
                 }
 
-                Repeater {
-                    id: tiles
-                    model: ScriptModel {
-                        objectProp: "appId"
-                        values: dock.apps
-                    }
-                    DockTile {
-                        id: appTile
-                        required property var modelData
-                        required property int index
-                        readonly property var toplevels: modelData.toplevels
-                        readonly property var desktopEntry: {
-                            AppSearch.list; // Look it up again when the apps change
-                            return DesktopEntries.heuristicLookup(modelData.appId);
+                Item {
+                    id: row
+                    anchors.fill: parent
+                    Repeater {
+                        id: tiles
+                        model: ScriptModel {
+                            objectProp: "appId"
+                            values: dock.apps
                         }
-                        property int lastFocused: -1
+                        DockTile {
+                            id: appTile
+                            required property var modelData
+                            required property int index
+                            readonly property var toplevels: modelData.toplevels
+                            readonly property var desktopEntry: {
+                                AppSearch.list; // Look it up again when the apps change
+                                return DesktopEntries.heuristicLookup(modelData.appId);
+                            }
+                            property int lastFocused: -1
 
-                        host: dock
-                        start: held ? dock.pointerX - grip : dock.starts[index] ?? 0
-                        held: dock.dragged === appTile
-                        property real grip: 0 // Where it was taken
-                        separator: modelData.appId === "SEPARATOR"
-                        restWidth: !separator ? dock.tileWidth : dock.lonelySeparator ? 0 : dock.separatorWidth
-                        label: desktopEntry?.name ?? modelData.appId
-                        icon: {
-                            AppSearch.list; // Guess again when the apps are known
-                            return separator ? "" : Quickshell.iconPath(AppSearch.guessIcon(modelData.appId), "image-missing");
-                        }
-                        running: toplevels.length > 0
-                        onActivate: button => {
-                            if (button === Qt.RightButton) {
-                                dock.openMenu(appTile);
-                            } else if (button === Qt.MiddleButton || !running) {
-                                Launch.entry(desktopEntry);
-                                if (!running) bounce();
-                            } else {
-                                lastFocused = (lastFocused + 1) % toplevels.length;
-                                WindowActions.openToplevel(toplevels[lastFocused]);
+                            host: dock
+                            start: held ? dock.pointerX - grip : dock.starts[index] ?? 0
+                            held: dock.dragged === appTile
+                            property real grip: 0 // Where it was taken
+                            separator: modelData.appId === "SEPARATOR"
+                            restWidth: !separator ? dock.tileWidth : dock.lonelySeparator ? 0 : dock.separatorWidth
+                            label: desktopEntry?.name ?? modelData.appId
+                            icon: {
+                                AppSearch.list; // Guess again when the apps are known
+                                return separator ? "" : Quickshell.iconPath(AppSearch.guessIcon(modelData.appId), "image-missing");
+                            }
+                            running: toplevels.length > 0
+                            onActivate: button => {
+                                if (button === Qt.RightButton) {
+                                    dock.openMenu(appTile);
+                                } else if (button === Qt.MiddleButton || !running) {
+                                    Launch.entry(desktopEntry);
+                                    if (!running) bounce();
+                                } else {
+                                    lastFocused = (lastFocused + 1) % toplevels.length;
+                                    WindowActions.openToplevel(toplevels[lastFocused]);
+                                }
                             }
                         }
                     }
-                }
-                DockTile {
-                    host: dock
-                    start: dock.starts[dock.starts.length - 3]
-                    restWidth: dock.separatorWidth
-                    separator: true
-                }
-                DockTile {
-                    id: appsTile
-                    host: dock
-                    start: dock.starts[dock.starts.length - 2]
-                    restWidth: dock.tileWidth
-                    label: Translation.tr("Apps")
-                    onActivate: {
-                        if (!GlobalStates.launchpadOpen) GlobalStates.launchpadCenter = (dock.screen.width - dock.width) / 2 + dock.restLeft + start + restWidth / 2;
-                        GlobalStates.launchpadOpen = !GlobalStates.launchpadOpen;
+                    DockTile {
+                        host: dock
+                        start: dock.starts[dock.starts.length - 3]
+                        restWidth: dock.separatorWidth
+                        separator: true
                     }
-                    drawing: DockAppsIcon {}
+                    DockTile {
+                        id: appsTile
+                        host: dock
+                        start: dock.starts[dock.starts.length - 2]
+                        restWidth: dock.tileWidth
+                        label: Translation.tr("Apps")
+                        onActivate: {
+                            if (!GlobalStates.launchpadOpen) GlobalStates.launchpadCenter = (dock.screen.width - dock.width) / 2 + dock.restLeft + start + restWidth / 2;
+                            GlobalStates.launchpadOpen = !GlobalStates.launchpadOpen;
+                        }
+                        drawing: DockAppsIcon {}
+                    }
+                }
+                Loader { // Without a panel the icons need an edge of their own on any wallpaper and any window
+                    anchors.fill: parent
+                    active: dock.bare
+                    sourceComponent: DockEdge { content: row }
                 }
 
                 Rectangle { // Name of the app under the pointer

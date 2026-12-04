@@ -137,6 +137,13 @@ ShellRoot {
         target: Config.options.appearance.apple.surfaces
         enabled: Config.ready
         function onQtAppsChanged() { appsThemeTimer.start(); }
+        function onDockChanged() { glassProc.request(); }
+    }
+    Connections {
+        target: Config.options.dock
+        enabled: Config.ready
+        function onStyleChanged() { glassProc.request(); }
+        function onBlurChanged() { glassProc.request(); }
     }
     Connections {
         target: Config.options.windows

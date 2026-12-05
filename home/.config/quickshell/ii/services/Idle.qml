@@ -1,5 +1,6 @@
 pragma Singleton
 import qs.modules.common
+import qs.services
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -12,12 +13,24 @@ Singleton {
 
     property alias inhibit: idleInhibitor.enabled
     inhibit: false
+    readonly property real until: inhibit ? Persistent.states.idle.until : 0 // When it ends by itself, in ms. 0: only by hand
+
+    Connections { // To the minute, with the clock that runs anyway
+        target: root.until > 0 ? DateTime.clock : null
+        function onDateChanged() { root.expire(); }
+    }
+    function expire(): void { if (until > 0 && Date.now() >= until - 500) toggleInhibit(false); }
+    function keepFor(minutes: int): void { // 0: until it is turned off. It ends with a whole minute, as the clock does
+        toggleInhibit(true);
+        Persistent.states.idle.until = minutes > 0 ? Math.ceil(Date.now() / 60000 + minutes) * 60000 : 0;
+    }
 
     Connections {
         target: Persistent
         function onReadyChanged() {
             if (!Persistent.isNewHyprlandInstance) {
                 root.inhibit = Persistent.states.idle.inhibit;
+                root.expire();
             } else {
                 Persistent.states.idle.inhibit = root.inhibit;
             }
@@ -31,6 +44,7 @@ Singleton {
             root.inhibit = !root.inhibit;
         }
         Persistent.states.idle.inhibit = root.inhibit;
+        Persistent.states.idle.until = 0;
     }
 
     IdleInhibitor {

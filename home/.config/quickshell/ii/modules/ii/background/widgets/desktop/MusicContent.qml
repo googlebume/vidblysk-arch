@@ -112,6 +112,10 @@ WidgetContent {
             SText { width: parent.width; visible: text !== ""; text: root.artist; style: "callout"; color: root.secondary; elide: Text.ElideRight }
             SText { width: parent.width; visible: root.medium && text !== ""; text: root.album; font.pixelSize: root.smallText; color: root.secondary; elide: Text.ElideRight }
         }
+        component Button: MediaButton { // Each lets one choose the player and where the sound goes
+            property alias held: quick.held
+            WidgetMenuSpot { id: quick; anchors.fill: parent; widget: root; kind: "music"; control: parent }
+        }
         MouseArea { // A disabled button lets the press through, and it would open the player
             width: buttons.width
             height: buttons.height
@@ -120,27 +124,27 @@ WidgetContent {
             Row {
                 id: buttons
                 spacing: root.medium ? 6 : 0 // 6: as in the player of the menu bar
-                MediaButton {
+                Button {
                     visible: root.medium
                     anchors.verticalCenter: parent.verticalCenter
                     icon: "fast_rewind"
                     label: Translation.tr("Previous")
                     enabled: MprisController.canGoPrevious
-                    onClicked: MprisController.previous()
+                    onClicked: if (!held) MprisController.previous()
                 }
-                MediaButton {
+                Button {
                     main: true
                     icon: root.player?.isPlaying ? "pause" : "play_arrow"
                     label: root.player?.isPlaying ? Translation.tr("Pause") : Translation.tr("Play")
                     enabled: MprisController.canTogglePlaying
-                    onClicked: MprisController.togglePlaying()
+                    onClicked: if (!held) MprisController.togglePlaying()
                 }
-                MediaButton {
+                Button {
                     anchors.verticalCenter: parent.verticalCenter
                     icon: "fast_forward"
                     label: Translation.tr("Next")
                     enabled: MprisController.canGoNext
-                    onClicked: MprisController.next()
+                    onClicked: if (!held) MprisController.next()
                 }
             }
         }

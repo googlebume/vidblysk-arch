@@ -81,6 +81,7 @@ Singleton {
 
             property JsonObject idle: JsonObject {
                 property bool inhibit: false
+                property real until: 0 // When it ends, in ms. 0: only by hand
             }
 
             property JsonObject notifications: JsonObject {

@@ -36,8 +36,8 @@ PopupWindow {
     }
 
     // Highlighted menu row: accent fill in the Apple mode
-    readonly property color colHighlight: Appearance.apple ? Appearance.colors.colPrimary : Appearance.colors.colLayer1Hover
-    readonly property color colHighlightDown: Appearance.apple ? Appearance.colors.colPrimaryActive : Appearance.colors.colLayer1Active
+    readonly property color colHighlight: Appearance.apple ? Appearance.colors.colPrimaryGlass : Appearance.colors.colLayer1Hover
+    readonly property color colHighlightDown: Appearance.apple ? Appearance.colors.colPrimaryGlassActive : Appearance.colors.colLayer1Active
     function menuText(highlighted: bool, normal: color): color {
         return Appearance.apple && highlighted ? Appearance.colors.colOnPrimary : normal;
     }
@@ -79,7 +79,7 @@ PopupWindow {
                 margins: root.padding
             }
 
-            color: Appearance.colors.colLayer0
+            color: Appearance.glass.barPopups.color
             radius: Appearance.apple ? Appearance.rounding.normal : Appearance.rounding.windowRounding
             border.width: 1
             border.color: Appearance.colors.colLayer0Border

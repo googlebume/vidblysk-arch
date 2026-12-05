@@ -21,12 +21,12 @@ RippleButton {
     signal openSubmenu(handle: QsMenuHandle)
 
     colBackground: menuEntry.isSeparator ? (Appearance.apple ? Appearance.colors.colSeparator : Appearance.m3colors.m3outlineVariant) : ColorUtils.transparentize(Appearance.colors.colLayer0)
-    colBackgroundHover: Appearance.apple ? Appearance.colors.colPrimary : Appearance.colors.colLayer1Hover
+    colBackgroundHover: Appearance.apple ? Appearance.colors.colPrimaryGlass : Appearance.colors.colLayer1Hover
     readonly property color colText: !Appearance.apple ? Appearance.colors.colOnLayer0 :
         !root.enabled ? ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.65) :
         root.hovered ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer0
     readonly property real glyphSize: Appearance.apple ? 16 : 20
-    colRipple: Appearance.apple ? Appearance.colors.colPrimaryActive : Appearance.colors.colLayer1Active
+    colRipple: Appearance.apple ? Appearance.colors.colPrimaryGlassActive : Appearance.colors.colLayer1Active
     enabled: !menuEntry.isSeparator && (menuEntry.enabled || !Appearance.apple)
     opacity: 1
 
@@ -109,7 +109,7 @@ RippleButton {
                 anchors.centerIn: parent
                 active: root.menuEntry.icon.length > 0
                 sourceComponent: IconImage {
-                    asynchronous: true
+                    asynchronous: false // Qt crashes when two threads read the icon theme
                     source: root.menuEntry.icon
                     implicitSize: root.glyphSize
                     mipmap: true

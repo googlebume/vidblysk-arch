@@ -13,10 +13,10 @@ Scope {
     id: screenCorners
     readonly property Toplevel activeWindow: ToplevelManager.activeToplevel
     property var actionForCorner: ({
-        [RoundCorner.CornerEnum.TopLeft]: () => GlobalStates.sidebarLeftOpen = !GlobalStates.sidebarLeftOpen,
-        [RoundCorner.CornerEnum.BottomLeft]: () => GlobalStates.sidebarLeftOpen = !GlobalStates.sidebarLeftOpen,
-        [RoundCorner.CornerEnum.TopRight]: () => GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen,
-        [RoundCorner.CornerEnum.BottomRight]: () => GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen
+        [RoundCorner.CornerEnum.TopLeft]: () => GlobalStates.sidebarLeftPeek.click(),
+        [RoundCorner.CornerEnum.BottomLeft]: () => GlobalStates.sidebarLeftPeek.click(),
+        [RoundCorner.CornerEnum.TopRight]: () => GlobalStates.sidebarRightPeek.click(),
+        [RoundCorner.CornerEnum.BottomRight]: () => GlobalStates.sidebarRightPeek.click()
     })
 
     component CornerPanelWindow: PanelWindow {
@@ -61,9 +61,14 @@ Scope {
 
             Loader {
                 id: sidebarCornerOpenInteractionLoader
+                // The menu bar does all of this itself, above it this would only take the hover away from its buttons
+                readonly property bool barHasHover: (cornerWidget.isLeft ? GlobalStates.sidebarLeftPeek : GlobalStates.sidebarRightPeek).mode === "hover"
+                    && Appearance.apple && GlobalStates.barOpen && !Config.options.bar.vertical && !Config.options.bar.autoHide.enable
+                    && Config.options.bar.bottom === cornerWidget.isBottom
                 active: {
                     if (!Config.options.sidebar.cornerOpen.enable) return false;
                     if (cornerPanelWindow.fullscreen) return false;
+                    if (barHasHover) return false;
                     return (Config.options.sidebar.cornerOpen.bottom == cornerWidget.isBottom);
                 }
                 anchors {
@@ -78,12 +83,16 @@ Scope {
                     implicitWidth: Config.options.sidebar.cornerOpen.cornerRegionWidth
                     implicitHeight: Config.options.sidebar.cornerOpen.cornerRegionHeight
                     hoverEnabled: true
+                    property bool atCornerEnd: false
+                    onExited: atCornerEnd = false
                     onPositionChanged: {
                         if (!Config.options.sidebar.cornerOpen.clicklessCornerEnd) return;
                         const verticalOffset = Config.options.sidebar.cornerOpen.clicklessCornerVerticalOffset;
                         const correctX = (cornerWidget.isRight && mouseArea.mouseX >= mouseArea.width - 2) || (cornerWidget.isLeft && mouseArea.mouseX <= 2);
                         const correctY = (cornerWidget.isTop && mouseArea.mouseY > verticalOffset || cornerWidget.isBottom && mouseArea.mouseY < mouseArea.height - verticalOffset);
-                        if (correctX && correctY)
+                        if (atCornerEnd === (correctX && correctY)) return;
+                        atCornerEnd = !atCornerEnd; // Once per visit, not for every movement there
+                        if (atCornerEnd)
                             screenCorners.actionForCorner[cornerPanelWindow.corner]();
                     }
                     onEntered: {

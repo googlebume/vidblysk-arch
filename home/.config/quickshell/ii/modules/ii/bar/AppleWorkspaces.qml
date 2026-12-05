@@ -81,7 +81,7 @@ MouseArea {
         id: drop
         target: Qt.rect(root.activeIndex * root.cellWidth, 0, root.cellWidth, root.implicitHeight)
         pace: 0.8
-        color: Appearance.colors.colPrimary
+        color: Appearance.colors.colPrimaryGlass
         border.width: 0
     }
 
@@ -120,7 +120,7 @@ MouseArea {
                     Behavior on scale { Pop {} }
                     sourceComponent: IconImage {
                         implicitSize: 18
-                        asynchronous: true
+                        asynchronous: false // Qt crashes when two threads read the icon theme
                         property string appClass
                         Binding on appClass { // Keeps the last icon while it shrinks away
                             when: !!cell.biggestWindow
@@ -152,7 +152,7 @@ MouseArea {
             implicitWidth: specialText.implicitWidth + 24
             implicitHeight: root.implicitHeight
             radius: height / 2
-            color: Appearance.colors.colPrimary
+            color: Appearance.colors.colPrimaryGlass
             StyledText {
                 id: specialText
                 anchors.centerIn: parent
@@ -164,7 +164,7 @@ MouseArea {
     }
 
     component Pop: NumberAnimation {
-        duration: Appearance.reduceMotion ? 0 : 220
+        duration: Appearance.reduceMotion ? 0 : Appearance.duration(220)
         easing.type: Easing.OutCubic
     }
 }

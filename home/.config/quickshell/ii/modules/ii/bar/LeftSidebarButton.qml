@@ -21,13 +21,17 @@ RippleButton {
     buttonRadius: Appearance.rounding.full
     colBackgroundHover: Appearance.colors.colLayer1Hover
     colRipple: Appearance.colors.colLayer1Active
-    colBackgroundToggled: Appearance.colors.colSecondaryContainer
-    colBackgroundToggledHover: Appearance.colors.colSecondaryContainerHover
-    colRippleToggled: Appearance.colors.colSecondaryContainerActive
+    colBackgroundToggled: Appearance.colors.colSecondaryContainerGlass
+    colBackgroundToggledHover: Appearance.colors.colSecondaryContainerGlassHover
+    colRippleToggled: Appearance.colors.colSecondaryContainerGlassActive
     toggled: GlobalStates.sidebarLeftOpen
 
+    property bool ownPeek: true // The menu bar has a larger area for that
+    readonly property bool peeks: ownPeek && hovered && visible
+    onPeeksChanged: GlobalStates.sidebarLeftPeek.track(root, peeks)
+    Component.onDestruction: GlobalStates.sidebarLeftPeek.track(root, false)
     onPressed: {
-        GlobalStates.sidebarLeftOpen = !GlobalStates.sidebarLeftOpen;
+        GlobalStates.sidebarLeftPeek.click();
     }
 
     Connections {

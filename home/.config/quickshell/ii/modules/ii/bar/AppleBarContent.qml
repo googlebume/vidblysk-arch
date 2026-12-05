@@ -52,6 +52,16 @@ Item {
         colRippleToggled: colBackgroundToggled
     }
 
+    component PeekArea: Item { // Hovering it opens a sidebar. Reaches the screen edges, where the pointer ends up when it's thrown there
+        id: peekArea
+        required property HoverPeek peek
+        height: parent.height
+        HoverHandler {
+            onHoveredChanged: peekArea.peek.track(peekArea, hovered)
+        }
+        Component.onDestruction: peek.track(peekArea, false)
+    }
+
     component ResourceValue: RowLayout {
         id: resourceValue
         required property string icon
@@ -79,7 +89,7 @@ Item {
         width: parent.width
         height: MenuBar.clear ? parent.height * 1.4 : parent.height // The shade fades out below the bar, without an edge
         y: Config.options.bar.bottom ? parent.height - height : 0
-        color: MenuBar.style === "glass" ? Appearance.colors.colLayer0 : "transparent"
+        color: MenuBar.style === "glass" ? Appearance.glass.menuBar.color : "transparent"
         gradient: MenuBar.style === "glass" ? null : MenuBar.clear ? shade : scrim
         visible: !MenuBar.clear || MenuBar.shade > 0
         Gradient { // Keeps text readable over any wallpaper
@@ -107,9 +117,17 @@ Item {
         onScrollDown: Brightness.decreaseBrightness()
         onScrollUp: Brightness.increaseBrightness()
         onMovedAway: GlobalStates.osdBrightnessOpen = false
-        onPressed: GlobalStates.sidebarLeftOpen = !GlobalStates.sidebarLeftOpen
+        onPressed: GlobalStates.sidebarLeftPeek.click()
+
+        PeekArea {
+            z: 1
+            peek: GlobalStates.sidebarLeftPeek
+            visible: leftSidebarButton.visible
+            width: leftRow.x + leftSidebarButton.x + leftSidebarButton.width + leftRow.spacing / 2
+        }
 
         RowLayout {
+            id: leftRow
             anchors {
                 fill: parent
                 leftMargin: 12
@@ -118,9 +136,21 @@ Item {
             spacing: 10
 
             LeftSidebarButton {
+                id: leftSidebarButton
+                ownPeek: false
                 Layout.alignment: Qt.AlignVCenter
                 buttonPadding: 3
                 colIcon: MenuBar.ink
+            }
+            WindowControls {
+                readonly property var toplevel: ToplevelManager.activeToplevel?.activated ? ToplevelManager.activeToplevel : null
+                Layout.alignment: Qt.AlignVCenter
+                Layout.fillHeight: true
+                visible: Config.options.windows.menuBarControls && !!toplevel && !WindowActions.hasOwnControls(toplevel.appId)
+                    && Hyprland.focusedMonitor?.name === root.screen?.name
+                circleSize: 14
+                edge: 2
+                onCloseRequested: toplevel?.close()
             }
             BarText {
                 readonly property string appId: ToplevelManager.activeToplevel?.activated ? ToplevelManager.activeToplevel.appId : ""
@@ -155,7 +185,20 @@ Item {
         onScrollDown: Audio.decrementVolume()
         onScrollUp: Audio.incrementVolume()
         onMovedAway: GlobalStates.osdVolumeOpen = false
-        onPressed: GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen
+        onPressed: GlobalStates.sidebarRightPeek.click()
+
+        PeekArea {
+            z: 1
+            peek: GlobalStates.sidebarRightPeek
+            x: statusRow.x + controlCenter.x - statusRow.spacing / 2
+            width: controlCenter.width + statusRow.spacing
+        }
+        PeekArea { // The corner
+            z: 1
+            peek: GlobalStates.sidebarRightPeek
+            x: statusRow.x + clock.x + clock.width
+            width: parent.width - x
+        }
 
         RowLayout {
             id: statusRow
@@ -179,8 +222,14 @@ Item {
                 readonly property real center: rightArea.x + statusRow.x + x + width / 2
                 onCenterChanged: if (reports) GlobalStates.mediaControlsCenter = center
                 onReportsChanged: GlobalStates.mediaControlsCenter = reports ? center : -1
-                Component.onDestruction: GlobalStates.mediaControlsCenter = -1
-                downAction: () => GlobalStates.mediaControlsOpen = !GlobalStates.mediaControlsOpen
+                readonly property var screen: root.screen
+                readonly property bool peeks: hovered && visible
+                onPeeksChanged: GlobalStates.mediaControlsPeek.track(media, peeks)
+                Component.onDestruction: {
+                    GlobalStates.mediaControlsCenter = -1;
+                    GlobalStates.mediaControlsPeek.track(media, false);
+                }
+                downAction: () => GlobalStates.mediaControlsPeek.click()
                 middleClickAction: () => player?.togglePlaying()
                 altAction: () => player?.next()
                 contentItem: RowLayout {
@@ -206,17 +255,33 @@ Item {
                 }
             }
 
-            MenuBarItem { // System monitor
+            MenuBarItem { // System monitor. Middle click: task manager, in the hover mode any click
                 id: monitorButton
-                readonly property bool containsMouse: hovered
+                readonly property bool opensOnClick: Config.options.bar.openOn.monitor === "click"
+                property bool popupOpen: false // In the click mode
+                toggled: popupOpen
+                onOpensOnClickChanged: popupOpen = false
+                onVisibleChanged: popupOpen = false
                 visible: Appearance.appleOptions.menuBarMonitor
-                Accessible.name: "Моніторинг системи"
-                onClicked: Launch.shell(Config.options.apps.taskManager)
+                Accessible.name: Translation.tr("System monitor")
+                onClicked: {
+                    if (opensOnClick) popupOpen = !popupOpen;
+                    else Launch.shell(Config.options.apps.taskManager);
+                }
+                middleClickAction: () => Launch.shell(Config.options.apps.taskManager)
+                Connections {
+                    target: GlobalFocusGrab
+                    function onDismissed() {
+                        monitorButton.popupOpen = false;
+                    }
+                }
                 contentItem: StatusIcon {
                     text: "monitoring"
                 }
                 ResourcesPopup {
                     hoverTarget: monitorButton
+                    active: monitorButton.opensOnClick ? monitorButton.popupOpen : monitorButton.hovered
+                    dismissable: monitorButton.opensOnClick
                 }
             }
 
@@ -342,8 +407,9 @@ Item {
             }
 
             MenuBarItem { // Control Center
+                id: controlCenter
                 toggled: GlobalStates.sidebarRightOpen
-                downAction: () => GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen
+                downAction: () => GlobalStates.sidebarRightPeek.click()
                 contentItem: RowLayout {
                     spacing: 10
                     StatusIcon {
@@ -369,9 +435,6 @@ Item {
                         visible: Notifications.silent || Notifications.unread > 0
                         text: Notifications.silent ? "notifications_paused" : "notifications_unread"
                     }
-                    StatusIcon {
-                        text: "toggle_on"
-                    }
                 }
             }
 
@@ -381,7 +444,7 @@ Item {
                 Layout.rightMargin: 8
                 implicitWidth: clockText.implicitWidth
                 hoverEnabled: !Config.options.bar.tooltips.clickToShow
-                onPressed: GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen
+                onPressed: GlobalStates.sidebarRightPeek.click()
                 BarText {
                     id: clockText
                     anchors.verticalCenter: parent.verticalCenter

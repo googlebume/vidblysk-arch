@@ -1,3 +1,4 @@
+import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
@@ -12,6 +13,7 @@ LazyLoader {
     property Item hoverTarget
     default property Item contentItem
     property real popupBackgroundMargin: 0
+    property bool dismissable: false // A click elsewhere sends GlobalFocusGrab.dismissed()
 
     active: hoverTarget && hoverTarget.containsMouse
 
@@ -30,6 +32,9 @@ LazyLoader {
         mask: Region {
             item: popupBackground
         }
+
+        Component.onCompleted: if (root.dismissable) GlobalFocusGrab.addDismissable(popupWindow)
+        Component.onDestruction: GlobalFocusGrab.removeDismissable(popupWindow)
 
         exclusionMode: ExclusionMode.Ignore
         exclusiveZone: 0
@@ -75,7 +80,7 @@ LazyLoader {
             }
             implicitWidth: root.contentItem.implicitWidth + margin * 2
             implicitHeight: root.contentItem.implicitHeight + margin * 2
-            color: Appearance.apple ? Appearance.colors.colLayer0 : Appearance.m3colors.m3surfaceContainer
+            color: Appearance.apple ? Appearance.glass.barPopups.color : Appearance.m3colors.m3surfaceContainer
             radius: Appearance.apple ? Appearance.rounding.normal : Appearance.rounding.small
             children: [root.contentItem, popupRim]
 

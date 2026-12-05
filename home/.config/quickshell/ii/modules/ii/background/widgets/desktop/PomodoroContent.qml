@@ -77,7 +77,8 @@ WidgetContent {
                 main: true
                 icon: root.running ? "pause" : "play_arrow"
                 label: root.action
-                onClicked: TimerService.togglePomodoro()
+                onClicked: if (!quick.held) TimerService.togglePomodoro()
+                WidgetMenuSpot { id: quick; anchors.fill: parent; widget: root; kind: "pomodoro"; control: toggle }
             }
         }
     }
@@ -100,6 +101,7 @@ WidgetContent {
                 anchors.bottom: parent.bottom
                 width: buttons.width
                 height: buttons.height
+                WidgetMenuSpot { anchors.fill: parent; widget: root; kind: "pomodoro" } // How long each part is
                 Row {
                     id: buttons
                     spacing: 8

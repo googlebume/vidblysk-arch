@@ -1,4 +1,3 @@
-import qs
 import qs.kit
 import qs.services
 import qs.services.network
@@ -12,6 +11,7 @@ DialogRow {
     readonly property bool asking: wifiNetwork?.askingPassword ?? false
     readonly property bool open: (wifiNetwork?.active && (wifiNetwork?.security ?? "").trim().length === 0) ?? false // Often behind a login page
     readonly property int strength: wifiNetwork?.strength ?? 0
+    signal leaving // For the sign-in page of the network
     property bool tried: false // A password was sent, so a new question means that it did not work
 
     icon: strength > 80 ? "signal_wifi_4_bar" : strength > 60 ? "network_wifi_3_bar" : strength > 40 ? "network_wifi_2_bar" : strength > 20 ? "network_wifi_1_bar" : "signal_wifi_0_bar"
@@ -68,7 +68,7 @@ DialogRow {
         borderShape: "capsule"
         onTriggered: {
             Network.openPublicWifiPortal();
-            GlobalStates.sidebarRightOpen = false;
+            root.leaving();
         }
     }
 }

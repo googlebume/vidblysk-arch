@@ -26,6 +26,10 @@ Item {
     property string summary // For a screen reader, after the name of the kind
     property point clickedAt // Where, in own coordinates, for a widget with several parts
     signal clicked
+    property list<Item> menuSpots: [] // The WidgetMenuSpot inside, they put themselves here
+    signal menuAsked(Item spot) // Its button was pressed for long
+    /** The one at a point of this item, or null */
+    function menuSpotAt(at: point): Item { return Array.from(menuSpots).find(spot => spot?.visible && spot.contains(mapToItem(spot, at))) ?? null; }
     property list<Item> vivid: [] // The WidgetVivid inside, they put themselves here
 
     readonly property real smallText: Math.max(11, Theme.textSize("subheadline"))

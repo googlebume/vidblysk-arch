@@ -18,12 +18,12 @@ WidgetContent {
 
     // As WidgetLevels wants them
     readonly property var sources: ({
-        volume: { name: nameOf("volume"), value: Audio.level(Audio.sink), icon: Audio.sink?.audio?.muted ? "volume_off" : "volume_up", tone: Theme.blue, ready: Audio.sink !== null, set: v => Audio.setLevel(Audio.sink, v), press: () => Audio.toggleMute(), open: () => settings("sound") },
+        volume: { name: nameOf("volume"), value: Audio.level(Audio.sink), icon: Audio.sink?.audio?.muted ? "volume_off" : "volume_up", tone: Theme.blue, ready: Audio.sink !== null, set: v => Audio.setLevel(Audio.sink, v), press: () => Audio.toggleMute(), menu: "audio", open: () => settings("sound") },
         brightness: { name: nameOf("brightness"), value: monitor?.brightness ?? 0, icon: "light_mode", tone: Theme.yellow, ready: monitor !== null, set: v => {
             if (Hyprsunset.gamma !== 100) Hyprsunset.setGamma(100); // Dimmed by the keys: the slider takes over
             monitor.setBrightness(v);
         }, open: () => settings("display") },
-        mic: { name: nameOf("mic"), value: Audio.level(Audio.source), icon: Audio.source?.audio?.muted ? "mic_off" : "mic", tone: Theme.orange, ready: Audio.source !== null, set: v => Audio.setLevel(Audio.source, v), press: () => Audio.toggleMicMute(), open: () => settings("microphone") },
+        mic: { name: nameOf("mic"), value: Audio.level(Audio.source), icon: Audio.source?.audio?.muted ? "mic_off" : "mic", tone: Theme.orange, ready: Audio.source !== null, set: v => Audio.setLevel(Audio.source, v), press: () => Audio.toggleMicMute(), menu: "mic", open: () => settings("microphone") },
         battery: { name: nameOf("battery"), lowIsBad: true, animates: true, value: Battery.percentage, icon: Battery.isCharging ? "bolt" : "battery_android_full", tone: Battery.isLowAndNotCharging ? Theme.red : Theme.green, ready: Battery.available, open: () => settings("power") },
         cpu: { name: nameOf("cpu"), value: ResourceUsage.cpuUsage, icon: "memory", tone: Theme.indigo, ready: true, open: monitoring },
         memory: { name: nameOf("memory"), value: ResourceUsage.memoryUsedPercentage, icon: "memory_alt", tone: Theme.purple, ready: true, open: monitoring },

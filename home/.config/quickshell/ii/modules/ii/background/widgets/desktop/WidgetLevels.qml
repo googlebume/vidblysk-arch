@@ -13,7 +13,7 @@ Item {
     readonly property var kinds: kept.laid
     readonly property int count: kept.model.count
     WidgetRows { id: kept; wanted: root.wanted; shown: root.shown; cells: () => `${root.grid.columns} ${root.grid.rows}` }
-    property var sources: ({}) // By kind: { name, value, icon, tone, ready, lowIsBad, animates, set(value), press(), open() }. Without `set` it is only shown. `press` is for its symbol, `open` shows more about it: a click beside the control
+    property var sources: ({}) // By kind: { name, value, icon, tone, ready, lowIsBad, animates, set(value), press(), open(), menu }. Without `set` it is only shown. `press` is for its symbol, `open` shows more about it: a click beside the control. `menu`: kind of WidgetMenuContent for a right click on the symbol
     property string shape: "slider"
     property bool glass: false
     property string color: "accent" // accent, own, mono, ramp
@@ -166,7 +166,8 @@ Item {
                     label: level.source.name
                     enabled: level.source.ready
                     opacity: 1
-                    onClicked: level.source.press()
+                    onClicked: if (!quick.held) level.source.press()
+                    WidgetMenuSpot { id: quick; anchors.fill: parent; widget: root.widget; kind: level.source.menu ?? ""; control: button }
                 }
                 Symbol { visible: !button.visible; anchors.centerIn: parent }
             }
@@ -275,6 +276,7 @@ Item {
                     readonly property bool big: side >= 120 * Theme.textScale
                     readonly property bool roomy: side >= 62 * Theme.textScale && root.percents
                     shape: root.shape
+                    WidgetMenuSpot { anchors.fill: parent; widget: root.widget; kind: level.source.menu ?? "" }
                     Symbol {
                         big: face.big
                         anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter; verticalCenterOffset: !face.roomy ? 0 : face.big ? -face.side * 0.13 : -8 * Theme.textScale }

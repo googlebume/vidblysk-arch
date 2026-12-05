@@ -59,6 +59,9 @@ WidgetContent {
         search: () => GlobalStates.overviewOpen = true
     })
 
+    // Those with modes or devices to choose from, see WidgetMenuContent. The rest keep the menu of the widget under a right click
+    readonly property var choosing: ["network", "bluetooth", "audio", "mic", "nightLight", "darkMode", "idleInhibitor", "powerProfile", "musicRecognition", "screenSnip", "session"]
+
     SText {
         visible: kept.model.count === 0
         anchors.centerIn: parent
@@ -113,7 +116,8 @@ WidgetContent {
             Accessible.checked: lit
             focusable: !toggles // The switch takes it
             cursorShape: toggles ? Qt.ArrowCursor : Qt.PointingHandCursor
-            onClicked: toggles ? change.click() : go()
+            onClicked: if (!quick.held) toggles ? change.click() : go()
+            WidgetMenuSpot { id: quick; anchors.fill: parent; widget: root; kind: root.choosing.includes(act.kind) ? act.kind : ""; control: act }
 
             Component.onCompleted: {
                 if (command || root.sample) return;

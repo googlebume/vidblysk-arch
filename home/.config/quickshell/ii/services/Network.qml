@@ -87,6 +87,7 @@ Singleton {
     function changePassword(network: WifiAccessPoint, password: string, username = ""): void {
         // TODO: enterprise wifi with username
         network.askingPassword = false;
+        root.wifiConnectTarget = network; // The first attempt has cleared it, and a wrong password must ask again
         changePasswordProc.exec({
             "environment": {
                 "PASSWORD": password,
@@ -144,6 +145,7 @@ Singleton {
     Process {
         id: rescanProcess
         command: ["nmcli", "dev", "wifi", "list", "--rescan", "yes"]
+        onExited: root.wifiScanning = false // It says nothing when there is no network, no adapter or Wi-Fi is off
         stdout: SplitParser {
             onRead: {
                 wifiScanning = false;

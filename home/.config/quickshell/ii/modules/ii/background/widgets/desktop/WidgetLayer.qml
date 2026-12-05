@@ -73,12 +73,17 @@ Item {
         id: frames
         model: ScriptModel { values: DesktopWidgets.saved.hidden && !root.editing ? [] : root.seen }
         WidgetFrame {
+            id: one
             screen: root.screen
             backdrop: root.backdrop
             blur: root.sharedBlur
             place: root.places[modelData] ?? (DesktopWidgets.known[modelData]?.screen === root.screen.name ? undefined : root.seats[modelData])
             leaving: root.leaving.includes(modelData)
             onFaded: root.look(modelData)
+            Connections {
+                target: one.content
+                function onMenuAsked(spot: Item) { if (!root.editing) choice.open(spot as WidgetMenuSpot); }
+            }
         }
     }
 
@@ -128,6 +133,8 @@ Item {
             }
             if (GlobalStates.screenLocked) return event.accepted = false;
             const frame = Array.from({ length: frames.count }, (_, i) => frames.itemAt(i)).find(f => f?.visible && !f.leaving && f.contains(mapToItem(f, event.x, event.y)));
+            const spot = root.editing ? null : frame?.content?.menuSpotAt(mapToItem(frame.content, event.x, event.y)) as WidgetMenuSpot ?? null;
+            if (spot) return choice.open(spot); // A button with something to choose from
             menu.label = frame ? DesktopWidgets.types[frame.type].name : Translation.tr("Desktop");
             menu.items = frame ? menuOf(frame.modelData, frame.type, DesktopWidgets.sizeOf(frame.entry)) : [
                 { text: Translation.tr("Add a widget…"), icon: "add", action: () => DesktopEdit.start(root.screen.name, "") },
@@ -148,5 +155,6 @@ Item {
             ];
         }
     }
+    WidgetMenu { id: choice }
     Bar.MenuWindow { id: menu; onClosed: DesktopEdit.takeKeys() }
 }

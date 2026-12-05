@@ -10,6 +10,7 @@ QuickToggleModel {
     name: Translation.tr("Keep awake")
 
     toggled: Idle.inhibit
+    statusText: Idle.until > 0 ? Translation.tr("Until %1").arg(Translation.locale.toString(new Date(Idle.until), Config.options.time.format)) : ""
     icon: "coffee"
     mainAction: () => {
         Idle.toggleInhibit()

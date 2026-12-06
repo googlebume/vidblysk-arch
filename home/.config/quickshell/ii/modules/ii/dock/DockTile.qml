@@ -28,7 +28,7 @@ Item {
     Component.onCompleted: ready = true
     Behavior on start {
         enabled: root.ready
-        NumberAnimation { duration: Appearance.reduceMotion ? 80 : 260; easing.type: Easing.OutCubic }
+        NumberAnimation { duration: Appearance.duration(260); easing.type: Easing.OutCubic }
     }
 
     readonly property real zoom: restWidth > 0 ? width / restWidth : 1
@@ -54,7 +54,7 @@ Item {
         property real appear: 0
         NumberAnimation on appear {
             to: 1
-            duration: Appearance.reduceMotion ? 0 : 260
+            duration: Appearance.reduceMotion ? 0 : Appearance.duration(260)
             easing.type: Easing.OutCubic
         }
 
@@ -65,7 +65,7 @@ Item {
             sourceSize: Qt.size(art.full, art.full)
             fillMode: Image.PreserveAspectFit
             mipmap: true
-            asynchronous: true
+            asynchronous: false // Qt crashes when two threads read the icon theme
         }
         Loader {
             anchors.fill: parent
@@ -86,14 +86,14 @@ Item {
         id: jump
         property int left: 0
         loops: 8
-        NumberAnimation { target: root; property: "lift"; to: root.host.iconSize * 0.5; duration: 330; easing.type: Easing.OutQuad }
-        NumberAnimation { target: root; property: "lift"; to: 0; duration: 330; easing.type: Easing.InQuad }
+        NumberAnimation { target: root; property: "lift"; to: root.host.iconSize * 0.5; duration: Appearance.duration(330); easing.type: Easing.OutQuad }
+        NumberAnimation { target: root; property: "lift"; to: 0; duration: Appearance.duration(330); easing.type: Easing.InQuad }
     }
     onRunningChanged: if (running && jump.running) {
         jump.stop();
         land.start();
     }
-    NumberAnimation { id: land; target: root; property: "lift"; to: 0; duration: 200; easing.type: Easing.InQuad }
+    NumberAnimation { id: land; target: root; property: "lift"; to: 0; duration: Appearance.duration(200); easing.type: Easing.InQuad }
 
     Rectangle { // Running
         visible: root.running

@@ -35,12 +35,13 @@ Scope {
 
             // Sizes
             readonly property real gap: Appearance.sizes.hyprlandGapsOut // Below the panel
-            readonly property real panelHeight: Config.options.dock.height
-            readonly property real iconSize: 2 * Math.round(panelHeight * 0.385)
+            readonly property real size: Config.options.dock.height
+            readonly property real panelHeight: size + 6
+            readonly property real iconSize: 2 * Math.round(size * 0.385)
             readonly property real baseline: Math.round((panelHeight - iconSize) * 0.57) // Below the icons, has the dot
             readonly property real tileWidth: iconSize + 6
             readonly property real separatorWidth: 15
-            readonly property real padding: Math.max(4, panelHeight - iconSize - baseline - 1)
+            readonly property real padding: Math.max(10, panelHeight - iconSize - baseline + 3) // At the ends, where the panel is round
             readonly property bool magnifies: Appearance.appleOptions.dockMagnification && !Appearance.reduceMotion
             readonly property real maxExtra: magnifies ? 1.05 : 0
             readonly property real reach: tileWidth * 2.75
@@ -48,8 +49,17 @@ Scope {
 
             anchors.bottom: true
             exclusiveZone: root.pinned ? panelHeight + gap : 0
-            implicitWidth: 2 * Math.ceil((restWidth + maxExtra * reach) / 2 + 60)
-            implicitHeight: peak + 44 // A name above it
+            readonly property real neededWidth: 2 * Math.ceil((restWidth + maxExtra * reach) / 2 + 60)
+            readonly property real neededHeight: peak + 44 // A name above it
+            // A new window size makes the shell wait for the compositor, so while the size slider moves the window stays as big as it can get
+            readonly property real biggestTile: 2 * Math.round(100 * 0.385) + 6 // 100 is the end of the slider
+            implicitWidth: !resizing.running ? neededWidth : Math.max(neededWidth, 2 * Math.ceil(((apps.length + 2 + maxExtra * 2.75) * biggestTile) / 2 + 60))
+            implicitHeight: !resizing.running ? neededHeight : Math.max(neededHeight, Math.ceil(gap + 26 + biggestTile * (1 + maxExtra) + 44))
+            onPanelHeightChanged: resizing.restart()
+            Timer {
+                id: resizing
+                interval: 400
+            }
 
             // Tiles at rest
             readonly property var apps: TaskbarApps.apps
@@ -69,11 +79,21 @@ Scope {
             Behavior on panelWidth { Settle {} }
             readonly property real restLeft: Math.round((width - panelWidth) / 2)
 
+            // The icon of an app on the screen, without the magnification
+            function spot(appId: string): var {
+                const i = apps.findIndex(a => a.appId === appId.toLowerCase());
+                if (i < 0) return undefined;
+                return Qt.rect((screen.width - width) / 2 + restLeft + starts[i] + (tileWidth - iconSize) / 2,
+                    reveal ? screen.height - gap - baseline - iconSize : screen.height, iconSize, iconSize);
+            }
+            Component.onCompleted: WindowActions.docks[screen.name] = dock
+            Component.onDestruction: if (WindowActions.docks[modelData?.name] === dock) delete WindowActions.docks[modelData.name]
+
             // Magnification
             property real pointerX: 0
             property real strength: pointer.containsMouse || preview.show ? 1 : 0
             Behavior on strength {
-                NumberAnimation { duration: 170; easing.type: Easing.OutCubic }
+                NumberAnimation { duration: Appearance.duration(170); easing.type: Easing.OutCubic }
             }
             readonly property real extra: maxExtra * strength
             function warp(x: real): real {
@@ -126,7 +146,9 @@ Scope {
                 onReleased: mouse => {
                     const tile = dock.pressed;
                     dock.pressed = null;
-                    if (tile && tile === dock.hovered) tile.activate(mouse.button);
+                    if (!tile || tile !== dock.hovered) return;
+                    if (mouse.button === Qt.LeftButton) preview.dismiss();
+                    tile.activate(mouse.button);
                 }
             }
 
@@ -146,7 +168,7 @@ Scope {
                     y: parent.height - dock.gap - height
                     height: dock.panelHeight
                     radius: Math.min(Appearance.rounding.verylarge, height / 2)
-                    color: Appearance.colors.colLayer0
+                    color: Appearance.glass.dock.color
                     border.width: 1
                     border.color: Appearance.colors.colLayer0Border
                     GlassRim {}
@@ -164,7 +186,7 @@ Scope {
                         required property int index
                         readonly property var toplevels: modelData.toplevels
                         readonly property var desktopEntry: {
-                            DesktopEntries.applications.values; // Look it up again when the apps change
+                            AppSearch.list; // Look it up again when the apps change
                             return DesktopEntries.heuristicLookup(modelData.appId);
                         }
                         property int lastFocused: -1
@@ -174,7 +196,10 @@ Scope {
                         separator: modelData.appId === "SEPARATOR"
                         restWidth: !separator ? dock.tileWidth : dock.lonelySeparator ? 0 : dock.separatorWidth
                         label: desktopEntry?.name ?? modelData.appId
-                        icon: separator ? "" : Quickshell.iconPath(AppSearch.guessIcon(modelData.appId), "image-missing")
+                        icon: {
+                            AppSearch.list; // Guess again when the apps are known
+                            return separator ? "" : Quickshell.iconPath(AppSearch.guessIcon(modelData.appId), "image-missing");
+                        }
                         running: toplevels.length > 0
                         onActivate: button => {
                             if (button === Qt.RightButton) {
@@ -184,7 +209,7 @@ Scope {
                                 if (!running) bounce();
                             } else {
                                 lastFocused = (lastFocused + 1) % toplevels.length;
-                                toplevels[lastFocused].activate();
+                                WindowActions.openToplevel(toplevels[lastFocused]);
                             }
                         }
                     }
@@ -201,7 +226,7 @@ Scope {
                     start: dock.starts[dock.starts.length - 2]
                     restWidth: dock.tileWidth
                     label: Translation.tr("Apps")
-                    onActivate: GlobalStates.overviewOpen = !GlobalStates.overviewOpen
+                    onActivate: GlobalStates.launchpadOpen = !GlobalStates.launchpadOpen
                     drawing: DockAppsIcon {}
                 }
 
@@ -222,7 +247,7 @@ Scope {
                     opacity: shown ? 1 : 0
                     visible: opacity > 0
                     Behavior on opacity {
-                        NumberAnimation { duration: 90 }
+                        NumberAnimation { duration: Appearance.duration(90) }
                     }
                     GlassRim {}
                     StyledText {
@@ -246,7 +271,7 @@ Scope {
             }
 
             component Settle: NumberAnimation {
-                duration: Appearance.reduceMotion ? 80 : 260
+                duration: Appearance.duration(260)
                 easing.type: Easing.OutCubic
             }
         }

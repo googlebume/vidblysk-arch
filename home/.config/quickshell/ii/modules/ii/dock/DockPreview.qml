@@ -21,6 +21,12 @@ Item {
     property real bottomY: 0 // In the window
     property real centerX: 0
     readonly property alias show: previewPopup.show
+    property Item dismissed: null // Clicked, so its windows stay hidden until the pointer goes elsewhere
+    onTileChanged: if (tile !== dismissed) dismissed = null
+    function dismiss(): void {
+        dismissed = tile;
+        previewPopup.show = false;
+    }
 
     property real maxWindowPreviewHeight: 200
     property real maxWindowPreviewWidth: 300
@@ -31,7 +37,7 @@ Item {
         property Item shownTile: null
         property var toplevels: shownTile?.toplevels ?? []
         property bool show: false
-        readonly property bool wanted: !!root.tile || popupMouseArea.containsMouse
+        readonly property bool wanted: (!!root.tile && root.tile !== root.dismissed) || popupMouseArea.containsMouse
 
         function update(): void {
             if (show && root.tile) shownTile = root.tile; // From app to app without a delay
@@ -43,9 +49,9 @@ Item {
             function onTileChanged() { previewPopup.update(); }
         }
         onToplevelsChanged: if (toplevels.length === 0) show = false
-        Timer { // First comes the name, the windows are for those who stay
+        Timer { // First comes the name, then the windows
             id: timer
-            interval: previewPopup.show ? 120 : 550
+            interval: previewPopup.show ? 120 : Config.options.dock.previewDelay
             onTriggered: {
                 if (root.tile) previewPopup.shownTile = root.tile;
                 previewPopup.show = previewPopup.wanted && previewPopup.toplevels.length > 0;
@@ -94,7 +100,7 @@ Item {
                     animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
                 }
                 clip: true
-                color: Appearance.colors.colLayer0
+                color: Appearance.glass.dock.color
                 GlassRim {}
                 radius: Appearance.rounding.normal
                 anchors.bottom: parent.bottom
@@ -126,7 +132,7 @@ Item {
                                 windowButton.modelData?.close();
                             }
                             onClicked: {
-                                windowButton.modelData?.activate();
+                                if (windowButton.modelData) WindowActions.openToplevel(windowButton.modelData);
                             }
                             contentItem: ColumnLayout {
                                 implicitWidth: screencopyView.implicitWidth

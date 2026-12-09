@@ -2,16 +2,18 @@ pragma Singleton
 
 import qs.modules.common
 import qs.modules.common.functions
+import QtQuick
 import Quickshell
+import Quickshell.Io
 
 /**
  * - Eases fuzzy searching for applications by name
  * - Guesses icon name for window class name
+ * - Knows which apps the user installed and puts them first
  */
 Singleton {
     id: root
     property bool sloppySearch: Config.options?.search.sloppy ?? false
-    property real scoreThreshold: 0.2
     property var substitutions: ({
         "code-url-handler": "visual-studio-code",
         "Code": "visual-studio-code",
@@ -41,13 +43,82 @@ Singleton {
     ]
 
     // Deduped list to fix double icons
-    readonly property list<DesktopEntry> list: Array.from(DesktopEntries.applications.values)
-        .filter((app, index, self) => 
-            index === self.findIndex((t) => (
-                t.id === app.id
-            ))
-    )
+    // Any new file in the home folder makes Quickshell scan the apps again, and it reports every entry it takes out and
+    // puts back. So this follows once after a scan, not each time: use it instead of DesktopEntries.applications in bindings
+    property list<DesktopEntry> list: []
+    function updateList(): void {
+        const byId = new Map();
+        for (const app of DesktopEntries.applications.values)
+            if (!byId.has(app.id)) byId.set(app.id, app);
+        root.list = [...byId.values()];
+    }
+    Connections {
+        target: DesktopEntries.applications
+        function onValuesChanged() { Qt.callLater(root.updateList); }
+    }
     
+    // Groups of the apps the user installed by id, 0 comes first. The rest came with the system
+    property var userApps: ({})
+    // The user's apps first, alphabetical within a group
+    readonly property var sorted: {
+        const group = app => root.userApps[app.id] ?? 9;
+        return Array.from(root.list).sort((a, b) => group(a) - group(b) || a.name.localeCompare(b.name));
+    }
+
+    onListChanged: userAppsDelay.restart()
+    Component.onCompleted: {
+        updateList();
+        userAppsDelay.restart();
+    }
+
+    // Installing a package changes the list several times in a row
+    Timer {
+        id: userAppsDelay
+        interval: 500
+        onTriggered: {
+            if (userAppsProc.running) restart();
+            else userAppsProc.running = true;
+            const names = [...new Set(root.list.map(root.iconOf).filter(name => !name.startsWith("/")))];
+            const command = ["python3", "-B", FileUtils.trimFileProtocol(`${Directories.scriptPath}/icon_files.py`), `${root.iconFileSize}`, ...names];
+            if (JSON.stringify(command) !== JSON.stringify([...iconFilesProc.command])) iconFilesProc.exec(command); // A scan mostly finds the same apps
+        }
+    }
+
+    Process {
+        id: userAppsProc
+        command: ["python3", "-B", FileUtils.trimFileProtocol(`${Directories.scriptPath}/user_apps.py`)]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    root.userApps = JSON.parse(text);
+                } catch (e) {
+                    console.warn("[AppSearch] Could not tell the user's apps apart:", e);
+                }
+            }
+        }
+    }
+
+    // Files of the app icons by name, null until they are known. An icon of the theme stays in memory with its whole parsed
+    // SVG, 92 of them took 13 MB more than the same icons from files. And files can be read in another thread
+    property var iconFiles: null
+    readonly property int iconFileSize: 96 * Math.max(1, ...Quickshell.screens.map(screen => screen.devicePixelRatio)) // The biggest in LaunchpadApp.qml
+    function iconOf(entry: DesktopEntry): string {
+        return guessIcon(entry.icon || entry.id);
+    }
+    Process {
+        id: iconFilesProc
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    root.iconFiles = JSON.parse(text);
+                } catch (e) {
+                    console.warn("[AppSearch] No icon files:", e);
+                    root.iconFiles = {};
+                }
+            }
+        }
+    }
+
     readonly property var preppedNames: list.map(a => ({
         name: Fuzzy.prepare(`${a.name} `),
         entry: a
@@ -59,22 +130,14 @@ Singleton {
     }))
 
     function fuzzyQuery(search: string): var { // Idk why list<DesktopEntry> doesn't work
-        if (root.sloppySearch) {
-            const results = list.map(obj => ({
-                entry: obj,
-                score: Levendist.computeScore(obj.name.toLowerCase(), search.toLowerCase())
-            })).filter(item => item.score > root.scoreThreshold)
-                .sort((a, b) => b.score - a.score)
-            return results
-                .map(item => item.entry)
-        }
-
-        return Fuzzy.go(search, preppedNames, {
+        const fuzzy = Fuzzy.go(search, preppedNames, {
             all: true,
             key: "name"
-        }).map(r => {
-            return r.obj.entry
-        });
+        }).map(r => r.obj.entry);
+        if (!root.sloppySearch) return fuzzy;
+        // The id too: "gimp" is GNU Image Manipulation Program. Then abbreviations
+        const words = Levendist.search(root.list, search, app => `${app.name} ${getReverseDomainNameAppName(app.id)}`);
+        return [...new Set([...words, ...fuzzy])];
     }
 
     function iconExists(iconName) {

@@ -456,6 +456,23 @@ Singleton {
         return write(items);
     }
 
+    readonly property bool shipped: Config.ready && Quickshell.screens.length > 0 && Array.from(saved.items).some(entry => entry?.screen === "")
+    onShippedChanged: if (shipped) Qt.callLater(adoptShipped)
+    /** Widgets that come with the installation name no screen, as it is not known there: they go to the first one.
+     *  `right` keeps the distance to the right edge, as another screen has another number of columns */
+    function adoptShipped(): void {
+        const screen = Quickshell.screens[0], items = Array.from(saved.items);
+        if (!screen || !items.some(entry => entry?.screen === "")) return;
+        const columns = gridOf(screen).columns;
+        write(items.map(entry => {
+            if (entry?.screen !== "") return entry;
+            const next = Object.assign(JSON.parse(JSON.stringify(entry)), { screen: screen.name });
+            if (Number.isFinite(next.right)) next.column = Math.max(0, columns - next.right);
+            delete next.right;
+            return next;
+        }));
+    }
+
     /** The weather used to be a widget of its own with a free place. Its switch is on only until this has run */
     function adoptOldWeather(): void {
         const old = Config.options.background.widgets.weather, screen = Quickshell.screens[0];

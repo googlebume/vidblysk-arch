@@ -78,8 +78,8 @@
             "surfaces": {
                 "barPopups": -1,
                 "cheatsheet": -1,
-                "dock": -1,
-                "leftSidebar": -1,
+                "dock": 100,
+                "leftSidebar": 50,
                 "mediaControls": -1,
                 "menuBar": -1,
                 "notifications": -1,
@@ -87,7 +87,7 @@
                 "osk": -1,
                 "overlay": -1,
                 "qtApps": -1,
-                "rightSidebar": -1,
+                "rightSidebar": 50,
                 "search": -1,
                 "session": -1,
                 "settings": -1,
@@ -139,6 +139,9 @@
             "maxAllowedIncrease": 80
         }
     },
+    "autostart": {
+        "places": []
+    },
     "background": {
         "desktop": {
             "blur": 6,
@@ -151,9 +154,10 @@
                         "colors": false
                     },
                     "row": 2,
-                    "screen": "eDP-1",
+                    "screen": "",
                     "size": "medium",
-                    "type": "music"
+                    "type": "music",
+                    "right": 4
                 },
                 {
                     "column": 4,
@@ -162,7 +166,7 @@
                         "face": "plain"
                     },
                     "row": 2,
-                    "screen": "eDP-1",
+                    "screen": "",
                     "size": "small",
                     "span": {
                         "columns": 4.25,
@@ -182,9 +186,10 @@
                         "shape": "ring"
                     },
                     "row": 0,
-                    "screen": "eDP-1",
+                    "screen": "",
                     "size": "medium",
-                    "type": "levels"
+                    "type": "levels",
+                    "right": 4
                 },
                 {
                     "column": 16,
@@ -200,13 +205,14 @@
                         ]
                     },
                     "row": 0,
-                    "screen": "eDP-1",
+                    "screen": "",
                     "size": "small",
                     "span": {
                         "columns": 1,
                         "rows": 4
                     },
-                    "type": "levels"
+                    "type": "levels",
+                    "right": 5
                 },
                 {
                     "column": 16,
@@ -226,26 +232,28 @@
                         "shape": "circles"
                     },
                     "row": 4,
-                    "screen": "eDP-1",
+                    "screen": "",
                     "size": "medium",
                     "span": {
                         "columns": 5,
                         "rows": 2.25
                     },
-                    "type": "actions"
+                    "type": "actions",
+                    "right": 5
                 },
                 {
                     "column": 16,
                     "id": "calendar-1",
                     "options": {},
                     "row": 6.25,
-                    "screen": "eDP-1",
+                    "screen": "",
                     "size": "medium",
                     "span": {
                         "columns": 5,
                         "rows": 3.25
                     },
-                    "type": "calendar"
+                    "type": "calendar",
+                    "right": 5
                 }
             ],
             "style": "material",
@@ -400,9 +408,10 @@
         "code": "0;P;d;1;0l;10;0o;2;1b;0"
     },
     "dock": {
+        "blur": 6,
         "enable": true,
         "height": 48,
-        "hoverRegionHeight": 2,
+        "hoverRegionHeight": 30,
         "hoverToReveal": true,
         "ignoredAppRegexes": [],
         "pinnedApps": [
@@ -412,7 +421,8 @@
             "io.github.soyeb_jim285.HyprFM"
         ],
         "pinnedOnStartup": true,
-        "previewDelay": 100
+        "previewDelay": 100,
+        "style": "clear"
     },
     "hacks": {
         "arbitraryRaceConditionDelay": 20

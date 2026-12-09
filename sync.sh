@@ -18,8 +18,18 @@ jq --indent 4 --arg new "$HYPRFM_APP" 'if .dock.pinnedApps then .dock.pinnedApps
     | reduce .[] as $a ([]; if index($a) then . else . + [$a] end)) else . end' "$cfg" > "$cfg.new" && mv "$cfg.new" "$cfg"
 sed -i "s/^inode\/directory=.*/inode\/directory=$HYPRFM_APP.desktop;org.kde.dolphin.desktop;/" home/.config/mimeapps.list
 sed -i 's/^\(org\.freedesktop\.impl\.portal\.FileChooser\) *=.*/\1=hyprfm;kde/' home/.config/xdg-desktop-portal/hyprland-portals.conf
+# Віджети прив'язані до екрана цього комп'ютера. Для нового екран невідомий: порожня назва означає перший, а right тримає відстань
+# до правого краю, бо стовпців там може бути інша кількість. Далі їх приймає adoptShipped у services/DesktopWidgets.qml
+jq --indent 4 'def wide: .span.columns // {small: 2, medium: 4, large: 4}[.size];
+    if (.background.desktop.items // []) == [] then . else .background.desktop.items |= (
+        .[0].screen as $first | map(select(.screen == $first)) | (map(.column + wide) | max) as $all
+        | map(.screen = "" | if .column + wide / 2 > $all / 2 then .right = $all - .column else . end)) end' "$cfg" > "$cfg.new" && mv "$cfg.new" "$cfg"
 wallpaper=$(jq -r '.background.wallpaperPath' "$cfg")
 if [[ $wallpaper == "$HOME"/* && -f $wallpaper ]]; then (cd ~ && rsync -aR "./${wallpaper#"$HOME"/}" "$OLDPWD/home/"); fi
+# Поки кольори беруться не зі шпалер, замість їхньої адреси тут Null, а екран блокування нової машини її потребує
+for f in home/.config/hypr/hyprlock/colors.conf home/.local/state/quickshell/user/generated/wallpaper/path.txt; do
+    sed -i -E "s#^(\\\$background_image = )?Null\$#\1$wallpaper#" "$f"
+done
 # Тимчасові ярлики Telegram замінює постійний, тека останнього розпакування нікому не потрібна
 sed -i -e 's/userapp-Telegram Desktop-[A-Z0-9]*\.desktop/org.telegram.desktop.desktop/g' -e '/url-handler\.desktop/d' \
     home/.config/mimeapps.list home/.local/share/applications/mimeapps.list

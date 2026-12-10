@@ -184,6 +184,10 @@ On this model, the touchpad sometimes stops after power-on or sleep. The `touchp
 - If the service does not help, run `sudo system/touchpad-recover/install.sh --initramfs`. This command builds the boot image again.
 - To remove the service, run `sudo system/touchpad-recover/install.sh --undo`.
 
+## Contributing
+
+To report a problem or to send a change, read [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Origin and license
 
 The shell is a modified version of [end-4/dots-hyprland](https://github.com/end-4/dots-hyprland) (illogical-impulse).

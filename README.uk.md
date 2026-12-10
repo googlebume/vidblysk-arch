@@ -184,6 +184,10 @@ Vidblysk означає «відблиск».<br>
 - Якщо служба не допомагає, запустіть `sudo system/touchpad-recover/install.sh --initramfs`. Ця команда заново збирає образ завантаження.
 - Щоб прибрати службу, запустіть `sudo system/touchpad-recover/install.sh --undo`.
 
+## Участь у розробці
+
+Щоб повідомити про проблему або надіслати зміну, прочитайте [CONTRIBUTING.md](CONTRIBUTING.md) (англійською).
+
 ## Походження та ліцензія
 
 Оболонка є зміненою версією [end-4/dots-hyprland](https://github.com/end-4/dots-hyprland) (illogical-impulse).

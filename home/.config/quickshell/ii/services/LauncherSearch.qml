@@ -34,7 +34,7 @@ Singleton {
 
     // https://specifications.freedesktop.org/menu/latest/category-registry.html
     property list<string> mainRegisteredCategories: ["AudioVideo", "Development", "Education", "Game", "Graphics", "Network", "Office", "Science", "Settings", "System", "Utility"]
-    property list<string> appCategories: DesktopEntries.applications.values.reduce((acc, entry) => {
+    property list<string> appCategories: AppSearch.list.reduce((acc, entry) => {
         for (const category of entry.categories) {
             if (!acc.includes(category) && mainRegisteredCategories.includes(category)) {
                 acc.push(category);
@@ -71,6 +71,23 @@ Singleton {
         sortField: FolderListModel.Name
     }
 
+    function launch(entry: var): void {
+        // Локальна правка: вже відкриту програму не запускаємо вдруге, а перемикаємо на її вікно.
+        // Із misc:focus_on_activate=false (hypr/custom/general.lua) повторний запуск
+        // лише позначав би вікно як urgent, і нічого б не відкривалось.
+        const openWindow = root.openWindowOf(entry);
+        if (openWindow) {
+            WindowActions.open(openWindow.address);
+            return;
+        }
+        if (!entry.runInTerminal)
+            Launch.entry(entry);
+        else {
+            // Probably needs more proper escaping, but this will do for now
+            Quickshell.execDetached(["bash", '-c', `${Config.options.apps.terminal} -e '${StringUtils.shellSingleQuoteEscape(entry.command.join(' '))}'`]);
+        }
+    }
+
     property var searchActions: [
         {
             action: "accentcolor",
@@ -81,7 +98,7 @@ Singleton {
         {
             action: "dark",
             execute: () => {
-                Quickshell.execDetached([Directories.wallpaperSwitchScriptPath, "--mode", "dark", "--noswitch"]);
+                MaterialThemeLoader.setDarkMode(true);
             }
         },
         {
@@ -93,7 +110,7 @@ Singleton {
         {
             action: "light",
             execute: () => {
-                Quickshell.execDetached([Directories.wallpaperSwitchScriptPath, "--mode", "light", "--noswitch"]);
+                MaterialThemeLoader.setDarkMode(false);
             }
         },
         {
@@ -257,22 +274,7 @@ Singleton {
                 iconName: entry.icon,
                 iconType: LauncherSearchResult.IconType.System,
                 verb: Translation.tr("Open"),
-                execute: () => {
-                    // Локальна правка: вже відкриту програму не запускаємо вдруге, а перемикаємо на її вікно.
-                    // Із misc:focus_on_activate=false (hypr/custom/general.lua) повторний запуск
-                    // лише позначав би вікно як urgent, і нічого б не відкривалось.
-                    const openWindow = root.openWindowOf(entry);
-                    if (openWindow) {
-                        Quickshell.execDetached(["hyprctl", "dispatch", `hl.dsp.focus({window = "address:${openWindow.address}"})`]);
-                        return;
-                    }
-                    if (!entry.runInTerminal)
-                        Launch.entry(entry);
-                    else {
-                        // Probably needs more proper escaping, but this will do for now
-                        Quickshell.execDetached(["bash", '-c', `${Config.options.apps.terminal} -e '${StringUtils.shellSingleQuoteEscape(entry.command.join(' '))}'`]);
-                    }
-                },
+                execute: () => root.launch(entry),
                 comment: entry.comment,
                 runInTerminal: entry.runInTerminal,
                 genericName: entry.genericName,
@@ -324,22 +326,28 @@ Singleton {
                 Qt.openUrlExternally(url);
             }
         });
-        const launcherActionObjects = root.allActions.map(action => {
-            const actionString = `${Config.options.search.prefix.action}${action.action}`;
-            if (actionString.startsWith(root.query) || root.query.startsWith(actionString)) {
-                return resultComp.createObject(null, {
-                    name: root.query.startsWith(actionString) ? root.query : actionString,
-                    verb: Translation.tr("Run"),
-                    type: Translation.tr("Action"),
-                    iconName: 'settings_suggest',
-                    iconType: LauncherSearchResult.IconType.Material,
-                    execute: () => {
-                        action.execute(root.query.split(" ").slice(1).join(" "));
-                    }
-                });
-            }
-            return null;
-        }).filter(Boolean);
+        const actionPrefix = Config.options.search.prefix.action;
+        const [typedAction, ...actionArgs] = root.query.split(" ");
+        let foundActions = root.allActions.filter(action => {
+            const actionString = `${actionPrefix}${action.action}`;
+            return actionString.startsWith(root.query) || root.query.startsWith(actionString);
+        });
+        const misspelledAction = Config.options.search.sloppy && foundActions.length === 0 && typedAction.startsWith(actionPrefix) && typedAction !== actionPrefix;
+        if (misspelledAction)
+            foundActions = Levendist.search(root.allActions, typedAction.slice(actionPrefix.length), action => action.action);
+        const launcherActionObjects = foundActions.map(action => {
+            const actionString = `${actionPrefix}${action.action}`;
+            return resultComp.createObject(null, {
+                name: misspelledAction ? [actionString, ...actionArgs].join(" ") : root.query.startsWith(actionString) ? root.query : actionString,
+                verb: Translation.tr("Run"),
+                type: Translation.tr("Action"),
+                iconName: 'settings_suggest',
+                iconType: LauncherSearchResult.IconType.Material,
+                execute: () => {
+                    action.execute(root.query.split(" ").slice(1).join(" "));
+                }
+            });
+        });
 
         //////// Prioritized by prefix /////////
         let result = [];
@@ -355,11 +363,11 @@ Singleton {
             result.push(webSearchResultObject);
         }
 
-        //////////////// Apps //////////////////
-        result = result.concat(appResultObjects);
-
-        ////////// Launcher actions ////////////
-        result = result.concat(launcherActionObjects);
+        ////// Apps and launcher actions ///////
+        if (root.query.startsWith(Config.options.search.prefix.action))
+            result = result.concat(launcherActionObjects, appResultObjects);
+        else
+            result = result.concat(appResultObjects, launcherActionObjects);
 
         /// Math result, command, web search ///
         if (Config.options.search.prefix.showDefaultActionsWithoutPrefix) {

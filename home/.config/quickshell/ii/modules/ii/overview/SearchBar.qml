@@ -89,7 +89,7 @@ RowLayout {
             id: searchWidthBehavior
             enabled: root.animateWidth
             NumberAnimation {
-                duration: 300
+                duration: Appearance.duration(300)
                 easing.type: Appearance.animation.elementMove.type
                 easing.bezierCurve: Appearance.animation.elementMove.bezierCurve
             }
@@ -152,7 +152,7 @@ RowLayout {
             id: plainBackground
             Rectangle {
                 radius: height / 2
-                color: songRecButton.toggled ? (songRecButton.hovered ? Appearance.colors.colPrimaryHover : Appearance.colors.colPrimary) :
+                color: songRecButton.toggled ? (songRecButton.hovered ? Appearance.colors.colPrimaryGlassHover : Appearance.colors.colPrimaryGlass) :
                     songRecButton.hovered ? Appearance.colors.colSecondaryContainerHover : "transparent"
             }
         }

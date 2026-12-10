@@ -111,7 +111,7 @@ Item { // Wrapper
         implicitWidth: columnLayout.implicitWidth
         implicitHeight: columnLayout.implicitHeight
         radius: searchBar.height / 2 + searchBar.verticalPadding // A capsule until there are results
-        color: Appearance.apple ? Appearance.colors.colLayer0 : Appearance.colors.colBackgroundSurfaceContainer
+        color: Appearance.apple ? Appearance.glass.search.color : Appearance.colors.colBackgroundSurfaceContainer
         border.width: Appearance.apple ? 1 : 0
         border.color: Appearance.colors.colLayer0Border
 
@@ -173,7 +173,7 @@ Item { // Wrapper
                 bottomMargin: 10
                 spacing: 2
                 KeyNavigation.up: searchBar
-                highlightMoveDuration: 100
+                highlightMoveDuration: Appearance.duration(100)
 
                 // List sections. Clipboard entries have a type each (their number), so no headers there
                 section.property: Appearance.apple && !root.searchingText.startsWith(Config.options.search.prefix.clipboard) ? "modelData.type" : ""

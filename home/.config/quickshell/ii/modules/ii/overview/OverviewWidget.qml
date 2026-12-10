@@ -80,7 +80,7 @@ Item {
         implicitWidth: workspaceColumnLayout.implicitWidth + padding * 2
         implicitHeight: workspaceColumnLayout.implicitHeight + padding * 2
         radius: root.largeWorkspaceRadius + padding
-        color: Appearance.apple ? Appearance.colors.colLayer0 : Appearance.colors.colBackgroundSurfaceContainer
+        color: Appearance.apple ? Appearance.glass.search.color : Appearance.colors.colBackgroundSurfaceContainer
         border.width: Appearance.apple ? 1 : 0
         border.color: Appearance.colors.colLayer0Border
 

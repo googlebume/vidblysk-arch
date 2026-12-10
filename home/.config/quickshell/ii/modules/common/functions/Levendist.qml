@@ -14,5 +14,12 @@ Singleton {
     function computeTextMatchScore(...args) {
         return Levendist.computeTextMatchScore(...args)
     }
-}
 
+    function toKeys(text: string): string {
+        return Levendist.toKeys(text);
+    }
+
+    function search(...args) {
+        return Levendist.search(...args);
+    }
+}

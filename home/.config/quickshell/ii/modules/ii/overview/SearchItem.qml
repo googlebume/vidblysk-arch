@@ -47,13 +47,13 @@ RippleButton {
     implicitWidth: rowLayout.implicitWidth + root.buttonHorizontalPadding * 2
     buttonRadius: Appearance.apple ? Appearance.rounding.verylarge - horizontalMargin : Appearance.rounding.normal
     readonly property color colOnSelection: Appearance.apple ? Appearance.colors.colOnPrimary : Appearance.colors.colOnPrimaryContainer
-    colBackground: Appearance.apple ? ((root.down || root.keyboardDown) ? Appearance.colors.colPrimaryActive :
-        selected ? Appearance.colors.colPrimary : ColorUtils.transparentize(Appearance.colors.colPrimary, 1)) :
+    colBackground: Appearance.apple ? ((root.down || root.keyboardDown) ? Appearance.colors.colPrimaryGlassActive :
+        selected ? Appearance.colors.colPrimaryGlass : ColorUtils.transparentize(Appearance.colors.colPrimaryGlass, 1)) :
         (root.down || root.keyboardDown) ? Appearance.colors.colPrimaryContainerActive : 
         (selected ? Appearance.colors.colPrimaryContainer : 
         ColorUtils.transparentize(Appearance.colors.colPrimaryContainer, 1))
-    colBackgroundHover: Appearance.apple ? Appearance.colors.colPrimary : Appearance.colors.colPrimaryContainer
-    colRipple: Appearance.apple ? Appearance.colors.colPrimaryActive : Appearance.colors.colPrimaryContainerActive
+    colBackgroundHover: Appearance.apple ? Appearance.colors.colPrimaryGlass : Appearance.colors.colPrimaryContainer
+    colRipple: Appearance.apple ? Appearance.colors.colPrimaryGlassActive : Appearance.colors.colPrimaryContainerActive
     property color colForeground: selected ? root.colOnSelection : Appearance.m3colors.m3onSurface
 
     readonly property string highlightPrefix: Appearance.apple ? "<b>" : `<u><font color="${Appearance.colors.colPrimary}">`

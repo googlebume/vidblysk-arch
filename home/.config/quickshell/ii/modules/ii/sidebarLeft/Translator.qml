@@ -92,7 +92,7 @@ Item {
         onExited: (exitCode, exitStatus) => {
             // Ensure "auto" is always the first language
             let langs = getLanguagesProc.bufferList
-                .filter(lang => lang.trim().length > 0 && lang !== "auto")
+                .filter(lang => lang.trim().length > 0 && lang !== "auto" && lang !== "Russian")
                 .sort((a, b) => a.localeCompare(b));
             langs.unshift("auto");
             root.languages = langs;

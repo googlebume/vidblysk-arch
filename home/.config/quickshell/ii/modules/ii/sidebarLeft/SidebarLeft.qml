@@ -65,9 +65,16 @@ Scope { // Scope
         sidebarLoader.item.contentParent.children = [root.sidebarContent];
     }
 
+    Binding { // A window, or a sidebar that pushes windows aside, shouldn't come and go with the pointer
+        target: GlobalStates.sidebarLeftPeek
+        property: "enabled"
+        value: !root.detach && !root.pin
+    }
+
     onDetachChanged: {
+        GlobalStates.sidebarLeftPeek.pin();
         if (root.detach) {
-            GlobalFocusGrab.removeDismissable(sidebarLoader.item) // Remove sidebar from the focus grab system
+            GlobalFocusGrab.update(sidebarLoader.item, false, false) // Remove sidebar from the focus grab system
             sidebarContent.parent = null; // Detach content from sidebar
             sidebarLoader.active = false; // Unload sidebar
             detachedSidebarLoader.active = true; // Load detached window
@@ -101,7 +108,7 @@ Scope { // Scope
             implicitWidth: Appearance.sizes.sidebarWidthExtended + Appearance.sizes.elevationMargin
             WlrLayershell.namespace: "quickshell:sidebarLeft"
             // Hyprland 0.49: OnDemand is Exclusive, Exclusive just breaks click-outside-to-close
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+            WlrLayershell.keyboardFocus: peeking ? WlrKeyboardFocus.None : WlrKeyboardFocus.OnDemand
             color: "transparent"
 
             anchors {
@@ -111,16 +118,15 @@ Scope { // Scope
             }
 
             mask: Region {
-                item: sidebarLeftBackground
+                item: panelWindow.peeking ? peekArea : sidebarLeftBackground
             }
 
-            onVisibleChanged: {
-                if (visible) {
-                    GlobalFocusGrab.addDismissable(panelWindow);
-                } else {
-                    GlobalFocusGrab.removeDismissable(panelWindow);
-                }
+            readonly property bool peeking: GlobalStates.sidebarLeftPeek.active
+            function updateGrab() {
+                GlobalFocusGrab.update(panelWindow, GlobalStates.sidebarLeftOpen, peeking);
             }
+            onVisibleChanged: updateGrab()
+            onPeekingChanged: updateGrab()
             Connections {
                 target: GlobalFocusGrab
                 function onDismissed() {
@@ -147,13 +153,19 @@ Scope { // Scope
                 anchors.leftMargin: Appearance.sizes.hyprlandGapsOut
                 width: panelWindow.sidebarWidth - Appearance.sizes.hyprlandGapsOut - Appearance.sizes.elevationMargin
                 height: parent.height - Appearance.sizes.hyprlandGapsOut * 2
-                color: Appearance.colors.colLayer0
+                color: Appearance.glass.leftSidebar.color
                 border.width: 1
                 border.color: Appearance.colors.colLayer0Border
                 radius: Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 1
 
                 Behavior on width {
                     animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
+                }
+
+                HoverHandler {
+                    parent: sidebarLeftBackground.parent // Also the gap at the screen edge
+                    enabled: panelWindow.visible // Forgets the pointer when the sidebar hides under it
+                    onHoveredChanged: GlobalStates.sidebarLeftPeek.inPanel = hovered
                 }
 
                 Keys.onPressed: (event) => {
@@ -170,6 +182,22 @@ Scope { // Scope
                         }
                         event.accepted = true;
                     }
+                }
+            }
+
+            MouseArea { // Any click inside pins the sidebar and still reaches what is under it
+                id: peekArea
+                anchors {
+                    top: parent.top
+                    bottom: parent.bottom
+                    left: parent.left
+                    right: sidebarLeftBackground.right
+                }
+                enabled: panelWindow.peeking
+                acceptedButtons: Qt.AllButtons
+                onPressed: event => {
+                    event.accepted = false;
+                    GlobalStates.sidebarLeftPeek.pin();
                 }
             }
         }
@@ -192,7 +220,7 @@ Scope { // Scope
             Rectangle {
                 id: detachedSidebarBackground
                 anchors.fill: parent
-                color: Appearance.colors.colLayer0
+                color: Appearance.glass.leftSidebar.color
 
                 Keys.onPressed: (event) => {
                     if (event.modifiers === Qt.ControlModifier) {
@@ -210,7 +238,7 @@ Scope { // Scope
         target: "sidebarLeft"
 
         function toggle(): void {
-            GlobalStates.sidebarLeftOpen = !GlobalStates.sidebarLeftOpen
+            GlobalStates.sidebarLeftPeek.click()
         }
 
         function close(): void {
@@ -218,7 +246,7 @@ Scope { // Scope
         }
 
         function open(): void {
-            GlobalStates.sidebarLeftOpen = true
+            GlobalStates.sidebarLeftPeek.show()
         }
     }
 
@@ -227,7 +255,7 @@ Scope { // Scope
         description: "Toggles left sidebar on press"
 
         onPressed: {
-            GlobalStates.sidebarLeftOpen = !GlobalStates.sidebarLeftOpen;
+            GlobalStates.sidebarLeftPeek.click();
         }
     }
 
@@ -236,7 +264,7 @@ Scope { // Scope
         description: "Opens left sidebar on press"
 
         onPressed: {
-            GlobalStates.sidebarLeftOpen = true;
+            GlobalStates.sidebarLeftPeek.show();
         }
     }
 

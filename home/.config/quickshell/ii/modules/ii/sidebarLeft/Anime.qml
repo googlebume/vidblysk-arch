@@ -165,6 +165,7 @@ Item {
 
             ScrollEdgeFade {
                 z: 1
+                transparency: Appearance.glass.leftSidebar.transparency
                 target: booruResponseListView
                 vertical: true
             }
@@ -234,7 +235,7 @@ Item {
                     bottomMargin: 20 + (root.pullLoading ? 0 : Math.max(0, (root.normalizedPullDistance - 0.5) * 50))
                     Behavior on bottomMargin {
                         NumberAnimation {
-                            duration: 200
+                            duration: Appearance.duration(200)
                             easing.type: Easing.BezierSpline
                             easing.bezierCurve: Appearance.animationCurves.expressiveFastSpatial
                         }
@@ -377,20 +378,12 @@ Item {
                         }
                         if(tagInputField.text.startsWith(`${root.commandPrefix}mode`)) {
                             root.suggestionQuery = tagInputField.text.split(" ")[1] ?? ""
-                            const providerResults = Fuzzy.go(root.suggestionQuery, Booru.providerList.map(provider => {
-                                return {
-                                    name: Fuzzy.prepare(provider),
-                                    obj: provider,
-                                }
-                            }), {
-                                all: true,
-                                key: "name"
-                            })
+                            const providerResults = Fuzzy.strings(root.suggestionQuery, Booru.providerList, Config.options.search.sloppy)
                             root.suggestionList = providerResults.map(provider => {
                                 return {
-                                    name: `${tagInputField.text.trim().split(" ").length == 1 ? (root.commandPrefix + "mode ") : ""}${provider.target}`,
-                                    displayName: `${Booru.providers[provider.target].name}`,
-                                    description: `${Booru.providers[provider.target].description}`,
+                                    name: `${tagInputField.text.trim().split(" ").length == 1 ? (root.commandPrefix + "mode ") : ""}${provider}`,
+                                    displayName: `${Booru.providers[provider].name}`,
+                                    description: `${Booru.providers[provider].description}`,
                                 }
                             })
                             searchTimer.stop();
@@ -398,7 +391,10 @@ Item {
                         }
                         if(tagInputField.text.startsWith(root.commandPrefix)) {
                             root.suggestionQuery = tagInputField.text
-                            root.suggestionList = root.allCommands.filter(cmd => cmd.name.startsWith(tagInputField.text.substring(1))).map(cmd => {
+                            const typedCommand = tagInputField.text.substring(1);
+                            let commands = root.allCommands.filter(cmd => cmd.name.startsWith(typedCommand));
+                            if (commands.length === 0 && Config.options.search.sloppy) commands = Levendist.search(root.allCommands, typedCommand, cmd => cmd.name);
+                            root.suggestionList = commands.map(cmd => {
                                 return {
                                     name: `${root.commandPrefix}${cmd.name}`,
                                     description: `${cmd.description}`,

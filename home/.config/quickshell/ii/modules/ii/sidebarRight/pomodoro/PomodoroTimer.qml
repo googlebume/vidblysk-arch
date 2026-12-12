@@ -87,9 +87,9 @@ Item {
                 implicitWidth: 90
                 font.pixelSize: Appearance.font.pixelSize.larger
                 onClicked: TimerService.togglePomodoro()
-                colBackground: TimerService.pomodoroRunning ? (Appearance.apple ? Appearance.colors.colFill : Appearance.colors.colSecondaryContainer) : Appearance.colors.colPrimary
-                colBackgroundHover: Appearance.apple ? (TimerService.pomodoroRunning ? Appearance.colors.colFillHover : Appearance.colors.colPrimaryHover) : TimerService.pomodoroRunning ? Appearance.colors.colSecondaryContainer : Appearance.colors.colPrimary
-                colRipple: Appearance.apple ? (TimerService.pomodoroRunning ? Appearance.colors.colFillActive : Appearance.colors.colPrimaryActive) : Appearance.colors.colLayer1Active
+                colBackground: TimerService.pomodoroRunning ? (Appearance.apple ? Appearance.colors.colFill : Appearance.colors.colSecondaryContainer) : Appearance.colors.colPrimaryGlass
+                colBackgroundHover: Appearance.apple ? (TimerService.pomodoroRunning ? Appearance.colors.colFillHover : Appearance.colors.colPrimaryGlassHover) : TimerService.pomodoroRunning ? Appearance.colors.colSecondaryContainer : Appearance.colors.colPrimary
+                colRipple: Appearance.apple ? (TimerService.pomodoroRunning ? Appearance.colors.colFillActive : Appearance.colors.colPrimaryGlassActive) : Appearance.colors.colLayer1Active
             }
 
             RippleButton {

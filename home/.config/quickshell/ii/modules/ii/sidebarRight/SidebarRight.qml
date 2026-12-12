@@ -22,7 +22,7 @@ Scope {
         exclusiveZone: 0
         implicitWidth: sidebarWidth
         WlrLayershell.namespace: "quickshell:sidebarRight"
-        WlrLayershell.keyboardFocus: GlobalStates.sidebarRightOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        WlrLayershell.keyboardFocus: GlobalStates.sidebarRightOpen && !peeking ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         color: "transparent"
 
         anchors {
@@ -31,13 +31,12 @@ Scope {
             bottom: true
         }
 
-        onVisibleChanged: {
-            if (visible) {
-                GlobalFocusGrab.addDismissable(panelWindow);
-            } else {
-                GlobalFocusGrab.removeDismissable(panelWindow);
-            }
+        readonly property bool peeking: GlobalStates.sidebarRightPeek.active
+        function updateGrab() {
+            GlobalFocusGrab.update(panelWindow, GlobalStates.sidebarRightOpen, peeking);
         }
+        onVisibleChanged: updateGrab()
+        onPeekingChanged: updateGrab()
         Connections {
             target: GlobalFocusGrab
             function onDismissed() {
@@ -64,6 +63,22 @@ Scope {
             }
 
             sourceComponent: SidebarRightContent {}
+
+            HoverHandler {
+                parent: sidebarContentLoader.parent // Also the gap at the screen edge
+                enabled: panelWindow.visible // Forgets the pointer when the sidebar hides under it
+                onHoveredChanged: GlobalStates.sidebarRightPeek.inPanel = hovered
+            }
+        }
+
+        MouseArea { // Any click inside pins the sidebar and still reaches what is under it
+            anchors.fill: parent
+            enabled: panelWindow.peeking
+            acceptedButtons: Qt.AllButtons
+            onPressed: event => {
+                event.accepted = false;
+                GlobalStates.sidebarRightPeek.pin();
+            }
         }
     }
 
@@ -71,7 +86,7 @@ Scope {
         target: "sidebarRight"
 
         function toggle(): void {
-            GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen;
+            GlobalStates.sidebarRightPeek.click();
         }
 
         function close(): void {
@@ -79,7 +94,7 @@ Scope {
         }
 
         function open(): void {
-            GlobalStates.sidebarRightOpen = true;
+            GlobalStates.sidebarRightPeek.show();
         }
     }
 
@@ -88,7 +103,7 @@ Scope {
         description: "Toggles right sidebar on press"
 
         onPressed: {
-            GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen;
+            GlobalStates.sidebarRightPeek.click();
         }
     }
     GlobalShortcut {
@@ -96,7 +111,7 @@ Scope {
         description: "Opens right sidebar on press"
 
         onPressed: {
-            GlobalStates.sidebarRightOpen = true;
+            GlobalStates.sidebarRightPeek.show();
         }
     }
     GlobalShortcut {

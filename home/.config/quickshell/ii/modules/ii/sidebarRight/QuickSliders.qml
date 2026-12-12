@@ -73,12 +73,9 @@ Rectangle {
             }
             visible: active
             active: Config.options.sidebar.quickSliders.showVolume
-            sourceComponent: QuickSlider {
-                materialSymbol: "volume_up"
-                value: Audio.sink.audio.volume
-                onMoved: {
-                    Audio.sink.audio.volume = value
-                }
+            sourceComponent: AudioSlider {
+                node: Audio.sink
+                materialSymbol: node?.audio?.muted ? "volume_off" : "volume_up"
             }
         }
 
@@ -90,16 +87,27 @@ Rectangle {
             }
             visible: active
             active: Config.options.sidebar.quickSliders.showMic
-            sourceComponent: QuickSlider {
-                materialSymbol: "mic"
-                value: Audio.source.audio.volume
-                onMoved: {
-                    Audio.source.audio.volume = value
-                }
+            sourceComponent: AudioSlider {
+                node: Audio.source
+                materialSymbol: node?.audio?.muted ? "mic_off" : "mic"
             }
         }
     }
 
+    component AudioSlider: QuickSlider {
+        id: audioSlider
+        required property var node
+        property real level: Audio.level(node)
+        Behavior on level {
+            enabled: Appearance.apple && !audioSlider.pressed
+            NumberAnimation { duration: Appearance.reduceMotion ? 0 : Appearance.duration(220); easing.type: Easing.OutCubic }
+        }
+        value: level
+        onMoved: {
+            Audio.setLevel(node, value);
+            value = Qt.binding(() => level);
+        }
+    }
     component QuickSlider: StyledSlider { 
         id: quickSlider
         required property string materialSymbol

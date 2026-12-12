@@ -32,9 +32,9 @@ DialogListItem {
     }
 
     component ActionButton: DialogButton {
-        colBackground: Appearance.colors.colPrimary
-        colBackgroundHover: Appearance.colors.colPrimaryHover
-        colRipple: Appearance.colors.colPrimaryActive
+        colBackground: Appearance.colors.colPrimaryGlass
+        colBackgroundHover: Appearance.colors.colPrimaryGlassHover
+        colRipple: Appearance.colors.colPrimaryGlassActive
         colText: Appearance.colors.colOnPrimary
     }
 

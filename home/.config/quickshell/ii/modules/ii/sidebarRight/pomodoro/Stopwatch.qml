@@ -176,9 +176,9 @@ Item {
                     TimerService.toggleStopwatch()
                 }
 
-                colBackground: TimerService.stopwatchRunning ? (Appearance.apple ? Appearance.colors.colFill : Appearance.colors.colSecondaryContainer) : Appearance.colors.colPrimary 
-                colBackgroundHover: TimerService.stopwatchRunning ? (Appearance.apple ? Appearance.colors.colFillHover : Appearance.colors.colSecondaryContainerHover) : Appearance.colors.colPrimaryHover 
-                colRipple: TimerService.stopwatchRunning ? (Appearance.apple ? Appearance.colors.colFillActive : Appearance.colors.colSecondaryContainerActive) : Appearance.colors.colPrimaryActive 
+                colBackground: TimerService.stopwatchRunning ? (Appearance.apple ? Appearance.colors.colFill : Appearance.colors.colSecondaryContainer) : Appearance.colors.colPrimaryGlass 
+                colBackgroundHover: TimerService.stopwatchRunning ? (Appearance.apple ? Appearance.colors.colFillHover : Appearance.colors.colSecondaryContainerHover) : Appearance.colors.colPrimaryGlassHover 
+                colRipple: TimerService.stopwatchRunning ? (Appearance.apple ? Appearance.colors.colFillActive : Appearance.colors.colSecondaryContainerActive) : Appearance.colors.colPrimaryGlassActive 
 
                 contentItem: StyledText {
                     horizontalAlignment: Text.AlignHCenter

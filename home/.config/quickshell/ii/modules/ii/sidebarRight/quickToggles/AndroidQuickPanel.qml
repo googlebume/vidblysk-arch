@@ -1,166 +1,197 @@
+pragma ComponentBehavior: Bound
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import QtQuick
 import QtQuick.Layouts
-import Quickshell
-import Quickshell.Bluetooth
 
-import qs.modules.ii.sidebarRight.quickToggles.androidStyle
+import qs.modules.ii.sidebarRight.quickToggles.androidStyle // Makes the types there known to the loaders
 
+/**
+ * Quick toggles as tiles on a grid. In the edit mode tiles are dragged: within the grid to reorder them, below the line to
+ * remove them, from there back up to add them. While a tile is held, `draft` is the list as it would be if it was dropped now.
+ * Every tile exists once and flies to its place in `plan`, so nothing is created anew when the order changes.
+ */
 AbstractQuickPanel {
     id: root
     property bool editMode: false
     Layout.fillWidth: true
 
     // Sizes
-    implicitHeight: (editMode ? contentItem.implicitHeight : usedRows.implicitHeight) + root.padding * 2
-    Behavior on implicitHeight {
-        animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
-    }
-    property real spacing: Appearance.apple ? 8 : 6
-    property real padding: Appearance.apple ? 0 : 6
-    readonly property real baseCellWidth: {
-        // This is the wrong calculation, but it looks correct in reality???
-        // (theoretically spacing should be multiplied by 1 column less)
-        const availableWidth = root.width - (root.padding * 2) - (root.spacing * (Appearance.apple ? root.columns - 1 : root.columns))
-        return availableWidth / root.columns
-    }
+    readonly property real spacing: Appearance.apple ? 8 : 6
+    readonly property real padding: Appearance.apple ? 0 : 6
+    readonly property real baseCellWidth: (width - padding * 2 - spacing * (columns - 1)) / columns
     readonly property real baseCellHeight: 56
-
-    // Toggles
-    readonly property list<string> availableToggleTypes: ["network", "bluetooth", "idleInhibitor", "easyEffects", "nightLight", "darkMode", "cloudflareWarp", "gameMode", "screenSnip", "colorPicker", "onScreenKeyboard", "mic", "audio", "notifications", "powerProfile","musicRecognition", "antiFlashbang", "github"]
-    readonly property int columns: Config.options.sidebar.quickToggles.android.columns
-    readonly property list<var> toggles: Config.ready ? Config.options.sidebar.quickToggles.android.toggles : []
-    readonly property list<var> toggleRows: toggleRowsForList(toggles)
-    readonly property list<var> unusedToggles: {
-        const types = availableToggleTypes.filter(type => !toggles.some(toggle => (toggle && toggle.type === type)))
-        return types.map(type => { return { type: type, size: 1 } })
+    readonly property real nameHeight: 18 // Under the tiles that are not in use
+    readonly property real headerHeight: 40 // The line and the hint between the two groups
+    implicitHeight: (editMode ? plan.height : plan.usedHeight) + padding * 2
+    Behavior on implicitHeight {
+        animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
     }
-    readonly property list<var> unusedToggleRows: toggleRowsForList(unusedToggles)
+    property real editProgress: editMode ? 1 : 0
+    Behavior on editProgress {
+        animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
+    }
+    onEditModeChanged: if (!editMode) cancel()
 
-    function toggleRowsForList(togglesList) {
-        var rows = [];
-        var row = [];
-        var totalSize = 0; // Total cols taken in current row
-        for (var i = 0; i < togglesList.length; i++) {
-            if (!togglesList[i]) continue;
-            if (totalSize + togglesList[i].size > columns) {
-                rows.push(row);
-                row = [];
-                totalSize = 0;
+    // Tiles
+    readonly property list<string> availableToggleTypes: ["network", "bluetooth", "idleInhibitor", "easyEffects", "nightLight", "darkMode", "cloudflareWarp", "gameMode", "screenSnip", "colorPicker", "onScreenKeyboard", "mic", "audio", "notifications", "powerProfile", "musicRecognition", "antiFlashbang", "github"]
+    readonly property int columns: Math.max(1, Config.options.sidebar.quickToggles.android.columns)
+    readonly property var saved: { // [{ type, size }]
+        const list = Config.ready ? Config.options.sidebar.quickToggles.android.toggles : [], seen = [], result = [];
+        for (const tile of list) {
+            if (!tile || !availableToggleTypes.includes(tile.type) || seen.includes(tile.type)) continue;
+            seen.push(tile.type);
+            result.push({ type: tile.type, size: Math.max(1, Math.min(2, columns, tile.size)) });
+        }
+        return result;
+    }
+    property var draft: null
+    property string held: "" // Type of the tile that is dragged or resized
+    property int heldSize: 1
+    property bool dragging: false
+    readonly property var arranged: draft ?? saved
+    readonly property var plan: arrange(arranged)
+
+    function arrange(list: var): var { // Where every tile goes: { tiles: { type: { used, index, size, x, y, width } }, usedHeight, height }
+        const tiles = {}, stepX = baseCellWidth + spacing, stepY = baseCellHeight + spacing;
+        let column = 0, row = 0;
+        list.forEach((tile, index) => {
+            if (column + tile.size > columns) {
+                column = 0;
+                row++;
             }
-            row.push(togglesList[i]);
-            totalSize += togglesList[i].size;
-        }
-        if (row.length > 0) {
-            rows.push(row);
-        }
-        return rows;
+            tiles[tile.type] = { used: true, index: index, size: tile.size, x: column * stepX, y: row * stepY, width: stepX * tile.size - spacing };
+            column += tile.size;
+        });
+        const usedHeight = (row + 1) * stepY - spacing, top = usedHeight + headerHeight;
+        const spare = availableToggleTypes.filter(type => !tiles[type]);
+        spare.forEach((type, index) => {
+            tiles[type] = { used: false, index: index, size: 1, x: index % columns * stepX, y: top + Math.floor(index / columns) * (stepY + nameHeight), width: baseCellWidth };
+        });
+        return { tiles: tiles, usedHeight: usedHeight, height: top + Math.max(1, Math.ceil(spare.length / columns)) * (stepY + nameHeight) - spacing };
     }
 
-    Column {
-        id: contentItem
-        anchors {
-            fill: parent
-            margins: root.padding
+    // Changes
+    function save(list: var): void {
+        const text = JSON.stringify(list);
+        if (text !== JSON.stringify(root.saved)) Config.options.sidebar.quickToggles.android.toggles = JSON.parse(text);
+    }
+    function add(type: string): void {
+        if (!plan.tiles[type].used) save([...arranged, { type: type, size: 1 }]);
+    }
+    function remove(type: string): void {
+        save(arranged.filter(tile => tile.type !== type));
+    }
+    function resize(type: string, size: int): void {
+        save(resized(type, size));
+    }
+    function resized(type: string, size: int): var {
+        return arranged.map(tile => tile.type === type ? { type: type, size: Math.max(1, Math.min(2, columns, size)) } : tile);
+    }
+    function moveBy(type: string, offset: int): void {
+        const from = plan.tiles[type].index, to = from + offset, list = [...arranged];
+        if (!plan.tiles[type].used || to < 0 || to >= list.length) return;
+        list.splice(to, 0, list.splice(from, 1)[0]);
+        save(list);
+    }
+
+    function hold(type: string, drag: bool): void {
+        heldSize = plan.tiles[type].size;
+        draft = [...saved];
+        held = type;
+        dragging = drag;
+    }
+    function dragTo(center: point): void { // The held tile goes where its place would be nearest to it
+        const rest = draft.filter(tile => tile.type !== held), now = draft.findIndex(tile => tile.type === held);
+        if (center.y > plan.usedHeight + headerHeight / 2) {
+            if (now >= 0) draft = rest;
+            return;
         }
-        spacing: 12
-        
-        Column {
-            id: usedRows
-            spacing: root.spacing
-
-            Repeater {
-                id: usedRowsRepeater
-                model: ScriptModel {
-                    values: Array(root.toggleRows.length)
-                }
-                delegate: ButtonGroup {
-                    id: toggleRow
-                    required property int index
-                    property var modelData: root.toggleRows[index]
-                    property int startingIndex: {
-                        const rows = root.toggleRows;
-                        let sum = 0;
-                        for (let i = 0; i < index; i++) {
-                            sum += rows[i].length;
-                        }
-                        return sum;
-                    }
-                    spacing: root.spacing
-                    width: contentWidth - (Appearance.apple ? root.spacing : 0) // contentWidth counts the Repeater as a button
-
-                    Repeater {
-                        model: ScriptModel {
-                            values: toggleRow?.modelData ?? []
-                            objectProp: "type"
-                        }
-                        delegate: AndroidToggleDelegateChooser {
-                            startingIndex: toggleRow.startingIndex
-                            editMode: root.editMode
-                            baseCellWidth: root.baseCellWidth
-                            baseCellHeight: root.baseCellHeight
-                            spacing: root.spacing
-                            onOpenAudioOutputDialog: root.openAudioOutputDialog()
-                            onOpenAudioInputDialog: root.openAudioInputDialog()
-                            onOpenBluetoothDialog: root.openBluetoothDialog()
-                            onOpenNightLightDialog: root.openNightLightDialog()
-                            onOpenWifiDialog: root.openWifiDialog()
-                            onOpenGitHubDialog: root.openGitHubDialog()
-                        }
-                    }
-                }
-            }
+        let best = null;
+        for (let i = 0; i <= rest.length; i++) {
+            const list = [...rest.slice(0, i), { type: held, size: heldSize }, ...rest.slice(i)], place = arrange(list).tiles[held];
+            const distance = Math.hypot(place.x + place.width / 2 - center.x, place.y + baseCellHeight / 2 - center.y) - (i === now ? 12 : 0); // No flicker halfway
+            if (!best || distance < best.distance) best = { index: i, list: list, distance: distance };
         }
+        if (best.index !== now) draft = best.list;
+    }
+    function drop(): void {
+        const list = draft;
+        held = "";
+        dragging = false;
+        if (list) save(list);
+        draft = null;
+    }
+    function cancel(): void {
+        held = "";
+        dragging = false;
+        draft = null;
+    }
 
-        FadeLoader {
-            shown: root.editMode
-            anchors {
-                left: parent.left
-                right: parent.right
-                leftMargin: Appearance.apple ? 0 : root.baseCellHeight / 2
-                rightMargin: Appearance.apple ? 0 : root.baseCellHeight / 2
-            }
-            sourceComponent: Rectangle {
-                implicitHeight: 1
+    Item {
+        id: tileArea
+        anchors.fill: parent
+        anchors.margins: root.padding
+
+        Column { // Between the tiles in use and the others
+            visible: opacity > 0
+            opacity: root.editProgress
+            width: parent.width
+            y: root.plan.usedHeight + 10
+            spacing: 6
+            Rectangle {
+                width: parent.width
+                height: 1
                 color: Appearance.apple ? Appearance.colors.colSeparator : Appearance.colors.colOutlineVariant
             }
+            StyledText {
+                width: parent.width
+                elide: Text.ElideRight
+                font.pixelSize: Appearance.font.pixelSize.smaller
+                color: Appearance.colors.colSubtext
+                text: root.dragging ? (root.plan.tiles[root.held]?.used ? Translation.tr("Drag below the line to remove") : Translation.tr("Drag above the line to add"))
+                    : Translation.tr("Drag tiles to add, move or remove them")
+            }
         }
 
-        FadeLoader {
-            shown: root.editMode
-            sourceComponent: Column {
-                id: unusedRows
-                spacing: root.spacing
+        Rectangle { // Where the dragged tile will land
+            readonly property var place: root.plan.tiles[root.held] ?? null
+            visible: root.dragging && place !== null
+            x: place?.x ?? 0
+            y: place?.y ?? 0
+            width: place?.width ?? 0
+            height: root.baseCellHeight
+            radius: height / 2
+            color: Appearance.colors.colFill
+            border.width: 1
+            border.color: Appearance.colors.colSeparator
+        }
 
-                Repeater {
-                    model: ScriptModel {
-                        values: Array(root.unusedToggleRows.length)
-                    }
-                    delegate: ButtonGroup {
-                        id: unusedToggleRow
-                        required property int index
-                        property var modelData: root.unusedToggleRows[index]
-                        spacing: root.spacing
-                        width: contentWidth - (Appearance.apple ? root.spacing : 0)
-
-                        Repeater {
-                            model: ScriptModel {
-                                values: unusedToggleRow?.modelData ?? []
-                                objectProp: "type"
-                            }
-                            delegate: AndroidToggleDelegateChooser {
-                                startingIndex: -1
-                                editMode: root.editMode
-                                baseCellWidth: root.baseCellWidth
-                                baseCellHeight: root.baseCellHeight
-                                spacing: root.spacing
-                            }
-                        }
-                    }
+        Repeater { // The model never changes: a tile is loaded once it is needed and stays the same object while it moves
+            model: root.availableToggleTypes
+            Loader {
+                id: loader
+                required property string modelData
+                readonly property bool needed: root.editProgress > 0 || root.saved.some(tile => tile.type === modelData)
+                readonly property string file: modelData === "notifications" ? "AndroidNotificationToggle" : modelData === "musicRecognition" ? "AndroidMusicRecognition" : modelData === "github" ? "AndroidGitHubToggle"
+                    : `Android${modelData[0].toUpperCase()}${modelData.slice(1)}Toggle`
+                readonly property var menus: ({
+                    antiFlashbang: root.openNightLightDialog, nightLight: root.openNightLightDialog, audio: root.openAudioOutputDialog, mic: root.openAudioInputDialog,
+                    bluetooth: root.openBluetoothDialog, network: root.openWifiDialog, github: root.openGitHubDialog
+                })
+                function update(): void {
+                    if (needed) setSource(`androidStyle/${file}.qml`, { panel: root, type: modelData });
+                    else source = "";
+                }
+                onNeededChanged: update()
+                Component.onCompleted: update()
+                onLoaded: {
+                    item.parent = tileArea; // Next to the other tiles: their stacking and the press effect depend on it
+                    if (menus[modelData]) item.openMenu.connect(menus[modelData]);
                 }
             }
         }
     }
+    readonly property Item canvas: tileArea
 }

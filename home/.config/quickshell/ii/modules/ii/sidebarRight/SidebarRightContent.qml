@@ -40,6 +40,7 @@ Item {
                 root.showBluetoothDialog = false;
                 root.showAudioOutputDialog = false;
                 root.showAudioInputDialog = false;
+                root.editMode = false;
             }
         }
     }
@@ -56,7 +57,7 @@ Item {
         anchors.fill: parent
         implicitHeight: parent.height - Appearance.sizes.hyprlandGapsOut * 2
         implicitWidth: sidebarWidth - Appearance.sizes.hyprlandGapsOut * 2
-        color: Appearance.colors.colLayer0
+        color: Appearance.glass.rightSidebar.color
         border.width: 1
         border.color: Appearance.colors.colLayer0Border
         radius: Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 1
@@ -102,6 +103,8 @@ Item {
             }
 
             CenterWidgetGroup {
+                opacity: height < 60 ? 0 : 1 // No room for it, e.g. while the toggles are edited on a small screen
+                enabled: opacity > 0
                 Layout.alignment: Qt.AlignHCenter
                 Layout.fillHeight: true
                 Layout.fillWidth: true
@@ -196,6 +199,7 @@ Item {
     component LoaderedQuickPanelImplementation: Loader {
         id: quickPanelImplLoader
         required property string styleName
+        z: root.editMode ? 1 : 0 // A dragged tile stays above the rest
         Layout.alignment: item?.Layout.alignment ?? Qt.AlignHCenter
         Layout.fillWidth: item?.Layout.fillWidth ?? false
         visible: active
@@ -282,7 +286,7 @@ Item {
                 buttonIcon: "edit"
                 onClicked: root.editMode = !root.editMode
                 StyledToolTip {
-                    text: Translation.tr("Edit quick toggles") + (root.editMode ? Translation.tr("\nLMB to enable/disable\nRMB to toggle size\nScroll to swap position") : "")
+                    text: Translation.tr("Edit quick toggles") + (root.editMode ? "\n" + Translation.tr("Drag tiles to add, move or remove them") + "\n" + Translation.tr("Drag the right edge of a tile to resize it") : "")
                 }
             }
             SystemButton {

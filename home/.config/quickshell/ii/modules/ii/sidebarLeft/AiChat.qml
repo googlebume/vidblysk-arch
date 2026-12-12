@@ -349,6 +349,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
 
             ScrollEdgeFade {
                 z: 1
+                transparency: Appearance.glass.leftSidebar.transparency
                 target: messageListView
                 vertical: true
             }
@@ -533,53 +534,29 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                                 return;
                             } else if (messageInputField.text.startsWith(`${root.commandPrefix}model`)) {
                                 root.suggestionQuery = messageInputField.text.split(" ")[1] ?? "";
-                                const modelResults = Fuzzy.go(root.suggestionQuery, Ai.modelList.map(model => {
-                                    return {
-                                        name: Fuzzy.prepare(model),
-                                        obj: model
-                                    };
-                                }), {
-                                    all: true,
-                                    key: "name"
-                                });
+                                const modelResults = Fuzzy.strings(root.suggestionQuery, Ai.modelList, Config.options.search.sloppy);
                                 root.suggestionList = modelResults.map(model => {
                                     return {
-                                        name: `${messageInputField.text.trim().split(" ").length == 1 ? (root.commandPrefix + "model ") : ""}${model.target}`,
-                                        displayName: `${Ai.models[model.target].name}`,
-                                        description: `${Ai.models[model.target].description}`
+                                        name: `${messageInputField.text.trim().split(" ").length == 1 ? (root.commandPrefix + "model ") : ""}${model}`,
+                                        displayName: `${Ai.models[model].name}`,
+                                        description: `${Ai.models[model].description}`
                                     };
                                 });
                             } else if (messageInputField.text.startsWith(`${root.commandPrefix}prompt`)) {
                                 root.suggestionQuery = messageInputField.text.split(" ")[1] ?? "";
-                                const promptFileResults = Fuzzy.go(root.suggestionQuery, Ai.promptFiles.map(file => {
-                                    return {
-                                        name: Fuzzy.prepare(file),
-                                        obj: file
-                                    };
-                                }), {
-                                    all: true,
-                                    key: "name"
-                                });
+                                const promptFileResults = Fuzzy.strings(root.suggestionQuery, Ai.promptFiles, Config.options.search.sloppy);
                                 root.suggestionList = promptFileResults.map(file => {
                                     return {
-                                        name: `${messageInputField.text.trim().split(" ").length == 1 ? (root.commandPrefix + "prompt ") : ""}${file.target}`,
-                                        displayName: `${FileUtils.trimFileExt(FileUtils.fileNameForPath(file.target))}`,
-                                        description: Translation.tr("Load prompt from %1").arg(file.target)
+                                        name: `${messageInputField.text.trim().split(" ").length == 1 ? (root.commandPrefix + "prompt ") : ""}${file}`,
+                                        displayName: `${FileUtils.trimFileExt(FileUtils.fileNameForPath(file))}`,
+                                        description: Translation.tr("Load prompt from %1").arg(file)
                                     };
                                 });
                             } else if (messageInputField.text.startsWith(`${root.commandPrefix}save`)) {
                                 root.suggestionQuery = messageInputField.text.split(" ")[1] ?? "";
-                                const promptFileResults = Fuzzy.go(root.suggestionQuery, Ai.savedChats.map(file => {
-                                    return {
-                                        name: Fuzzy.prepare(file),
-                                        obj: file
-                                    };
-                                }), {
-                                    all: true,
-                                    key: "name"
-                                });
+                                const promptFileResults = Fuzzy.strings(root.suggestionQuery, Ai.savedChats, Config.options.search.sloppy);
                                 root.suggestionList = promptFileResults.map(file => {
-                                    const chatName = FileUtils.trimFileExt(FileUtils.fileNameForPath(file.target)).trim();
+                                    const chatName = FileUtils.trimFileExt(FileUtils.fileNameForPath(file)).trim();
                                     return {
                                         name: `${messageInputField.text.trim().split(" ").length == 1 ? (root.commandPrefix + "save ") : ""}${chatName}`,
                                         displayName: `${chatName}`,
@@ -588,45 +565,31 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                                 });
                             } else if (messageInputField.text.startsWith(`${root.commandPrefix}load`)) {
                                 root.suggestionQuery = messageInputField.text.split(" ")[1] ?? "";
-                                const promptFileResults = Fuzzy.go(root.suggestionQuery, Ai.savedChats.map(file => {
-                                    return {
-                                        name: Fuzzy.prepare(file),
-                                        obj: file
-                                    };
-                                }), {
-                                    all: true,
-                                    key: "name"
-                                });
+                                const promptFileResults = Fuzzy.strings(root.suggestionQuery, Ai.savedChats, Config.options.search.sloppy);
                                 root.suggestionList = promptFileResults.map(file => {
-                                    const chatName = FileUtils.trimFileExt(FileUtils.fileNameForPath(file.target)).trim();
+                                    const chatName = FileUtils.trimFileExt(FileUtils.fileNameForPath(file)).trim();
                                     return {
                                         name: `${messageInputField.text.trim().split(" ").length == 1 ? (root.commandPrefix + "load ") : ""}${chatName}`,
                                         displayName: `${chatName}`,
-                                        description: Translation.tr(`Load chat from %1`).arg(file.target)
+                                        description: Translation.tr(`Load chat from %1`).arg(file)
                                     };
                                 });
                             } else if (messageInputField.text.startsWith(`${root.commandPrefix}tool`)) {
                                 root.suggestionQuery = messageInputField.text.split(" ")[1] ?? "";
-                                const toolResults = Fuzzy.go(root.suggestionQuery, Ai.availableTools.map(tool => {
+                                const toolResults = Fuzzy.strings(root.suggestionQuery, Ai.availableTools, Config.options.search.sloppy);
+                                root.suggestionList = toolResults.map(toolName => {
                                     return {
-                                        name: Fuzzy.prepare(tool),
-                                        obj: tool
-                                    };
-                                }), {
-                                    all: true,
-                                    key: "name"
-                                });
-                                root.suggestionList = toolResults.map(tool => {
-                                    const toolName = tool.target;
-                                    return {
-                                        name: `${messageInputField.text.trim().split(" ").length == 1 ? (root.commandPrefix + "tool ") : ""}${tool.target}`,
+                                        name: `${messageInputField.text.trim().split(" ").length == 1 ? (root.commandPrefix + "tool ") : ""}${toolName}`,
                                         displayName: toolName,
                                         description: Ai.toolDescriptions[toolName]
                                     };
                                 });
                             } else if (messageInputField.text.startsWith(root.commandPrefix)) {
                                 root.suggestionQuery = messageInputField.text;
-                                root.suggestionList = root.allCommands.filter(cmd => cmd.name.startsWith(messageInputField.text.substring(1))).map(cmd => {
+                                const typedCommand = messageInputField.text.substring(1);
+                                let commands = root.allCommands.filter(cmd => cmd.name.startsWith(typedCommand));
+                                if (commands.length === 0 && Config.options.search.sloppy) commands = Levendist.search(root.allCommands, typedCommand, cmd => cmd.name);
+                                root.suggestionList = commands.map(cmd => {
                                     return {
                                         name: `${root.commandPrefix}${cmd.name}`,
                                         description: `${cmd.description}`

@@ -74,7 +74,7 @@ Scope { // Scope
             Rectangle {
                 id: cheatsheetBackground
                 anchors.centerIn: parent
-                color: Appearance.colors.colLayer0
+                color: Appearance.glass.cheatsheet.color
                 border.width: 1
                 border.color: Appearance.colors.colLayer0Border
                 radius: Appearance.apple ? Appearance.rounding.verylarge : Appearance.rounding.windowRounding

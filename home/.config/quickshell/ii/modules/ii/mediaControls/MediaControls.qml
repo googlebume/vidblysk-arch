@@ -24,6 +24,21 @@ Scope {
     property real popupRounding: Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 1
     property list<real> visualizerPoints: []
 
+    // Where the hovered item was when the popup opened, so it stays put when the title changes
+    property var peekScreen: null
+    property real peekCenter: -1
+    readonly property real center: peekCenter >= 0 ? peekCenter : GlobalStates.mediaControlsCenter
+    readonly property HoverPeek peek: GlobalStates.mediaControlsPeek
+
+    Connections {
+        target: root.peek
+        function onTargetChanged() {
+            if (!root.peek.active || !root.peek.target) return;
+            root.peekScreen = root.peek.target.screen;
+            root.peekCenter = root.peek.target.center;
+        }
+    }
+
     function filterDuplicatePlayers(players) {
         let filtered = [];
         let used = new Set();
@@ -75,14 +90,15 @@ Scope {
         id: mediaControlsLoader
         active: GlobalStates.mediaControlsOpen
         onActiveChanged: {
-            if (!mediaControlsLoader.active && root.realPlayers.length === 0) {
-                GlobalStates.mediaControlsOpen = false;
-            }
+            if (mediaControlsLoader.active) return;
+            root.peekScreen = null;
+            root.peekCenter = -1;
         }
 
         sourceComponent: PanelWindow {
             id: panelWindow
             visible: true
+            screen: root.peekScreen // null: the compositor picks the focused one
 
             exclusionMode: ExclusionMode.Ignore
             exclusiveZone: 0
@@ -101,7 +117,7 @@ Scope {
                 top: Config.options.bar.vertical ? ((panelWindow.screen.height / 2) - widgetHeight * 1.5) : Appearance.sizes.barHeight
                 bottom: Appearance.sizes.barHeight
                 left: Config.options.bar.vertical ? Appearance.sizes.barHeight :
-                    GlobalStates.mediaControlsCenter >= 0 ? Math.max(0, Math.min(panelWindow.screen.width - widgetWidth, GlobalStates.mediaControlsCenter - widgetWidth / 2)) : ((panelWindow.screen.width / 2) - (osdWidth / 2) - widgetWidth)
+                    root.center >= 0 ? Math.max(0, Math.min(panelWindow.screen.width - widgetWidth, root.center - widgetWidth / 2)) : ((panelWindow.screen.width / 2) - (osdWidth / 2) - widgetWidth)
                 right: Appearance.sizes.barHeight
             }
 
@@ -109,12 +125,13 @@ Scope {
                 item: playerColumnLayout
             }
 
-            Component.onCompleted: {
-                GlobalFocusGrab.addDismissable(panelWindow);
+            readonly property bool peeking: root.peek.active
+            function updateGrab() {
+                GlobalFocusGrab.update(panelWindow, GlobalStates.mediaControlsOpen, peeking);
             }
-            Component.onDestruction: {
-                GlobalFocusGrab.removeDismissable(panelWindow);
-            }
+            onPeekingChanged: updateGrab()
+            Component.onCompleted: updateGrab()
+            Component.onDestruction: GlobalFocusGrab.update(panelWindow, false, false)
             Connections {
                 target: GlobalFocusGrab
                 function onDismissed() {
@@ -126,6 +143,10 @@ Scope {
                 id: playerColumnLayout
                 anchors.fill: parent
                 spacing: -Appearance.sizes.elevationMargin // Shadow overlap okay
+
+                HoverHandler { // Stays hovered while a slider is dragged out of the popup
+                    onHoveredChanged: root.peek.inPanel = hovered
+                }
 
                 Repeater {
                     model: ScriptModel {
@@ -178,7 +199,7 @@ Scope {
                     Rectangle {
                         id: placeholderBackground
                         anchors.centerIn: parent
-                        color: Appearance.colors.colLayer0
+                        color: Appearance.glass.mediaControls.color
                         radius: root.popupRounding
                         border.width: Appearance.apple ? 1 : 0
                         border.color: Appearance.colors.colLayer0Border
@@ -216,17 +237,17 @@ Scope {
         target: "mediaControls"
 
         function toggle(): void {
-            mediaControlsLoader.active = !mediaControlsLoader.active;
-            if (mediaControlsLoader.active)
+            root.peek.click();
+            if (GlobalStates.mediaControlsOpen)
                 Notifications.timeoutAll();
         }
 
         function close(): void {
-            mediaControlsLoader.active = false;
+            GlobalStates.mediaControlsOpen = false;
         }
 
         function open(): void {
-            mediaControlsLoader.active = true;
+            root.peek.show();
             Notifications.timeoutAll();
         }
     }
@@ -236,7 +257,7 @@ Scope {
         description: "Toggles media controls on press"
 
         onPressed: {
-            GlobalStates.mediaControlsOpen = !GlobalStates.mediaControlsOpen;
+            root.peek.click();
         }
     }
     GlobalShortcut {
@@ -244,7 +265,7 @@ Scope {
         description: "Opens media controls on press"
 
         onPressed: {
-            GlobalStates.mediaControlsOpen = true;
+            root.peek.show();
         }
     }
     GlobalShortcut {

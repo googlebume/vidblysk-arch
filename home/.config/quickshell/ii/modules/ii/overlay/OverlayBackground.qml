@@ -6,5 +6,5 @@ Rectangle {
     id: contentItem
     anchors.fill: parent
     color: !Appearance.apple ? Appearance.m3colors.m3surfaceContainer :
-        GlobalStates.overlayOpen ? Appearance.colors.colLayer1 : Appearance.colors.colLayer0 // Pinned widgets lose their frame, so this becomes the glass
+        GlobalStates.overlayOpen ? Appearance.colors.colLayer1 : Appearance.glass.overlay.color // Pinned widgets lose their frame, so this becomes the glass
 }

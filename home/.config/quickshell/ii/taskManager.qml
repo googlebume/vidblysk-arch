@@ -36,7 +36,7 @@ ApplicationWindow {
     readonly property list<string> vital: ["Hyprland", "qs", "quickshell", ".quickshell-wrapped", "systemd", "dbus-broker", "dbus-broker-launch", "dbus-daemon", "Xwayland", "pipewire", "wireplumber"]
 
     visible: true
-    title: "Моніторинг системи"
+    title: Translation.tr("System monitor")
     width: 1000
     height: 760
     minimumWidth: 720
@@ -49,7 +49,7 @@ ApplicationWindow {
     IpcHandler { // See scripts/task_manager.sh
         target: "taskManager"
         function focus(): void {
-            Hyprland.dispatch(`hl.dsp.focus({ window = "title:^Моніторинг системи$" })`);
+            Hyprland.dispatch(`hl.dsp.focus({ window = "title:^${root.title}$" })`);
         }
     }
 
@@ -62,7 +62,7 @@ ApplicationWindow {
             onRead: line => {
                 const data = JSON.parse(line);
                 if (data.failed) {
-                    root.error = "Бракує прав, щоб завершити цей процес";
+                    root.error = Translation.tr("No permission to quit this process");
                     return;
                 }
                 root.system = data;
@@ -94,16 +94,19 @@ ApplicationWindow {
         } else {
             rows = processes.map(p => Object.assign({ key: `${p.pid}/${p.start}`, members: [[p.pid, p.start]] }, p));
         }
-        if (query) rows = rows.filter(r => r.name.toLowerCase().includes(query) || r.args.toLowerCase().includes(query) || String(r.pid) === query);
+        if (query) {
+            const found = rows.filter(r => r.name.toLowerCase().includes(query) || r.args.toLowerCase().includes(query) || String(r.pid) === query);
+            rows = found.length === 0 && Config.options.search.sloppy ? Levendist.search(rows, query, r => r.name) : found;
+        }
         const value = key === "pid" && grouped ? (r => r.members.length) : (r => r[key]);
         const sign = ascending ? 1 : -1;
         return rows.sort((a, b) => sign * (typeof value(a) === "string" ? value(a).localeCompare(value(b)) : value(a) - value(b)) || a.name.localeCompare(b.name) || a.pid - b.pid);
     }
     function number(value: real, digits: int): string {
-        return value.toFixed(digits).replace(".", ",");
+        return value.toFixed(digits).replace(".", Qt.locale(Translation.languageCode).decimalPoint);
     }
     function bytes(value: real): string {
-        const units = ["Б", "КБ", "МБ", "ГБ", "ТБ"];
+        const units = [Translation.tr("B"), Translation.tr("KB"), Translation.tr("MB"), Translation.tr("GB"), Translation.tr("TB")];
         let i = 0;
         while (value >= 1000 && i < units.length - 1) {
             value /= 1024;
@@ -113,7 +116,7 @@ ApplicationWindow {
     }
     function uptime(seconds: int): string {
         const d = Math.floor(seconds / 86400), h = Math.floor(seconds / 3600) % 24, m = Math.floor(seconds / 60) % 60;
-        return (d ? `${d} д ` : "") + (d || h ? `${h} год ` : "") + `${m} хв`;
+        return (d ? Translation.tr("%1 d").arg(d) + " " : "") + (d || h ? Translation.tr("%1 h").arg(h) + " " : "") + Translation.tr("%1 min").arg(m);
     }
     function select(step: int): void {
         const index = root.rows.findIndex(row => row.key === root.selectedKey);
@@ -253,7 +256,7 @@ ApplicationWindow {
                 root.ascending = key === "name" || key === "user";
             }
         }
-        Accessible.name: `Впорядкувати: ${text}`
+        Accessible.name: Translation.tr("Sort by: %1").arg(text)
         contentItem: RowLayout {
             layoutDirection: cell.alignRight ? Qt.RightToLeft : Qt.LeftToRight
             spacing: 2
@@ -300,13 +303,13 @@ ApplicationWindow {
                 }
                 Caption {
                     Layout.fillWidth: true
-                    text: root.system ? `Працює ${root.uptime(root.system.uptime)}` : "Збираю дані…"
+                    text: root.system ? Translation.tr("Up for %1").arg(root.uptime(root.system.uptime)) : Translation.tr("Collecting data…")
                 }
             }
             ConfigSelectionArray {
                 Layout.fillWidth: false
                 Layout.preferredWidth: implicitWidth
-                options: [{ displayName: "Програми", value: true }, { displayName: "Процеси", value: false }]
+                options: [{ displayName: Translation.tr("Apps"), value: true }, { displayName: Translation.tr("Processes"), value: false }]
                 currentValue: root.grouped
                 onSelected: value => root.grouped = value
             }
@@ -317,7 +320,7 @@ ApplicationWindow {
                 Layout.fillHeight: false
                 implicitHeight: 34
                 implicitWidth: 170
-                placeholderText: "Пошук"
+                placeholderText: Translation.tr("Search")
                 Keys.onEscapePressed: clear()
                 Keys.onDownPressed: {
                     table.forceActiveFocus();
@@ -326,7 +329,7 @@ ApplicationWindow {
             }
             DialogButton {
                 enabled: root.selectedRow !== null && root.selectedRow.mine
-                buttonText: "Завершити"
+                buttonText: Translation.tr("Quit")
                 onClicked: confirm.ask()
             }
         }
@@ -337,37 +340,37 @@ ApplicationWindow {
             rowSpacing: 10
             Card {
                 icon: "planner_review"
-                title: "Процесор"
+                title: Translation.tr("Processor")
                 tint: root.accents.blue[root.shade]
                 value: `${Math.round((root.system?.cpu ?? 0) * 100)}%`
                 values: root.history.cpu
                 Legend {
-                    label: "Температура"
-                    value: root.system?.temperature ? `${root.system.temperature} °C` : "невідома"
+                    label: Translation.tr("Temperature")
+                    value: root.system?.temperature ? `${root.system.temperature} °C` : Translation.tr("unknown")
                 }
                 Legend {
-                    label: "Середнє навантаження"
+                    label: Translation.tr("Load average")
                     value: root.system ? root.system.load.slice(0, 2).map(v => root.number(v, 1)).join(" / ") : ""
                 }
             }
             Card {
                 icon: "memory"
-                title: "Пам'ять"
+                title: Translation.tr("Memory")
                 tint: root.accents.green[root.shade]
                 value: `${Math.round((root.history.memory[root.history.memory.length - 1] ?? 0) * 100)}%`
                 values: root.history.memory
                 Legend {
-                    label: "Зайнято"
-                    value: root.system ? `${root.bytes(root.system.memory.used)} з ${root.bytes(root.system.memory.total)}` : ""
+                    label: Translation.tr("Used")
+                    value: root.system ? Translation.tr("%1 of %2").arg(root.bytes(root.system.memory.used)).arg(root.bytes(root.system.memory.total)) : ""
                 }
                 Legend {
-                    label: "Файл підкачки"
+                    label: Translation.tr("Swap")
                     value: root.bytes(root.system?.memory.swapUsed ?? 0)
                 }
             }
             Card {
                 icon: "swap_vert"
-                title: "Мережа"
+                title: Translation.tr("Network")
                 tint: root.accents.purple[root.shade]
                 tint2: root.accents.pink[root.shade]
                 values: root.history.down
@@ -375,18 +378,18 @@ ApplicationWindow {
                 scaleMax: Math.max(10240, ...root.history.down, ...root.history.up) * 1.1
                 Legend {
                     tint: root.accents.purple[root.shade]
-                    label: "Завантаження"
-                    value: `${root.bytes(root.system?.network[0] ?? 0)}/с`
+                    label: Translation.tr("Received")
+                    value: Translation.tr("%1/s").arg(root.bytes(root.system?.network[0] ?? 0))
                 }
                 Legend {
                     tint: root.accents.pink[root.shade]
-                    label: "Відвантаження"
-                    value: `${root.bytes(root.system?.network[1] ?? 0)}/с`
+                    label: Translation.tr("Sent")
+                    value: Translation.tr("%1/s").arg(root.bytes(root.system?.network[1] ?? 0))
                 }
             }
             Card {
                 icon: "hard_drive"
-                title: "Диск"
+                title: Translation.tr("Disk")
                 tint: root.accents.orange[root.shade]
                 tint2: root.accents.red[root.shade]
                 value: root.system ? `${Math.round(root.system.space[0] / root.system.space[1] * 100)}%` : ""
@@ -395,13 +398,13 @@ ApplicationWindow {
                 scaleMax: Math.max(102400, ...root.history.read, ...root.history.write) * 1.1
                 Legend {
                     tint: root.accents.orange[root.shade]
-                    label: "Читання"
-                    value: `${root.bytes(root.system?.disk[0] ?? 0)}/с`
+                    label: Translation.tr("Read")
+                    value: Translation.tr("%1/s").arg(root.bytes(root.system?.disk[0] ?? 0))
                 }
                 Legend {
                     tint: root.accents.red[root.shade]
-                    label: "Запис"
-                    value: `${root.bytes(root.system?.disk[1] ?? 0)}/с`
+                    label: Translation.tr("Write")
+                    value: Translation.tr("%1/s").arg(root.bytes(root.system?.disk[1] ?? 0))
                 }
             }
         }
@@ -410,7 +413,7 @@ ApplicationWindow {
             spacing: 4
             Caption {
                 Layout.rightMargin: 6
-                text: "Ядра"
+                text: Translation.tr("Cores")
             }
             Repeater {
                 model: root.system?.cores.length ?? 0
@@ -456,13 +459,13 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     key: "name"
                     alignRight: false
-                    text: root.grouped ? "Програма" : "Процес"
+                    text: root.grouped ? Translation.tr("App") : Translation.tr("Process")
                 }
-                HeaderCell { implicitWidth: root.columns.cpu; key: "cpu"; text: "% ЦП" }
-                HeaderCell { implicitWidth: root.columns.memory; key: "memory"; text: "Пам'ять" }
-                HeaderCell { implicitWidth: root.columns.threads; key: "threads"; text: "Потоки" }
-                HeaderCell { implicitWidth: root.columns.pid; key: "pid"; text: root.grouped ? "Процеси" : "PID" }
-                HeaderCell { implicitWidth: root.columns.user; key: "user"; text: "Користувач" }
+                HeaderCell { implicitWidth: root.columns.cpu; key: "cpu"; text: Translation.tr("% CPU") }
+                HeaderCell { implicitWidth: root.columns.memory; key: "memory"; text: Translation.tr("Memory") }
+                HeaderCell { implicitWidth: root.columns.threads; key: "threads"; text: Translation.tr("Threads") }
+                HeaderCell { implicitWidth: root.columns.pid; key: "pid"; text: root.grouped ? Translation.tr("Processes") : "PID" }
+                HeaderCell { implicitWidth: root.columns.user; key: "user"; text: Translation.tr("User") }
             }
             Rectangle {
                 anchors.top: tableHeader.bottom
@@ -491,7 +494,7 @@ ApplicationWindow {
                 Keys.onDownPressed: root.select(1)
                 Keys.onDeletePressed: if (root.selectedRow?.mine) confirm.ask()
                 Accessible.role: Accessible.Table
-                Accessible.name: "Процеси"
+                Accessible.name: Translation.tr("Processes")
                 model: root.rows.length // By index, so an update keeps the delegates and the scroll position
                 delegate: Rectangle {
                     id: row
@@ -505,7 +508,7 @@ ApplicationWindow {
                     radius: 6
                     color: emphasized ? Appearance.colors.colPrimary : selected ? Appearance.colors.colFillActive : index % 2 ? ColorUtils.applyAlpha(Appearance.colors.colOnSurface, 0.03) : "transparent"
                     Accessible.role: Accessible.Row
-                    Accessible.name: `${modelData.name}, ${Math.round(modelData.cpu)}% процесора, ${root.bytes(modelData.memory)}`
+                    Accessible.name: Translation.tr("%1, %2% of the processor, %3").arg(modelData.name).arg(Math.round(modelData.cpu)).arg(root.bytes(modelData.memory))
                     Accessible.selected: selected
 
                     component Value: StyledText {
@@ -562,7 +565,7 @@ ApplicationWindow {
             StyledText {
                 anchors.centerIn: parent
                 visible: root.system !== null && root.rows.length === 0
-                text: "Нічого не знайдено"
+                text: Translation.tr("Nothing found")
                 color: Appearance.colors.colSubtext
             }
         }
@@ -570,8 +573,8 @@ ApplicationWindow {
             Layout.fillWidth: true
             color: root.error ? Appearance.colors.colError : Appearance.colors.colSubtext
             text: root.error ? root.error
-                : root.selectedRow && !root.selectedRow.mine ? "Це системний процес, завершити його звідси не можна"
-                : `Процесів: ${root.system?.processes.length ?? 0}. У стовпці ЦП 100% означає одне повністю зайняте ядро.`
+                : root.selectedRow && !root.selectedRow.mine ? Translation.tr("This is a system process, it can't be quit from here")
+                : Translation.tr("Processes: %1. In the CPU column, 100% means one fully busy core.").arg(root.system?.processes.length ?? 0)
         }
     }
 
@@ -610,7 +613,7 @@ ApplicationWindow {
         }
 
         WindowDialogTitle {
-            text: `Завершити «${confirm.target?.name ?? ""}»?`
+            text: Translation.tr("Quit “%1”?").arg(confirm.target?.name ?? "")
         }
         StyledText {
             Layout.fillWidth: true
@@ -618,24 +621,24 @@ ApplicationWindow {
             wrapMode: Text.WordWrap
             verticalAlignment: Appearance.apple ? Text.AlignTop : Text.AlignVCenter
             color: Appearance.colors.colSubtext
-            text: root.vital.includes(confirm.target?.name ?? "") ? "Це частина системи. Без неї оболонка або весь сеанс може закритися, а незбережені дані зникнуть."
-                : (confirm.target?.members.length ?? 1) > 1 ? `Закриються всі процеси програми: ${confirm.target.members.length}. Незбережені дані можуть зникнути.`
-                : "Незбережені дані можуть зникнути. Примусове завершення потрібне, лише якщо програма не відповідає."
+            text: root.vital.includes(confirm.target?.name ?? "") ? Translation.tr("This is part of the system. Without it the shell or the whole session may close, and unsaved data will be lost.")
+                : (confirm.target?.members.length ?? 1) > 1 ? Translation.tr("All processes of the app will close: %1. Unsaved data may be lost.").arg(confirm.target.members.length)
+                : Translation.tr("Unsaved data may be lost. Force quit only if the app doesn't respond.")
         }
         RowLayout {
             spacing: 6
             DialogButton {
-                buttonText: "Примусово"
+                buttonText: Translation.tr("Force quit")
                 onClicked: confirm.finish("KILL")
             }
             Item { Layout.fillWidth: true }
             DialogButton {
-                buttonText: "Скасувати"
+                buttonText: Translation.tr("Cancel")
                 onClicked: confirm.dismiss()
             }
             DialogButton {
                 primary: true
-                buttonText: "Завершити"
+                buttonText: Translation.tr("Quit")
                 onClicked: confirm.finish("TERM")
             }
         }

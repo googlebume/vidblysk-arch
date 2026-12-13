@@ -17,7 +17,7 @@ Rectangle {
     opacity: GlobalStates.overlayOpen ? 1 : 0
     implicitWidth: contentRow.implicitWidth + (padding * 2)
     implicitHeight: contentRow.implicitHeight + (padding * 2)
-    color: Appearance.apple ? Appearance.colors.colLayer0 : Appearance.m3colors.m3surfaceContainer
+    color: Appearance.apple ? Appearance.glass.overlay.color : Appearance.m3colors.m3surfaceContainer
     radius: Appearance.rounding.large
     border.color: Appearance.apple ? Appearance.colors.colLayer0Border : Appearance.colors.colOutlineVariant
     border.width: 1

@@ -33,7 +33,7 @@ Item {
         id: background
         anchors.fill: parent
         anchors.margins: Appearance.sizes.elevationMargin
-        color: Appearance.colors.colLayer0
+        color: Appearance.glass.mediaControls.color
         border.width: 1
         border.color: Appearance.colors.colLayer0Border
         radius: root.radius

@@ -40,5 +40,6 @@ Item {
         target: flickable
         vertical: false
         color: Appearance.colors.colLayer0Base
+        transparency: Appearance.glass.cheatsheet.transparency
     }
 }

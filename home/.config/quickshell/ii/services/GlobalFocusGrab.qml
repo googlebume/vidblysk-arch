@@ -52,6 +52,14 @@ Singleton {
         }
     }
 
+    // For panels that can open by hover. Until they are pinned they must not start a grab, only stay usable during another one
+    function update(window, open, peeking) {
+        if (!open || peeking) root.removeDismissable(window);
+        if (!open || !peeking) root.removePersistent(window);
+        if (open && peeking) root.addPersistent(window);
+        else if (open) root.addDismissable(window);
+    }
+
     function hasActive(element) {
         return element?.activeFocus || Array.from(
             element?.children

@@ -51,13 +51,27 @@ Variants {
         readonly property real parallaxRation: Config.options.background.parallax.workspaceZoom
         property real minSuitableScale: 1 // Some reasonable init, to be updated
         property real effectiveWallpaperScale: minSuitableScale * parallaxRation
+        property bool sizeKnown: false
         property int wallpaperWidth: modelData.width // Some reasonable init value, to be updated
         property int wallpaperHeight: modelData.height // Some reasonable init value, to be updated
+        // The zoom slider only stretches the picture, it is decoded in the new size after the slider stops
+        property real decodedZoom: parallaxRation
+        readonly property bool zooming: decodedZoom !== parallaxRation
+        onParallaxRationChanged: zoomSettled.restart()
+        Component.onCompleted: decodedZoom = parallaxRation // Not a binding from here on
+        Timer {
+            id: zoomSettled
+            interval: 400
+            onTriggered: {
+                bgRoot.decodedZoom = bgRoot.parallaxRation;
+                MenuBar.wallpaperZoom = bgRoot.parallaxRation;
+            }
+        }
         property real scaledWallpaperWidth: wallpaperWidth * effectiveWallpaperScale
         property real scaledWallpaperHeight: wallpaperHeight * effectiveWallpaperScale
         property real parallaxTotalPixelsX: Math.max(0, scaledWallpaperWidth - screen.width)
         property real parallaxTotalPixelsY: Math.max(0, scaledWallpaperHeight - screen.height)
-        readonly property bool verticalParallax: (Config.options.background.parallax.autoVertical && wallpaperHeight > wallpaperWidth) || Config.options.background.parallax.vertical
+        readonly property bool verticalParallax: Appearance.wallpaperMovesVertically(wallpaperWidth, wallpaperHeight)
         // Colors
         property bool shouldBlur: (GlobalStates.screenLocked && Config.options.lock.blur.enable)
         property color dominantColor: Appearance.colors.colPrimary // Default, to be changed
@@ -114,6 +128,7 @@ Variants {
                     const [screenWidth, screenHeight] = [bgRoot.screen.width, bgRoot.screen.height];
                     bgRoot.wallpaperWidth = width;
                     bgRoot.wallpaperHeight = height;
+                    Qt.callLater(() => bgRoot.sizeKnown = true); // Decoding starts with the right size at once
                     if (width > 0 && height > 0) MenuBar.wallpaperSize = Qt.size(width, height);
 
                     // Perfect image; scale = 1
@@ -129,12 +144,65 @@ Variants {
             anchors.fill: parent
 
             // Wallpaper
-            StyledImage {
+            Item {
                 id: wallpaper
                 visible: opacity > 0 && !blurLoader.active
-                opacity: (status === Image.Ready && !bgRoot.wallpaperIsVideo) ? 1 : 0
-                cache: false
-                smooth: false
+                // A new wallpaper replaces the old one when it is ready, without a black screen in between
+                property bool hasPicture: false
+                opacity: (hasPicture && !bgRoot.wallpaperIsVideo) ? 1 : 0
+                Behavior on opacity {
+                    animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
+                }
+
+                // An Image keeps its pixels in RAM next to the copy on the GPU, 19 MB on a Full HD screen. So the picture is
+                // copied into a texture once and unloaded. A hidden window can lose its textures, so there it is loaded again
+                readonly property string file: bgRoot.wallpaperSafetyTriggered || !bgRoot.sizeKnown ? "" : bgRoot.wallpaperPath
+                property string keptFile: ""
+                property size keptSize
+                Image {
+                    id: decoded
+                    anchors.fill: parent
+                    readonly property size wanted: {
+                        const scale = bgRoot.minSuitableScale * bgRoot.decodedZoom * bgRoot.devicePixelRatio;
+                        return Qt.size(Math.round(bgRoot.wallpaperWidth * scale), Math.round(bgRoot.wallpaperHeight * scale));
+                    }
+                    readonly property bool kept: bgRoot.backingWindowVisible && wallpaper.keptFile === wallpaper.file && wallpaper.keptSize === wanted
+                    source: kept ? "" : wallpaper.file
+                    sourceSize: wanted
+                    asynchronous: true
+                    retainWhileLoading: true
+                    cache: false
+                    smooth: bgRoot.zooming
+                    fillMode: Image.PreserveAspectCrop
+                    onStatusChanged: {
+                        if (status === Image.Ready) {
+                            wallpaper.hasPicture = true;
+                            if (bgRoot.backingWindowVisible) texture.scheduleUpdate();
+                        } else if (status === Image.Error || wallpaper.file === "") {
+                            wallpaper.hasPicture = false;
+                        }
+                    }
+                }
+                ShaderEffectSource {
+                    id: texture
+                    anchors.fill: parent
+                    live: false
+                    smooth: bgRoot.zooming
+                    sourceItem: decoded
+                    textureSize: decoded.wanted
+                    onScheduledUpdateCompleted: {
+                        if (decoded.status !== Image.Ready) return;
+                        wallpaper.keptSize = decoded.wanted;
+                        wallpaper.keptFile = wallpaper.file;
+                    }
+                }
+                Connections {
+                    target: bgRoot
+                    function onBackingWindowVisibleChanged() {
+                        if (!bgRoot.backingWindowVisible) wallpaper.keptFile = "";
+                        else if (decoded.status === Image.Ready) texture.scheduleUpdate();
+                    }
+                }
 
                 property int workspaceIndex: (bgRoot.monitor.activeWorkspace?.id ?? 1) - 1
                 property real middleFraction: 0.5
@@ -181,17 +249,17 @@ Variants {
                     return - bgRoot.parallaxTotalPixelsY * usedFractionY;
                 }
 
-                source: bgRoot.wallpaperSafetyTriggered ? "" : bgRoot.wallpaperPath
-                fillMode: Image.PreserveAspectCrop
                 Behavior on x {
+                    enabled: !bgRoot.zooming // Would leave a gap at the edge
                     NumberAnimation {
-                        duration: 600
+                        duration: Appearance.duration(600)
                         easing.type: Easing.OutCubic
                     }
                 }
                 Behavior on y {
+                    enabled: !bgRoot.zooming // Would leave a gap at the edge
                     NumberAnimation {
-                        duration: 600
+                        duration: Appearance.duration(600)
                         easing.type: Easing.OutCubic
                     }
                 }
@@ -207,7 +275,7 @@ Variants {
                 Behavior on scale {
                     NumberAnimation {
                         id: scaleAnim
-                        duration: 400
+                        duration: Appearance.duration(400)
                         easing.type: Easing.BezierSpline
                         easing.bezierCurve: Appearance.animationCurves.expressiveDefaultSpatial
                     }

@@ -12,11 +12,11 @@ RippleButton {
     property real size: Appearance.apple ? 84 : 120
 
     buttonRadius: (button.focus || button.down || Appearance.apple) ? size / 2 : Appearance.rounding.verylarge
-    colBackground: button.keyboardDown ? Appearance.colors.colSecondaryContainerActive : 
+    colBackground: button.keyboardDown ? Appearance.colors.colSecondaryContainerGlassActive : 
         (button.focus && !Appearance.apple) ? Appearance.colors.colPrimary : 
-        Appearance.colors.colSecondaryContainer
-    colBackgroundHover: Appearance.apple ? Appearance.colors.colSecondaryContainerHover : Appearance.colors.colPrimary
-    colRipple: Appearance.apple ? Appearance.colors.colSecondaryContainerActive : Appearance.colors.colPrimaryActive
+        Appearance.colors.colSecondaryContainerGlass
+    colBackgroundHover: Appearance.apple ? Appearance.colors.colSecondaryContainerGlassHover : Appearance.colors.colPrimary
+    colRipple: Appearance.apple ? Appearance.colors.colSecondaryContainerGlassActive : Appearance.colors.colPrimaryActive
     property color colText: Appearance.apple ? Appearance.colors.colOnSecondaryContainer : (button.down || button.keyboardDown || button.focus || button.hovered) ?
         Appearance.m3colors.m3onPrimary : Appearance.colors.colOnLayer0
 

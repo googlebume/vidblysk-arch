@@ -31,7 +31,7 @@ Item {
             margins: Appearance.sizes.elevationMargin
         }
         radius: Appearance.apple ? Appearance.rounding.large : Appearance.rounding.full
-        color: Appearance.colors.colLayer0
+        color: Appearance.glass.osd.color
         border.width: Appearance.apple ? 1 : 0
         border.color: Appearance.colors.colLayer0Border
 

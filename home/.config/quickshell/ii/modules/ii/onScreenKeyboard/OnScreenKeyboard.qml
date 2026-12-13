@@ -72,7 +72,7 @@ Scope { // Scope
             Rectangle {
                 id: oskBackground
                 anchors.centerIn: parent
-                color: Appearance.colors.colLayer0
+                color: Appearance.glass.osk.color
                 radius: Appearance.apple ? Appearance.rounding.large : Appearance.rounding.windowRounding
                 border.width: Appearance.apple ? 1 : 0
                 border.color: Appearance.colors.colLayer0Border

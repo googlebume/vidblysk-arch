@@ -123,7 +123,7 @@ MouseArea {
         focus: true
         border.width: 1
         border.color: Appearance.colors.colLayer0Border
-        color: Appearance.colors.colLayer0
+        color: Appearance.glass.wallpaperSelector.color
         radius: Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 1
 
         GlassRim {}
@@ -446,6 +446,7 @@ MouseArea {
                         }
 
                         ToolbarPairedFab {
+                            colGlass: Appearance.glass.wallpaperSelector.color
                             iconText: "close"
                             onClicked: GlobalStates.wallpaperSelectorOpen = false;
                             StyledToolTip {

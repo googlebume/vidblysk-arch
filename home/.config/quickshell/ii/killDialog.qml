@@ -145,6 +145,7 @@ ApplicationWindow {
                 visible: Appearance.apple
                 anchors.verticalCenter: parent.verticalCenter
                 windowActive: root.active
+                resizable: false
                 onCloseRequested: root.close()
             }
             StyledText {

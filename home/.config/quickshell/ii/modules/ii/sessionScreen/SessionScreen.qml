@@ -45,7 +45,7 @@ Scope {
             WlrLayershell.namespace: "quickshell:session"
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
-            color: ColorUtils.transparentize(Appearance.m3colors.m3background, Appearance.apple ? Math.min(0.25, Appearance.backgroundTransparency) : Appearance.m3colors.darkmode ? 0.05 : 0.12)
+            color: Appearance.glass.session.color
 
             anchors {
                 top: true

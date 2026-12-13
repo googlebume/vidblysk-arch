@@ -5,6 +5,8 @@ hl.config({
         kb_layout = "us,ua",
         kb_options = "grp:alt_shift_toggle",
         sensitivity = 1.0,
+        -- 5 рядків за один клац колеса миші (типово 3, тому 5/3). Тачпад має свій множник
+        scroll_factor = 1.67,
     },
     misc = {
         -- Не перекидати на воркспейс вікна, яке просить уваги (Telegram, браузер під керуванням агента).
@@ -15,12 +17,6 @@ hl.config({
         -- Свайп 4 пальцями не зупиняється на сусідньому воркспейсі: що довше тягнеш, то далі гортає
         workspace_swipe_forever = true,
     },
-})
-
--- 5 рядків за один клац колеса (типово 3, тому 5/3)
-hl.device({
-    name = "logitech-wireless-receiver-mouse",
-    scroll_factor = 1.67,
 })
 
 -- Повноекранні ігри (content type "game") виводяться напряму, без композитингу:

@@ -8,6 +8,7 @@ Loader {
     id: root
     required property var target
     property real radius: target?.radius ?? 0
+    property real depth: Theme.dark ? 0.33 : 0.2
     readonly property real spread: Appearance.sizes.elevationMargin
     anchors.fill: target
     active: Appearance.shadowsEnabled
@@ -18,7 +19,7 @@ Loader {
             readonly property real radius: root.radius
             readonly property real spread: root.spread
             readonly property size size: Qt.size(width, height)
-            readonly property color color: Qt.rgba(0, 0, 0, (Theme.dark ? 0.33 : 0.2) * Appearance.shadowStrength)
+            readonly property color color: Qt.rgba(0, 0, 0, root.depth * Appearance.shadowStrength)
             fragmentShader: Quickshell.shellPath("assets/shaders/glassShadow.frag.qsb")
         }
     }

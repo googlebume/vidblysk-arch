@@ -58,9 +58,12 @@ Item {
             }
         }
     }
-    Loader { // On the panel of the gallery the usual ink is right
+    WidgetReadable { // Without a background the usual ink is right on the panel of the gallery
         anchors.fill: parent
-        active: root.floats && root.look.style === "none" && root.content !== null && !root.content.bare
-        sourceComponent: WidgetInk { content: inside; picture: root.content?.picture ?? null; vivid: root.content?.vivid ?? [] }
+        content: inside
+        widget: root.content
+        look: root.look
+        backdrop: root.backdrop
+        wanted: root.floats || !plain
     }
 }

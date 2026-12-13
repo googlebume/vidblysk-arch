@@ -194,11 +194,7 @@ Item {
         }
     }
     HoverHandler { id: hover; enabled: root.look.style === "none" }
-    Loader {
-        anchors.fill: parent
-        active: root.look.style === "none" && root.content !== null && !root.content.bare
-        sourceComponent: WidgetInk { content: inside; picture: root.content?.picture ?? null; vivid: root.content?.vivid ?? [] }
-    }
+    WidgetReadable { anchors.fill: parent; content: inside; widget: root.content; look: root.look; backdrop: root.backdrop }
     onEditingChanged: arm()
     Component.onCompleted: {
         keep();

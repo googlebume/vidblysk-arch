@@ -3,7 +3,7 @@ import QtQuick
 import Quickshell
 
 /**
- * What is inside of a widget without a background, readable on the wallpaper. Theme.label and all made from it is for a plate, so where the
+ * What is inside of a widget without a background or on a very clear one, readable on the wallpaper. Theme.label and all made from it is for a plate, so where the
  * wallpaper under the widget asks for the other ink, light and dark change places here, for any content. Draws only with the window.
  */
 Item {
@@ -12,8 +12,8 @@ Item {
     property Item picture: null // Inside of it, stays as it is
     property var vivid: [] // WidgetVivid of it, they keep their colors
     readonly property real pad: 6 // Room for the soft edge
-    readonly property bool dark: tone.luminance < 0 ? !Theme.dark : tone.luminance >= 0.18 // There black and white are read equally well
-    WallpaperTone { id: tone; anchors.fill: parent }
+    property real edge: 0.5 // Its strength
+    required property bool dark // The ink, see WidgetReadable
     ShaderEffectSource {
         id: copy
         visible: false
@@ -59,7 +59,7 @@ Item {
         readonly property real some: root.vivid.length ? 1 : 0
         property real flip: root.dark === Theme.dark ? 1 : 0
         Behavior on flip { NumberAnimation { duration: Theme.duration(200) } }
-        readonly property real edge: 0.5
+        readonly property real edge: root.edge
         readonly property real dark: root.dark ? 1 : 0
         readonly property size size: Qt.size(width, height)
         readonly property vector4d keep: {

@@ -79,6 +79,13 @@ TestCase {
         log = []; compare(lights.width, 14); mouseClick(t, 320 - 3, 227); compare(log, ["close"], "Next to it"); mouseClick(t, 320 - 9, 227); compare(log.length, 1);
         lights.children[0].forceActiveFocus(Qt.TabFocusReason); keyClick(Qt.Key_Space); compare(log.length, 2);
     }
+    function test_windowButtonIsLiquid() {
+        const b = lights.children[0], scale = () => b.mapToItem(t, 0, 0, b.width, b.height).width / b.width;
+        mousePress(b, 7, 7); tryVerify(() => b.lift > 0.9 && scale() > 1.05);
+        mouseMove(b, 40, 7); tryVerify(() => { const r = b.mapToItem(t, 0, 0, b.width, b.height); return r.x + r.width / 2 > 328; }, 2000, "It goes after the pointer");
+        log = []; mouseRelease(b, 40, 7); compare(log, [], "Let go outside"); tryVerify(() => b.lift === 0 && scale() === 1 && b.transform.length === 0, 5000);
+        Theme.reduceMotion = true; mousePress(b, 7, 7); tryVerify(() => b.lift > 0.9); compare(scale(), 1); mouseRelease(b, 40, 7); tryCompare(b, "lift", 0, 5000); Theme.reduceMotion = false;
+    }
     function test_groupBox() { const lines = [], look = i => { if (i.height === 1 && i.visible) lines.push(i.mapToItem(t, 0, 0).y); for (const c of i.children) look(c); }; look(box); compare(lines.length, 2); verify(lines[1] > lines[0]); }
     function test_alertStaysOpen() {
         log = []; ask.present(); wait(500); keyClick(Qt.Key_Return); compare(log, ["check"]); verify(ask.isPresented); ask.dismiss(); tryVerify(() => !ask.visible, 4000);

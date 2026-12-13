@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Controls
 import qs.kit
 import qs.services
 import qs.modules.common
@@ -29,37 +28,52 @@ Item {
         id: groupHover
     }
 
-    component Circle: AbstractButton {
+    component Circle: SControl {
         id: circle
         required property int place
         required property color fill
         required property string kind
+        readonly property bool liquidApart: true // Red into yellow into green would only look dirty
 
-        x: root.edge + root.pitch * place - (place === 0 ? root.edge : 4)
-        width: root.circleSize + (place === 0 ? root.edge + 4 : place === 2 ? root.edge + 4 : 8)
-        height: root.height
-        focusPolicy: Qt.TabFocus
-        hoverEnabled: true
-        HoverHandler { cursorShape: Qt.PointingHandCursor }
-        Keys.onReturnPressed: click()
-        Keys.onEnterPressed: click()
+        // With the reach the areas touch each other and the edges. Without it they keep the gap of the circles, so SLiquid sees all the free room
+        reach: 4
+        x: place === 0 ? reach : root.edge + root.pitch * place
+        y: reach
+        width: root.circleSize + (place === 1 ? 0 : root.edge - reach)
+        height: root.height - reach * 2
+        focusOnPress: false
+        opacity: 1
+        // The circle is liquid, not the area of the press. So no `plate` here, the calls of SControl are made for the circle
+        onPressed: SLiquid.press(disc, keyDown ? disc.width / 2 : pressPoint.x - disc.x, keyDown ? disc.height / 2 : pressPoint.y - disc.y)
+        onPressPointChanged: if (!keyDown) SLiquid.move(disc, pressPoint.x - disc.x, pressPoint.y - disc.y)
+        onReleased: SLiquid.release(disc)
+        onKeyDownChanged: if (!keyDown) SLiquid.release(disc) // The focus may leave while the key is down
 
-        Rectangle {
+        Item {
             id: disc
-            readonly property bool lit: circle.enabled && (root.windowActive || groupHover.hovered || circle.visualFocus)
-            x: circle.place === 0 ? root.edge : 4
+            readonly property Item plate: face
+            x: circle.place === 0 ? root.edge - circle.reach : 0
             anchors.verticalCenter: parent.verticalCenter
             width: root.circleSize
             height: width
-            radius: width / 2
-            color: !lit ? Theme.mix(Theme.windowBg, Theme.label, 0.2) : circle.down ? Theme.mix(circle.fill, "#000000", 0.25) : circle.fill
-            border.width: 1
-            border.color: Qt.rgba(0, 0, 0, 0.14)
-            Behavior on color { enabled: !circle.down; SFade {} }
 
+            Rectangle {
+                id: face
+                readonly property bool lit: circle.enabled && (root.windowActive || groupHover.hovered || circle.focusVisible)
+                z: -1 // The light of the press goes between it and the symbol
+                anchors.fill: parent
+                radius: width / 2
+                color: !lit ? Theme.mix(Theme.windowBg, Theme.label, 0.2) : circle.down && !Theme.liquidGlass ? Theme.mix(circle.fill, "#000000", 0.25) : circle.fill
+                border.width: 1
+                border.color: Qt.rgba(0, 0, 0, 0.14)
+                Behavior on color { enabled: !circle.down; SFade {} }
+                FocusRing {
+                    shown: circle.focusVisible
+                }
+            }
             Canvas { // Drawn, not from the icon font: a letter doesn't sit in the middle of the circle
                 anchors.fill: parent
-                visible: circle.enabled && (groupHover.hovered || circle.visualFocus)
+                visible: circle.enabled && (groupHover.hovered || circle.down || circle.focusVisible)
                 onPaint: {
                     const c = getContext("2d"), m = width / 2, r = width * 0.2;
                     c.reset();
@@ -82,9 +96,6 @@ Item {
                     }
                 }
             }
-            FocusRing {
-                shown: circle.visualFocus
-            }
         }
     }
 
@@ -92,7 +103,7 @@ Item {
         place: 0
         kind: "close"
         fill: Theme.red
-        Accessible.name: Translation.tr("Close window")
+        label: Translation.tr("Close window")
         onClicked: root.closeRequested()
     }
     Circle {
@@ -100,7 +111,7 @@ Item {
         place: 1
         kind: "minimize"
         fill: Theme.yellow
-        Accessible.name: Translation.tr("Minimize window")
+        label: Translation.tr("Minimize window")
         onClicked: root.minimizeRequested()
     }
     Circle {
@@ -109,7 +120,7 @@ Item {
         place: 2
         kind: "zoom"
         fill: Theme.green
-        Accessible.name: Translation.tr("Maximize window")
+        label: Translation.tr("Maximize window")
         onClicked: root.zoomRequested()
     }
 }

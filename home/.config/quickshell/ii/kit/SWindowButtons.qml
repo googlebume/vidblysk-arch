@@ -28,12 +28,15 @@ Row {
             reach: root.spacing / 2 // Half way to the next one
             opacity: 1
             label: modelData.label
+            plate: face
+            readonly property bool liquidApart: true // Red into yellow into green would only look dirty
             enabled: modelData.name === "close" ? root.canClose : modelData.name === "minimize" ? root.canMinimize : root.canZoom
             onClicked: modelData.name === "close" ? root.close() : modelData.name === "minimize" ? root.minimize() : root.zoom()
             Rectangle {
+                id: face
                 anchors.fill: parent
                 radius: width / 2
-                color: button.lit ? Theme.mix(Theme.system(button.modelData.tone), "#000000", button.down ? 0.25 : 0) : Theme.mix(Theme.windowBg, Theme.label, 0.2)
+                color: button.lit ? Theme.mix(Theme.system(button.modelData.tone), "#000000", button.down && !Theme.liquidGlass ? 0.25 : 0) : Theme.mix(Theme.windowBg, Theme.label, 0.2)
                 border.width: 1
                 border.color: Qt.rgba(0, 0, 0, 0.14)
                 Behavior on color { SFade {} }
@@ -42,12 +45,12 @@ Row {
             Rectangle { // Not saved
                 anchors.centerIn: parent
                 width: 5; height: 5; radius: 3
-                visible: root.edited && button.modelData.name === "close" && !over.hovered
+                visible: root.edited && button.modelData.name === "close" && !over.hovered && !button.down
                 color: root.active ? Qt.rgba(0, 0, 0, 0.6) : Theme.label2
             }
             SIcon {
                 anchors.centerIn: parent
-                visible: over.hovered && button.enabled
+                visible: (over.hovered || button.down) && button.enabled
                 name: button.modelData.icon
                 size: root.size - 3
                 weight: 700

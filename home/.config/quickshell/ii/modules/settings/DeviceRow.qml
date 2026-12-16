@@ -26,7 +26,7 @@ ColumnLayout {
             implicitWidth: 28
             implicitHeight: 28
             radius: 14
-            color: root.active ? Appearance.colors.colPrimary : Appearance.colors.colSecondaryContainer
+            color: root.active ? Appearance.colors.colPrimaryGlass : Appearance.colors.colSecondaryContainer
             MaterialSymbol {
                 anchors.centerIn: parent
                 text: root.icon

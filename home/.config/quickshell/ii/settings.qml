@@ -25,126 +25,44 @@ ApplicationWindow {
     property string firstRunFileContent: "This file is just here to confirm you've been greeted :>"
     property real contentPadding: 8
     property bool showNextTime: false
-    property var pages: [
-        {
-            id: "wifi",
-            name: "Wi‑Fi",
-            icon: "wifi",
-            tile: "blue",
-            component: "modules/settings/WifiConfig.qml"
-        },
-        {
-            id: "bluetooth",
-            name: "Bluetooth",
-            icon: "bluetooth",
-            tile: "blue",
-            component: "modules/settings/BluetoothConfig.qml"
-        },
-        {
-            id: "vpn",
-            name: "VPN",
-            icon: "vpn_key",
-            tile: "blue",
-            component: "modules/settings/VpnConfig.qml"
-        },
-        {
-            id: "github",
-            name: "GitHub",
-            icon: "switch_account",
-            tile: "graphite",
-            component: "modules/settings/GitHubConfig.qml"
-        },
-        {
-            id: "sound",
-            name: "Звук",
-            icon: "volume_up",
-            tile: "pink",
-            component: "modules/settings/SoundConfig.qml"
-        },
-        {
-            id: "design",
-            name: "Дизайн",
-            icon: "palette",
-            tile: "purple",
-            component: "modules/settings/AppleDesignConfig.qml"
-        },
-        {
-            id: "menubar",
-            name: "Смуга меню",
-            icon: "toolbar",
-            tile: "blue", // Icon color in the Apple sidebar, see AppleDesign.accents
-            component: "modules/settings/BarConfig.qml"
-        },
-        {
-            id: "general",
-            name: Translation.tr("General"),
-            icon: "browse",
-            tile: "graphite",
-            component: "modules/settings/GeneralConfig.qml"
-        },
-        {
-            id: "background",
-            name: Translation.tr("Background"),
-            icon: "texture",
-            tile: "green",
-            component: "modules/settings/BackgroundConfig.qml"
-        },
-        {
-            id: "interface",
-            name: Translation.tr("Interface"),
-            icon: "bottom_app_bar",
-            tile: "orange",
-            component: "modules/settings/InterfaceConfig.qml"
-        },
-        {
-            id: "services",
-            name: Translation.tr("Services"),
-            icon: "settings",
-            tile: "blue",
-            component: "modules/settings/ServicesConfig.qml"
-        },
-        {
-            id: "camera",
-            name: "Камера",
-            icon: "photo_camera",
-            tile: "graphite",
-            component: "modules/settings/CameraConfig.qml"
-        },
-        {
-            id: "advanced",
-            name: Translation.tr("Advanced"),
-            icon: "construction",
-            tile: "red",
-            component: "modules/settings/AdvancedConfig.qml"
-        },
-        {
-            id: "about",
-            name: Translation.tr("About"),
-            icon: "info",
-            tile: "graphite",
-            component: "modules/settings/About.qml"
+    readonly property var pages: SettingsNav.pages
+    property int currentPage: Math.max(0, SettingsNav.indexOf(Quickshell.env("QS_SETTINGS_PAGE") || "design"))
+    property var pendingReveal: null // Row to show once its page has loaded
+    Connections {
+        target: SettingsNav
+        function onOpened(page, target, section) {
+            const index = SettingsNav.indexOf(page);
+            if (index < 0) return;
+            root.pendingReveal = target ? { target: target, section: section } : null;
+            if (index !== root.currentPage) root.currentPage = index;
+            else if (!switchAnim.running) revealTimer.restart();
         }
-    ]
-    property int currentPage: Math.max(0, pageIndex(Quickshell.env("QS_SETTINGS_PAGE") || "design"))
-    function pageIndex(id: string): int {
-        return root.pages.findIndex(page => page.id === id);
+    }
+    Timer { // The rows get their places a moment after the page has loaded
+        id: revealTimer
+        interval: 60
+        onTriggered: {
+            if (root.pendingReveal) pageLoader.item?.reveal(root.pendingReveal.target, root.pendingReveal.section);
+            root.pendingReveal = null;
+        }
     }
     IpcHandler { // See scripts/settings.sh
         target: "settings"
+        function scroll(y: real): void { // For screenshots of long pages
+            if (pageLoader.item) pageLoader.item.contentY = y;
+        }
         function open(page: string): void {
-            const index = root.pageIndex(page);
-            if (index >= 0) root.currentPage = index;
-            Hyprland.dispatch(`hl.dsp.focus({ window = "title:^illogical-impulse Settings$" })`);
+            SettingsNav.open(page, "", "");
+            Hyprland.dispatch(`hl.dsp.focus({ window = "title:^Vidblysk Settings$" })`);
         }
     }
 
     visible: true
     onClosing: Qt.quit()
-    title: "illogical-impulse Settings"
+    title: "Vidblysk Settings"
 
     Component.onCompleted: {
         MaterialThemeLoader.reapplyTheme()
-        Config.readWriteDelay = 0 // Settings app always only sets one var at a time so delay isn't needed
     }
 
     minimumWidth: 750
@@ -160,6 +78,11 @@ ApplicationWindow {
         anchors.fill: parent
 
         Keys.onPressed: (event) => {
+            if (event.matches(StandardKey.Find)) {
+                appleLayout.item?.focusSearch();
+                event.accepted = true;
+                return;
+            }
             const backtab = event.key === Qt.Key_Backtab; // Arrives as Ctrl+Shift
             if (event.modifiers === Qt.ControlModifier || (backtab && event.modifiers === (Qt.ControlModifier | Qt.ShiftModifier))) {
                 if (event.key === Qt.Key_PageDown) {
@@ -327,6 +250,7 @@ ApplicationWindow {
             focus: active
             sourceComponent: Item {
                 readonly property Item pageSlot: pageArea
+                function focusSearch() { sidebar.focusSearch(); }
 
                 Rectangle {
                     visible: root.glass
@@ -336,7 +260,7 @@ ApplicationWindow {
                         bottom: parent.bottom
                     }
                     width: sidebar.width + 16
-                    color: Appearance.colors.colLayer0
+                    color: Appearance.glass.settings.color
                 }
                 Rectangle {
                     visible: root.glass
@@ -352,7 +276,6 @@ ApplicationWindow {
                         bottom: parent.bottom
                         margins: 8
                     }
-                    focus: true
                     pages: root.pages
                     currentPage: root.currentPage
                     windowActive: root.active
@@ -394,8 +317,9 @@ ApplicationWindow {
             opacity: 1.0
 
             active: Config.ready
+            onLoaded: revealTimer.restart()
             Component.onCompleted: {
-                source = root.pages[root.currentPage].component
+                source = SettingsNav.component(root.pages[root.currentPage])
             }
 
             Connections {
@@ -422,7 +346,7 @@ ApplicationWindow {
                     PropertyAction {
                         target: pageLoader
                         property: "source"
-                        value: root.pages[root.currentPage].component
+                        value: SettingsNav.component(root.pages[root.currentPage])
                     }
                     PropertyAction {
                         target: pageLoader

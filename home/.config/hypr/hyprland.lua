@@ -32,6 +32,10 @@ if is_file_exists(HOME .. "/.config/hypr/custom/keybinds.lua") then
     require("custom.keybinds")
 end
 
+if is_file_exists(HOME .. "/.config/hypr/custom/windows.lua") then
+    require("custom.windows")
+end
+
 -- nwg-displays support --
 if is_file_exists(HOME .. "/.config/hypr/workspaces.lua") then
     require("workspaces")
@@ -41,4 +45,5 @@ if is_file_exists(HOME .. "/.config/hypr/monitors.lua") then
 end
 
 -- Shell overrides --
+require("hyprland.shellOverrides.settings") -- Вибране у вікні налаштувань
 require("hyprland.shellOverrides.main")

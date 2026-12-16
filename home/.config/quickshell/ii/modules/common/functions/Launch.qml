@@ -24,6 +24,15 @@ Singleton {
     function open(url: string): void { // Instead of Qt.openUrlExternally, which passes the shell's own environment on
         root.command(["xdg-open", url], "");
     }
+    /** With the app for plain text: without one for its own type xdg-open would show, for example, JSON in the browser.
+     *  An app that is open on another workspace only asks for attention: focus-launch goes to it. A new window opens on this one */
+    function edit(path: string): void {
+        root.command(["bash", "-c", `app=$(xdg-mime query default text/plain)
+[ -n "$app" ] || exec xdg-open "$1"
+follow=~/.local/bin/focus-launch
+[ -x "$follow" ] || exec gtk-launch "$app" "$1"
+exec "$follow" "$(sed 's/[^[:alnum:]]/./g' <<<"\${app%.desktop}")" -- gtk-launch "$app" "$1"`, "edit", path], "");
+    }
     function entry(desktopEntry: var): void { // A desktop entry or one of its actions
         if (desktopEntry) root.command(desktopEntry.command, desktopEntry.workingDirectory ?? "");
     }

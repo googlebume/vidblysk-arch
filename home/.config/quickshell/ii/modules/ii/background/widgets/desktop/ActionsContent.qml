@@ -150,6 +150,16 @@ WidgetContent {
                 color: act.base
                 Behavior on color { SFade {} }
             }
+            WidgetVivid { // White on its color stays white
+                readonly property Item lamp: root.tiles ? badge : act
+                widget: root
+                wanted: act.lit && !root.switches
+                x: root.tiles ? badge.x : 0
+                y: root.tiles ? badge.y : 0
+                width: lamp.width
+                height: lamp.height
+                radius: root.tiles ? badge.radius : act.plate.radius
+            }
             SIcon {
                 x: root.tiles ? badge.x + (badge.width - width) / 2 : (parent.width - width) / 2
                 anchors.verticalCenter: parent.verticalCenter

@@ -278,7 +278,7 @@ Rectangle {
         implicitHeight: 32
         label: justCopied ? Translation.tr("Path copied") : Translation.tr("Settings file")
         acceptedButtons: Qt.LeftButton | Qt.RightButton
-        onClicked: Launch.open(`file://${filePath}`)
+        onClicked: Launch.edit(filePath)
         onRightClicked: {
             Quickshell.clipboardText = filePath;
             justCopied = true;

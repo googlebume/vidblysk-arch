@@ -1,6 +1,7 @@
 pragma Singleton
 
 import QtQuick
+import qs
 import qs.modules.common
 import Quickshell
 import Quickshell.Io
@@ -20,7 +21,8 @@ Singleton {
     property string from: Config.options?.light?.night?.from ?? "19:00" 
     property string to: Config.options?.light?.night?.to ?? "06:30"
     property bool automatic: Config.options?.light?.night?.automatic && (Config?.ready ?? true)
-    property int colorTemperature: Config.options?.light?.night?.colorTemperature ?? 5000
+    readonly property int chosenTemperature: Config.options?.light?.night?.colorTemperature ?? 5000
+    property int colorTemperature: chosenTemperature < defaultColorTemperature ? chosenTemperature : 5000 // Neutral would look as if it didn't turn on
     property int defaultColorTemperature: 6500 // локально: «вимкнено» = нейтральні 6500K, як у ~/.config/hypr/hyprsunset.conf
     property int gamma: 100
     property bool shouldBeOn
@@ -44,6 +46,41 @@ Singleton {
         root.manualActive = undefined;
         root.firstEvaluation = true;
         reEvaluate();
+    }
+
+    onFromChanged: Qt.callLater(root.scheduleChanged)
+    onToChanged: Qt.callLater(root.scheduleChanged)
+    function scheduleChanged() {
+        root.manualActive = undefined;
+        root.firstEvaluation = true;
+        reEvaluate();
+    }
+
+    // The Settings window is another process: it shows and changes the state of this one
+    IpcHandler {
+        target: "display"
+        function state(): string {
+            const brightness = {};
+            for (const monitor of Brightness.monitors) {
+                if (!monitor.ready || isNaN(monitor.brightness)) continue;
+                const builtIn = Brightness.monitors.length === 1 || /^(eDP|LVDS|DSI)/.test(monitor.screen.name);
+                if (monitor.isDdc || builtIn) brightness[monitor.screen.name] = monitor.brightness; // Otherwise it's the value of the built-in panel
+            }
+            return JSON.stringify({ nightLight: root.temperatureActive, gamma: root.gamma, brightness: brightness });
+        }
+        function nightLight(active: bool): void {
+            root.toggleTemperature(active);
+        }
+        function gamma(value: int): void {
+            root.setGamma(value, true);
+        }
+        function brightness(screen: string, value: real): void {
+            const monitor = Brightness.monitors.find(m => m.screen.name === screen);
+            if (!monitor?.ready) return;
+            monitor.ready = false; // No on-screen indicator, the slider is in front of the user
+            monitor.setBrightness(value);
+            monitor.ready = true;
+        }
     }
 
     function inBetween(t, from, to) {
@@ -107,22 +144,22 @@ Singleton {
 
         // console.log("[Hyprsunset] Enabling");
         root.startHyprsunset();
-        Quickshell.execDetached(["bash", "-c", `hyprctl hyprsunset temperature ${root.colorTemperature}`]);
+        root.applyTemperature();
     }
 
     function disableTemperature() {
         root.temperatureActive = false;
         // console.log("[Hyprsunset] Disabling");
-        Quickshell.execDetached(["bash", "-c", `hyprctl hyprsunset temperature ${root.defaultColorTemperature}`]);
+        root.applyTemperature();
     }
 
-    function setGamma(gamma) {
+    function setGamma(gamma, quiet = false) {
         root.gamma = Math.max(root.gammaLowerLimit, Math.min(100, gamma));
 
-        root.gammaChangeAttempt();
+        if (!quiet) root.gammaChangeAttempt();
 
         root.startHyprsunset();
-        Quickshell.execDetached(["bash", "-c", `hyprctl hyprsunset gamma ${root.gamma}`]);
+        Qt.callLater(gammaProc.request);
     }
 
     function fetchState() {
@@ -146,6 +183,17 @@ Singleton {
         }
     }
 
+    Process { // The dimming outlives a restart of the shell
+        running: true
+        command: ["hyprctl", "hyprsunset", "gamma"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const gamma = parseFloat(text);
+                if (gamma >= root.gammaLowerLimit && gamma <= 100) root.gamma = Math.round(gamma);
+            }
+        }
+    }
+
     function toggleTemperature(active = undefined) {
         if (root.manualActive === undefined) {
             root.manualActive = root.temperatureActive;
@@ -161,12 +209,18 @@ Singleton {
         }
     }
 
-    // Change temp
-    Connections {
-        target: Config.options.light.night
-        function onColorTemperatureChanged() {
-            if (!root.temperatureActive) return;
-            Quickshell.execDetached(["hyprctl", "hyprsunset", "temperature", `${Config.options.light.night.colorTemperature}`]);
-        }
+    onColorTemperatureChanged: if (root.temperatureActive) root.applyTemperature()
+    function applyTemperature() {
+        Qt.callLater(temperatureProc.request); // The command has the new value by then
+    }
+
+    // One at a time, so that while a slider moves an older value can't come last
+    LiveProcess {
+        id: temperatureProc
+        command: ["hyprctl", "hyprsunset", "temperature", `${root.temperatureActive ? root.colorTemperature : root.defaultColorTemperature}`]
+    }
+    LiveProcess {
+        id: gammaProc
+        command: ["hyprctl", "hyprsunset", "gamma", `${root.gamma}`]
     }
 }

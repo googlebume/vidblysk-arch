@@ -57,6 +57,16 @@ Singleton {
         Audio.source.audio.muted = !Audio.source.audio.muted
     }
 
+    // What a slider shows: nothing while muted, and the old volume again afterwards
+    function level(node: PwNode): real {
+        return node?.audio && !node.audio.muted ? node.audio.volume : 0;
+    }
+    function setLevel(node: PwNode, volume: real): void {
+        if (!node?.audio) return;
+        node.audio.volume = volume;
+        if (node.audio.muted && volume > 0) node.audio.muted = false;
+    }
+
     function incrementVolume() {
         const currentVolume = Audio.value;
         const step = currentVolume < 0.1 ? 0.01 : 0.02 || 0.2;

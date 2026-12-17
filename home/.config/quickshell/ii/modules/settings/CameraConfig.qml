@@ -385,14 +385,14 @@ ContentPage {
 
     ContentSection {
         icon: "photo_camera"
-        title: page.cameraName.length > 0 ? page.cameraName : "Камера"
+        title: page.cameraName.length > 0 ? page.cameraName : Translation.tr("Camera")
 
         StyledText {
             visible: page.device.length === 0 && !readProc.running
             Layout.leftMargin: 8
             Layout.fillWidth: Appearance.apple
             wrapMode: Appearance.apple ? Text.WordWrap : Text.NoWrap
-            text: "Камеру не знайдено (потрібен v4l-utils і камера з керуванням яскравістю)"
+            text: Translation.tr("No camera found (v4l-utils and a camera with brightness controls are needed)")
             color: Appearance.colors.colSubtext
         }
 
@@ -400,7 +400,7 @@ ContentPage {
             id: previewSwitch
             visible: page.device.length > 0
             buttonIcon: "videocam"
-            text: "Живий перегляд"
+            text: Translation.tr("Live preview")
             checked: false
         }
 
@@ -440,7 +440,7 @@ ContentPage {
             StyledText {
                 anchors.centerIn: parent
                 visible: camera.error !== Camera.NoError
-                text: "Камера зайнята іншою програмою (наприклад, Meet).\nНалаштування все одно діють — дивіться результат там."
+                text: Translation.tr("The camera is in use by another app, such as Meet.\nThe settings still apply: see the result there.")
                 horizontalAlignment: Text.AlignHCenter
                 color: Appearance.colors.colSubtext
             }
@@ -450,38 +450,38 @@ ContentPage {
     ContentSection {
         visible: page.device.length > 0
         icon: "tune"
-        title: "Зображення"
+        title: Translation.tr("Image")
 
-        CtrlSlider { name: "contrast"; label: "Контраст"; icon: "contrast" }
-        CtrlSlider { name: "saturation"; label: "Насиченість"; icon: "palette" }
-        CtrlSlider { name: "sharpness"; label: "Різкість"; icon: "deblur" }
-        CtrlSlider { name: "hue"; label: "Відтінок"; icon: "colorize" }
+        CtrlSlider { name: "contrast"; label: Translation.tr("Contrast"); icon: "contrast" }
+        CtrlSlider { name: "saturation"; label: Translation.tr("Saturation"); icon: "palette" }
+        CtrlSlider { name: "sharpness"; label: Translation.tr("Sharpness"); icon: "deblur" }
+        CtrlSlider { name: "hue"; label: Translation.tr("Hue"); icon: "colorize" }
     }
 
     ContentSection {
         visible: page.device.length > 0
         icon: "wb_sunny"
-        title: "Світло і колір"
+        title: Translation.tr("Light and color")
 
         ContentSubsection {
             visible: page.ctrls.gamma !== undefined
-            title: "Захист від засвітів"
-            tooltip: "Сила: від −100 (світліше) через 0 (стандарт) до +100 (темніше).\nСпершу працює гамма, за її межею — яскравість.\nАвто — під час дзвінка служба camera-glare-auto сама підбирає силу за яскравістю обличчя\n(працює, коли Chrome бере камеру через PipeWire). Рух повзунка вмикає ручний режим.\nКомпенсацію контрового світла (вона висвітлює обличчя) при цьому вимкнено."
+            title: Translation.tr("Glare protection")
+            tooltip: Translation.tr("Strength: from −100 (lighter) through 0 (standard) to +100 (darker).\nGamma is used first, then brightness beyond its range.\nAutomatic: during a call the camera-glare-auto service sets the strength by how bright the face is\n(works when Chrome gets the camera through PipeWire). Moving the slider switches to manual.\nBacklight compensation, which brightens the face, is off meanwhile.")
 
             StateSwitch {
                 buttonIcon: "brightness_auto"
-                text: "Автоматично"
+                text: Translation.tr("Automatic")
                 on: page.glareAuto
                 onClicked: page.setGlareAuto(!page.glareAuto)
             }
             ValueSlider {
                 opacity: page.glareAuto ? 0.6 : 1
-                label: page.glareAuto ? "Сила (підбирає авто)" : "Сила вручну"
+                label: page.glareAuto ? Translation.tr("Strength (automatic)") : Translation.tr("Strength (manual)")
                 icon: "tonality"
                 from: -100
                 to: 100
                 def: 0
-                valueText: (page.glareAuto ? "авто " : "") + page.signed(page.glareStrength)
+                valueText: page.glareAuto ? Translation.tr("auto %1").arg(page.signed(page.glareStrength)) : page.signed(page.glareStrength)
                 value: page.glareStrength
                 onUserMoved: v => page.setGlareManual(v)
             }
@@ -490,35 +490,35 @@ ContentPage {
         CtrlSwitch {
             name: "white_balance_automatic"
             buttonIcon: "wb_auto"
-            text: "Автоматичний баланс білого"
+            text: Translation.tr("Automatic white balance")
         }
-        CtrlSlider { name: "white_balance_temperature"; label: "Температура, K"; icon: "thermostat" }
+        CtrlSlider { name: "white_balance_temperature"; label: Translation.tr("Temperature, K"); icon: "thermostat" }
 
         CtrlSwitch {
             name: "auto_exposure"
             buttonIcon: "brightness_auto"
-            text: "Автоматична експозиція"
+            text: Translation.tr("Automatic exposure")
             onValue: 3  // Aperture Priority
             offValue: 1 // Manual
         }
-        CtrlSlider { name: "exposure_time_absolute"; label: "Витримка"; icon: "shutter_speed" }
+        CtrlSlider { name: "exposure_time_absolute"; label: Translation.tr("Shutter speed"); icon: "shutter_speed" }
 
         CtrlSwitch {
             name: "exposure_dynamic_framerate"
             buttonIcon: "slow_motion_video"
-            text: "Знижувати FPS у темряві (світліше, але розмазує рухи)"
+            text: Translation.tr("Lower the frame rate in the dark (brighter, but blurs motion)")
         }
 
         ContentSubsection {
             visible: page.ctrls.power_line_frequency !== undefined
-            title: "Частота електромережі"
-            tooltip: "Прибирає мерехтіння смуг від ламп. В Україні — 50 Гц."
+            title: Translation.tr("Mains frequency")
+            tooltip: Translation.tr("Removes flickering bands caused by lamps. 50 Hz in Ukraine and the rest of Europe.")
 
             ConfigSelectionArray {
                 currentValue: page.ctrls.power_line_frequency?.value
                 onSelected: v => page.setNow("power_line_frequency", v)
                 options: (page.ctrls.power_line_frequency?.menu ?? []).map(o => ({
-                    displayName: o.value === 0 ? "Вимкнено" : o.displayName.replace("Hz", "Гц"),
+                    displayName: o.value === 0 ? Translation.tr("Off") : Translation.tr(o.displayName),
                     value: o.value
                 }))
             }
@@ -529,7 +529,7 @@ ContentPage {
             Layout.topMargin: 8
             buttonRadius: Appearance.rounding.small
             materialIcon: "restart_alt"
-            mainText: "Скинути до заводських"
+            mainText: Translation.tr("Restore factory settings")
             enabled: !resetProc.running
             onClicked: resetProc.running = true
         }

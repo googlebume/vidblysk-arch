@@ -1,0 +1,14 @@
+[Unit]
+Description=Microphone noise suppression (Settings > Microphone)
+After=pipewire.service pipewire-session-manager.service
+BindsTo=pipewire.service
+ConditionPathExists=%E/pipewire/ii-noise-suppression.conf
+
+[Service]
+ExecStart=/usr/bin/pipewire -c %E/pipewire/ii-noise-suppression.conf
+Restart=on-failure
+RestartSec=2
+Slice=session.slice
+
+[Install]
+WantedBy=pipewire.service

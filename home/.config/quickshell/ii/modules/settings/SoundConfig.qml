@@ -2,7 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Services.Pipewire
+import Quickshell.Io
 import qs.services
 import qs.modules.common
 import qs.modules.common.functions
@@ -12,105 +12,35 @@ ContentPage {
     id: page
     forceWidth: true
 
-    component VolumeRow: RowLayout {
-        id: volume
-        required property PwNode node
-        property string icon: "volume_up"
-        property string mutedIcon: "volume_off"
-        property string label: ""
-        readonly property bool muted: node?.audio?.muted ?? false
-        Layout.fillWidth: true
-        Layout.leftMargin: 8
-        Layout.rightMargin: 8
-        spacing: 10
-        enabled: node?.audio !== undefined && node?.audio !== null
-        PwObjectTracker {
-            objects: [volume.node]
-        }
-        RippleButton {
-            implicitWidth: 28
-            implicitHeight: 28
-            padding: 0
-            buttonRadius: 14
-            Accessible.name: volume.muted ? "Увімкнути звук" : "Вимкнути звук"
-            onClicked: volume.node.audio.muted = !volume.node.audio.muted
-            contentItem: MaterialSymbol {
-                horizontalAlignment: Text.AlignHCenter
-                text: volume.muted ? volume.mutedIcon : volume.icon
-                iconSize: 19
-                color: volume.muted ? Appearance.colors.colSubtext : Appearance.colors.colOnLayer1
-            }
-        }
-        StyledText {
-            visible: volume.label.length > 0
-            Layout.preferredWidth: 150
-            elide: Text.ElideRight
-            text: volume.label
-            color: Appearance.colors.colOnLayer1
-        }
-        StyledSlider {
-            id: slider
-            configuration: StyledSlider.Configuration.XS
-            opacity: volume.muted ? 0.5 : 1
-            Accessible.name: volume.label || "Гучність"
-            value: volume.node?.audio?.volume ?? 0
-            onMoved: {
-                volume.node.audio.volume = value;
-                value = Qt.binding(() => volume.node?.audio?.volume ?? 0);
-            }
-        }
-        StyledText {
-            Layout.preferredWidth: 40
-            horizontalAlignment: Text.AlignRight
-            text: `${Math.round((volume.node?.audio?.volume ?? 0) * 100)}%`
-            color: Appearance.colors.colSubtext
-        }
-    }
-    component DevicePicker: StyledComboBox {
-        id: picker
-        required property list<var> devices
-        required property PwNode current
-        signal picked(var node)
-        Layout.leftMargin: 8
-        Layout.rightMargin: 8
-        enabled: devices.length > 0
-        model: devices.map(node => Audio.friendlyDeviceName(node))
-        currentIndex: devices.findIndex(node => node.id === picker.current?.id)
-        displayText: currentIndex >= 0 ? currentText : "Немає пристроїв"
-        onActivated: index => {
-            picker.picked(devices[index]);
-            currentIndex = Qt.binding(() => devices.findIndex(node => node.id === picker.current?.id));
+    property list<string> soundThemes: []
+    Process {
+        running: true
+        command: ["bash", "-c", "cd /usr/share/sounds && for d in */stereo; do [ -d \"$d\" ] && echo \"${d%/stereo}\"; done"]
+        stdout: StdioCollector {
+            onStreamFinished: page.soundThemes = text.trim().split("\n").filter(name => name)
         }
     }
 
     ContentSection {
-        title: "Вихід"
+        title: Translation.tr("Output")
         icon: "volume_up"
-        DevicePicker {
-            devices: Audio.outputDevices
-            current: Audio.sink
-            onPicked: node => Audio.setDefaultSink(node)
+        SettingsPicker {
+            // search: вихід динаміки навушники колонки hdmi speakers headphones output
+            title: Translation.tr("Output device")
+            placeholder: Translation.tr("No devices")
+            enabled: options.length > 0
+            options: Audio.outputDevices.map(node => ({ displayName: Audio.friendlyDeviceName(node), value: node.id }))
+            currentValue: Audio.sink?.id
+            onSelected: newValue => Audio.setDefaultSink(Audio.outputDevices.find(node => node.id === newValue))
         }
         VolumeRow {
+            // search: гучніше тихіше без звуку louder quieter mute
+            label: Translation.tr("Volume")
             node: Audio.sink
         }
     }
     ContentSection {
-        title: "Вхід"
-        icon: "mic"
-        DevicePicker {
-            devices: Audio.inputDevices
-            current: Audio.source
-            onPicked: node => Audio.setDefaultSource(node)
-        }
-        VolumeRow {
-            node: Audio.source
-            icon: "mic"
-            mutedIcon: "mic_off"
-        }
-    }
-    ContentSection {
-        title: "Програми"
+        title: Translation.tr("App volume")
         icon: "apps"
         Repeater {
             model: ScriptModel { values: Audio.outputAppNodes }
@@ -120,16 +50,90 @@ ContentPage {
                 label: Audio.appNodeDisplayName(modelData)
             }
         }
-        StyledText {
+        SettingsNote {
             visible: Audio.outputAppNodes.length === 0
-            Layout.leftMargin: 8
-            text: "Зараз жодна програма не відтворює звук"
-            color: Appearance.colors.colSubtext
+            text: Translation.tr("No app is playing sound right now")
         }
     }
-    DialogButton {
-        Layout.alignment: Qt.AlignRight
-        buttonText: "Додаткові параметри…"
-        onClicked: Launch.command(["pavucontrol"], "")
+    ContentSection {
+        title: Translation.tr("Hearing protection")
+        icon: "hearing"
+        SettingsOption {
+            // search: захист вух обмеження гучності різкий earbang limit loud
+            icon: "hearing"
+            label: Translation.tr("Protect from sudden loud sound")
+            note: Translation.tr("Stops sharp jumps and keeps the volume below the limit")
+            value: Config.options.audio.protection.enable
+            onEdited: newValue => Config.options.audio.protection.enable = newValue
+        }
+        SettingsSlider {
+            // search: максимум межа maximum
+            icon: "vertical_align_top"
+            label: Translation.tr("Volume limit")
+            enabled: Config.options.audio.protection.enable
+            from: 10
+            to: 154 // pavucontrol allows up to 153%
+            stepSize: 1
+            value: Config.options.audio.protection.maxAllowed
+            onCommitted: newValue => Config.options.audio.protection.maxAllowed = newValue
+        }
+        SettingsSlider {
+            // search: стрибок крок збільшення increment step
+            icon: "arrow_warm_up"
+            label: Translation.tr("Largest increase at once")
+            enabled: Config.options.audio.protection.enable
+            from: 2
+            to: 100
+            stepSize: 2
+            value: Config.options.audio.protection.maxAllowedIncrease
+            onCommitted: newValue => Config.options.audio.protection.maxAllowedIncrease = newValue
+        }
+    }
+    ContentSection {
+        title: Translation.tr("Sound effects")
+        icon: "notification_sound"
+        SettingsOption {
+            // search: акумулятор зарядка заряд charger sounds
+            icon: "battery_android_full"
+            label: Translation.tr("Battery sounds")
+            note: Translation.tr("When the charger is connected or removed, and when the battery is low or full")
+            value: Config.options.sounds.battery
+            onEdited: newValue => Config.options.sounds.battery = newValue
+        }
+        SettingsOption {
+            // search: помодоро таймер timer
+            icon: "av_timer"
+            label: Translation.tr("Pomodoro sound")
+            note: Translation.tr("When it's time to work or take a break")
+            value: Config.options.sounds.pomodoro
+            onEdited: newValue => Config.options.sounds.pomodoro = newValue
+        }
+        SettingsPicker {
+            // search: звуки системи набір ocean freedesktop alert
+            title: Translation.tr("Sound theme")
+            visible: page.soundThemes.length > 1
+            enabled: Config.options.sounds.battery || Config.options.sounds.pomodoro
+            placeholder: Config.options.sounds.theme
+            options: page.soundThemes.map(name => ({ displayName: name.charAt(0).toUpperCase() + name.slice(1), value: name }))
+            currentValue: Config.options.sounds.theme
+            onSelected: newValue => Config.options.sounds.theme = newValue
+        }
+    }
+    ContentSection {
+        title: Translation.tr("More")
+        icon: "tune"
+        SettingsLink {
+            // search: вхід запис input
+            icon: "mic"
+            label: Translation.tr("Microphone")
+            page: "microphone"
+        }
+        SettingsLink {
+            // search: pavucontrol баланс профіль порт канали balance profile port
+            icon: "tune"
+            label: Translation.tr("Advanced mixer")
+            note: Translation.tr("Left and right balance, device profiles and ports")
+            onClicked: Launch.command(["pavucontrol"], "")
+        }
     }
 }

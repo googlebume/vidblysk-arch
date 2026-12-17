@@ -80,7 +80,7 @@ ContentPage {
             enabled: !page.plain
             icon: "opacity"
             label: Translation.tr("Transparency")
-            note: page.plain || (value > 60 ? Translation.tr("The text may be hard to read on a bright wallpaper") : "")
+            note: page.plain || (Theme.dark && value > 26 ? Translation.tr("On a bright wallpaper widgets are darker, so that the text can be read") : "")
             value: page.general.transparency
             resettable: true
             changed: page.desktop.transparency >= 0

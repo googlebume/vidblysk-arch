@@ -56,6 +56,7 @@ Singleton {
         { group: "Desktop", id: "notifications", name: "Notifications", icon: "notifications", tile: "red", file: "NotificationsConfig", keywords: "повідомлення notifications" },
         { group: "Desktop", id: "lock", name: "Lock screen", icon: "lock", tile: "graphite", file: "LockConfig", keywords: "пароль безпека lock screen security" },
 
+        { group: "Apps", id: "programs", name: "Installed apps", icon: "deployed_code", tile: "green", file: "ProgramsConfig", keywords: "програми пакунки видалити оновити встановлені installed apps packages uninstall remove update flatpak pacman aur" },
         { group: "Apps", id: "apps", name: "Default apps", icon: "apps", tile: "blue", file: "AppsConfig", keywords: "браузер за замовчуванням default apps browser" },
         { group: "Apps", id: "search", name: "Search", icon: "search", tile: "graphite", file: "SearchConfig", keywords: "лаунчер запуск програм launcher search" },
         { group: "Apps", id: "screenshots", name: "Screen capture", icon: "screenshot_region", tile: "purple", file: "ScreenshotsConfig", keywords: "скріншот запис екрана screenshot recording" },
@@ -63,6 +64,7 @@ Singleton {
         { group: "Apps", id: "github", name: "GitHub", icon: "switch_account", tile: "graphite", file: "GitHubConfig", keywords: "гітхаб акаунт git ssh" },
 
         { group: "System", id: "general", name: "Language & time", icon: "language", tile: "blue", file: "GeneralConfig", keywords: "загальні мова час годинник general language time" },
+        { group: "System", id: "storage", name: "Storage", icon: "hard_drive", tile: "graphite", file: "StorageConfig", keywords: "сховище диск пам'ять місце очистити кеш докер storage disk space clean cache docker" },
         { group: "System", id: "advanced", name: "Advanced", icon: "construction", tile: "red", file: "AdvancedConfig", keywords: "розширені advanced" },
         { group: "System", id: "about", name: "About", icon: "info", tile: "graphite", file: "About", keywords: "версія оновлення диск пам'ять about system updates" }
     ]

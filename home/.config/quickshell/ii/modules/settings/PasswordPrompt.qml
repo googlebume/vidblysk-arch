@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 
@@ -17,7 +18,7 @@ ColumnLayout {
     MaterialTextField {
         id: field
         Layout.fillWidth: true
-        placeholderText: "Пароль"
+        placeholderText: Translation.tr("Password")
         echoMode: TextInput.Password
         inputMethodHints: Qt.ImhSensitiveData
         onAccepted: if (text.length > 0) root.accepted(text)
@@ -27,13 +28,13 @@ ColumnLayout {
         Layout.alignment: Qt.AlignRight
         spacing: 6
         DialogButton {
-            buttonText: "Скасувати"
+            buttonText: Translation.tr("Cancel")
             onClicked: root.cancelled()
         }
         DialogButton {
             primary: true
             enabled: field.text.length > 0
-            buttonText: "Під'єднати"
+            buttonText: Translation.tr("Connect")
             onClicked: root.accepted(field.text)
         }
     }

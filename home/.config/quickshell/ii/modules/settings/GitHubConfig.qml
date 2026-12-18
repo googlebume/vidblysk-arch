@@ -32,7 +32,7 @@ ContentPage {
     }
 
     ContentSection {
-        title: "Акаунти"
+        title: Translation.tr("Accounts")
         icon: "switch_account"
         Repeater {
             model: ScriptModel {
@@ -52,21 +52,21 @@ ContentPage {
                 icon: "person"
                 name: login
                 error: invalid
-                status: working && GitHubAccounts.busyCommand === "switch" ? "Перемикаю…"
-                    : working && GitHubAccounts.busyCommand === "logout" ? "Виходжу…"
-                    : invalid ? "Сеанс недійсний, увійдіть знову"
-                    : (active ? "Активний" : "Не активний")
-                        + (modelData.state === "unknown" ? ", стан не перевірено: немає зв'язку" : "")
-                        + (modelData.email ? `, коміти як ${modelData.email}` : "")
+                status: working && GitHubAccounts.busyCommand === "switch" ? Translation.tr("Switching…")
+                    : working && GitHubAccounts.busyCommand === "logout" ? Translation.tr("Signing out…")
+                    : invalid ? Translation.tr("The session is no longer valid, sign in again")
+                    : (active ? Translation.tr("Active") : Translation.tr("Not active"))
+                        + (modelData.state === "unknown" ? Translation.tr(", not checked: no connection") : "")
+                        + (modelData.email ? Translation.tr(", commits as %1").arg(modelData.email) : "")
 
                 DialogButton {
                     visible: !row.active || row.invalid
                     enabled: !GitHubAccounts.busy && !(row.invalid && GitHubAccounts.signingIn)
-                    buttonText: row.invalid ? "Увійти" : "Зробити активним"
+                    buttonText: row.invalid ? Translation.tr("Sign in") : Translation.tr("Make active")
                     onClicked: row.invalid ? GitHubAccounts.signIn() : GitHubAccounts.switchTo(row.login)
                 }
                 DialogButton {
-                    buttonText: row.open ? "Згорнути" : "Змінити…"
+                    buttonText: row.open ? Translation.tr("Collapse") : Translation.tr("Edit…")
                     onClicked: page.editing = row.open ? "" : row.login
                 }
 
@@ -77,7 +77,7 @@ ContentPage {
                     SettingsNote {
                         Layout.leftMargin: 0
                         visible: row.modelData.plain
-                        text: "Сховище ключів недоступне: gh зберіг токен цього акаунта у звичайному файлі"
+                        text: Translation.tr("The keyring is unavailable: gh has stored the token of this account in a plain file")
                     },
                     Loader {
                         Layout.fillWidth: true
@@ -104,13 +104,13 @@ ContentPage {
                         MaterialTextField {
                             id: nameField
                             Layout.fillWidth: true
-                            placeholderText: "Ім'я в комітах"
+                            placeholderText: Translation.tr("Name in commits")
                             text: form.savedName
                         }
                         MaterialTextField {
                             id: emailField
                             Layout.fillWidth: true
-                            placeholderText: "Пошта в комітах"
+                            placeholderText: Translation.tr("Email in commits")
                             inputMethodHints: Qt.ImhEmailCharactersOnly
                             text: form.savedEmail
                         }
@@ -123,40 +123,40 @@ ContentPage {
                         DialogButton {
                             Layout.alignment: Qt.AlignRight
                             enabled: !GitHubAccounts.busy
-                            buttonText: "Підставити службову адресу GitHub"
+                            buttonText: Translation.tr("Use the GitHub noreply address")
                             onClicked: GitHubAccounts.findEmail(row.login)
                         }
                         SettingsNote {
                             Layout.leftMargin: 0
-                            text: nameField.text && emailField.text ? "Репозиторії з власними іменем і поштою лишаються при своїх"
-                                : `Порожні поля не змінюють налаштувань git. Зараз там: ${GitHubAccounts.gitName || "без імені"}, ${GitHubAccounts.gitEmail || "без пошти"}`
+                            text: nameField.text && emailField.text ? Translation.tr("Repositories with their own name and email keep them")
+                                : Translation.tr("Empty fields leave the git settings as they are. Now: %1, %2").arg(GitHubAccounts.gitName || Translation.tr("no name")).arg(GitHubAccounts.gitEmail || Translation.tr("no email"))
                         }
                         RowLayout {
                             spacing: 10
                             StyledText {
-                                text: "Ключ SSH"
+                                text: Translation.tr("SSH key")
                                 color: Appearance.colors.colOnSecondaryContainer
                             }
                             StyledComboBox {
                                 id: keyBox
-                                Accessible.name: "Ключ SSH"
-                                model: form.keyOptions.map(key => key || "Типовий ключ")
+                                Accessible.name: Translation.tr("SSH key")
+                                model: form.keyOptions.map(key => key || Translation.tr("Default key"))
                                 onActivated: index => form.key = form.keyOptions[index]
                                 onModelChanged: currentIndex = Math.max(0, form.keyOptions.indexOf(form.key))
                             }
                         }
                         SettingsNote {
                             Layout.leftMargin: 0
-                            text: !form.key ? "Без власного ключа репозиторії з адресою git@github.com і далі працюватимуть під типовим ключем, хоч який акаунт активний"
-                                : form.sharedWith ? `Цей ключ уже вибрано для ${form.sharedWith.login}. GitHub прив'язує ключ лише до одного акаунта`
-                                : "Відкриту частину ключа треба додати до цього акаунта на GitHub"
+                            text: !form.key ? Translation.tr("Without a key of its own, repositories at git@github.com keep using the default key, whichever account is active")
+                                : form.sharedWith ? Translation.tr("This key is already chosen for %1. GitHub ties a key to one account only").arg(form.sharedWith.login)
+                                : Translation.tr("The public part of the key has to be added to this account on GitHub")
                         }
                         RowLayout {
                             spacing: 6
                             DialogButton {
                                 enabled: !GitHubAccounts.busy
                                 colText: Appearance.colors.colError
-                                buttonText: row.confirmSignOut ? "Точно вийти?" : "Вийти"
+                                buttonText: row.confirmSignOut ? Translation.tr("Really sign out?") : Translation.tr("Sign out")
                                 onClicked: {
                                     if (row.confirmSignOut) GitHubAccounts.signOut(row.login);
                                     row.confirmSignOut = !row.confirmSignOut;
@@ -166,7 +166,7 @@ ContentPage {
                             DialogButton {
                                 visible: GitHubAccounts.accounts.length > 2 && row.index > 0 // The order the tile goes through
                                 enabled: !GitHubAccounts.busy
-                                buttonText: "Вище у списку"
+                                buttonText: Translation.tr("Move up")
                                 onClicked: GitHubAccounts.moveUp(row.login)
                             }
                             Item {
@@ -175,7 +175,7 @@ ContentPage {
                             DialogButton {
                                 primary: true
                                 enabled: form.changed && !GitHubAccounts.busy
-                                buttonText: row.working && GitHubAccounts.busyCommand === "set" ? "Зберігаю…" : "Зберегти"
+                                buttonText: row.working && GitHubAccounts.busyCommand === "set" ? Translation.tr("Saving…") : Translation.tr("Save")
                                 onClicked: GitHubAccounts.save(row.login, nameField.text, emailField.text, form.key)
                             }
                         }
@@ -190,14 +190,14 @@ ContentPage {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             color: Appearance.colors.colSubtext
-            text: !GitHubAccounts.installed ? "Програму gh (GitHub CLI) не знайдено. Установіть пакет github-cli і відкрийте цю сторінку знову"
-                : GitHubAccounts.loaded ? "Ще немає жодного акаунта" : "Перевіряю акаунти…"
+            text: !GitHubAccounts.installed ? Translation.tr("gh (GitHub CLI) was not found. Install the github-cli package and open this page again")
+                : GitHubAccounts.loaded ? Translation.tr("No accounts yet") : Translation.tr("Checking accounts…")
         }
     }
 
     ContentSection {
         visible: GitHubAccounts.installed
-        title: "Додати акаунт"
+        title: Translation.tr("Add account")
         icon: "person_add"
 
         ColumnLayout { // Browser
@@ -211,14 +211,14 @@ ContentPage {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 color: Appearance.colors.colOnLayer1
-                text: GitHubAccounts.finishing ? "Зберігаю вхід…"
-                    : GitHubAccounts.code ? "Введіть цей код на сторінці GitHub, що відкрилася в браузері. Перевірте, що там увійшли в потрібний акаунт"
-                    : "Отримую код…"
+                text: GitHubAccounts.finishing ? Translation.tr("Saving the sign-in…")
+                    : GitHubAccounts.code ? Translation.tr("Enter this code on the GitHub page that opened in the browser. Make sure the right account is signed in there")
+                    : Translation.tr("Getting a code…")
             }
             StyledText {
                 visible: GitHubAccounts.code !== "" && !GitHubAccounts.finishing
                 Layout.alignment: Qt.AlignHCenter
-                Accessible.name: `Код: ${GitHubAccounts.code}`
+                Accessible.name: Translation.tr("Code: %1").arg(GitHubAccounts.code)
                 font.family: Appearance.font.family.monospace
                 font.pixelSize: 34
                 font.letterSpacing: 3
@@ -230,18 +230,18 @@ ContentPage {
                 Layout.alignment: Qt.AlignRight
                 spacing: 6
                 DialogButton {
-                    buttonText: "Скасувати"
+                    buttonText: Translation.tr("Cancel")
                     onClicked: GitHubAccounts.cancelSignIn()
                 }
                 DialogButton {
                     visible: GitHubAccounts.code !== ""
-                    buttonText: "Відкрити сторінку ще раз"
+                    buttonText: Translation.tr("Open the page again")
                     onClicked: Launch.open(GitHubAccounts.codeUrl)
                 }
                 DialogButton {
                     visible: GitHubAccounts.code !== ""
                     primary: true
-                    buttonText: Quickshell.clipboardText === GitHubAccounts.code ? "Скопійовано" : "Скопіювати код"
+                    buttonText: Quickshell.clipboardText === GitHubAccounts.code ? Translation.tr("Copied") : Translation.tr("Copy code")
                     onClicked: Quickshell.clipboardText = GitHubAccounts.code
                 }
             }
@@ -261,7 +261,7 @@ ContentPage {
                 id: tokenField
                 Layout.fillWidth: true
                 enabled: !GitHubAccounts.busy
-                placeholderText: "Токен"
+                placeholderText: Translation.tr("Token")
                 echoMode: TextInput.Password
                 inputMethodHints: Qt.ImhSensitiveData
                 Keys.onEscapePressed: page.askingToken = false
@@ -273,19 +273,19 @@ ContentPage {
             }
             SettingsNote {
                 Layout.leftMargin: 0
-                text: "Класичний токен із правами repo, read:org і gist. Його зберігає лише gh у сховищі ключів"
+                text: Translation.tr("A classic token with the repo, read:org and gist scopes. Only gh stores it, in the keyring")
             }
             RowLayout {
                 Layout.alignment: Qt.AlignRight
                 spacing: 6
                 DialogButton {
-                    buttonText: "Скасувати"
+                    buttonText: Translation.tr("Cancel")
                     onClicked: page.askingToken = false
                 }
                 DialogButton {
                     primary: true
                     enabled: tokenField.text.length > 0 && !GitHubAccounts.busy
-                    buttonText: GitHubAccounts.busyCommand === "login-token" ? "Перевіряю…" : "Увійти"
+                    buttonText: GitHubAccounts.busyCommand === "login-token" ? Translation.tr("Checking…") : Translation.tr("Sign in")
                     onClicked: tokenField.accepted()
                 }
             }
@@ -298,12 +298,12 @@ ContentPage {
             DialogButton {
                 primary: true
                 enabled: !GitHubAccounts.busy
-                buttonText: "Увійти через браузер"
+                buttonText: Translation.tr("Sign in with the browser")
                 onClicked: GitHubAccounts.signIn()
             }
             DialogButton {
                 enabled: !GitHubAccounts.busy
-                buttonText: "Увійти з токеном…"
+                buttonText: Translation.tr("Sign in with a token…")
                 onClicked: page.askingToken = true
             }
         }
@@ -317,6 +317,6 @@ ContentPage {
         }
     }
     SettingsNote {
-        text: "Перемикання змінює разом акаунт gh (ним користуються й адреси https://github.com), ім'я та пошту в git і ключ SSH. Токени зберігає лише gh"
+        text: Translation.tr("Switching changes the gh account (also used by https://github.com addresses), the git name and email, and the SSH key together. Only gh stores the tokens")
     }
 }

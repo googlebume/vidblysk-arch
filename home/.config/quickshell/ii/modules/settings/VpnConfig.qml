@@ -14,7 +14,7 @@ ContentPage {
     property string askingUuid: ""
 
     ContentSection {
-        title: "Конфігурації VPN"
+        title: Translation.tr("VPN configurations")
         icon: "vpn_key"
         Repeater {
             model: Vpn.connections
@@ -26,7 +26,7 @@ ContentPage {
                 icon: "vpn_key"
                 name: modelData.name
                 error: Vpn.errorUuid === modelData.uuid
-                status: error ? Vpn.error : busy ? (active ? "Від'єднання…" : "Під'єднання…") : active ? "Під'єднано" : modelData.type === "wireguard" ? "WireGuard" : "Не під'єднано"
+                status: error ? Vpn.error : busy ? (active ? Translation.tr("Disconnecting…") : Translation.tr("Connecting…")) : active ? Translation.tr("Connected") : modelData.type === "wireguard" ? "WireGuard" : Translation.tr("Not connected")
 
                 StyledSwitch {
                     enabled: Vpn.busyUuid === ""
@@ -52,7 +52,7 @@ ContentPage {
         StyledText {
             visible: Vpn.connections.length === 0
             Layout.leftMargin: 8
-            text: "Ще немає жодної конфігурації"
+            text: Translation.tr("No configurations yet")
             color: Appearance.colors.colSubtext
         }
     }
@@ -60,7 +60,7 @@ ContentPage {
         visible: Vpn.errorUuid === "import"
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
-        text: `Не вдалося імпортувати файл. ${Vpn.error}`
+        text: Translation.tr("Couldn't import the file. %1").arg(Vpn.error)
         color: Appearance.colors.colError
     }
     RowLayout {
@@ -68,17 +68,17 @@ ContentPage {
         spacing: 6
         DialogButton {
             enabled: Vpn.busyUuid === ""
-            buttonText: "Імпортувати файл…"
+            buttonText: Translation.tr("Import file…")
             onClicked: fileDialog.open()
         }
         DialogButton {
-            buttonText: "Додаткові параметри…"
+            buttonText: Translation.tr("More options…")
             onClicked: Launch.command(["nm-connection-editor"], "")
         }
     }
     FileDialog {
         id: fileDialog
-        title: "Файл конфігурації VPN"
+        title: Translation.tr("VPN configuration file")
         nameFilters: ["OpenVPN, WireGuard (*.ovpn *.conf)"]
         onAccepted: Vpn.importFile(decodeURIComponent(selectedFile.toString().replace(/^file:\/\//, "")))
     }

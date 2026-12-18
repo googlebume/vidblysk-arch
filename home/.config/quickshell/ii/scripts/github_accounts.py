@@ -35,8 +35,10 @@ for var in ("GH_TOKEN", "GITHUB_TOKEN", "GH_DEBUG", "DEBUG", "GH_HOST", "GH_FORC
 
 
 class Failure(Exception):
-    def __init__(self, text, code="error"):
+    """The text is a key for Translation.tr, the shell puts the arguments into %1, %2. An argument may be such a message too."""
+    def __init__(self, text, *args, code="error"):
         super().__init__(text)
+        self.message = {"text": text, "args": args}
         self.code = code
 
 
@@ -47,7 +49,7 @@ def emit(**data):
 def clean(text):
     text = re.sub(r"\b(gh[a-z]_|github_pat_)\w+", "***", text or "")
     lines = [line.strip() for line in text.splitlines() if line.strip()]
-    return lines[-1][:300] if lines else "невідома помилка"
+    return lines[-1][:300] if lines else {"text": "unknown error"}
 
 
 def run(*args, stdin=None):
@@ -55,9 +57,9 @@ def run(*args, stdin=None):
         return subprocess.run(args, env=env, text=True, capture_output=True, timeout=30,
                               **({"input": stdin} if stdin is not None else {"stdin": subprocess.DEVNULL}))
     except subprocess.TimeoutExpired:
-        raise Failure(f"{args[0]} не відповідає")
+        raise Failure("%1 doesn't respond", args[0])
     except OSError as e:
-        raise Failure(f"Не вдалося запустити {args[0]}: {e.strerror}")
+        raise Failure("Couldn't start %1: %2", args[0], e.strerror)
 
 
 def gh(*args, stdin=None):
@@ -122,7 +124,7 @@ def gh_accounts():
     try:
         entries = json.loads(out.stdout)["hosts"].get(HOST) or []
     except (ValueError, KeyError, AttributeError):
-        raise Failure(f"gh не показав акаунти: {clean(out.stderr)}")
+        raise Failure("gh didn't list the accounts: %1", clean(out.stderr))
     accounts = []
     for entry in entries:
         source, error = entry.get("tokenSource", ""), entry.get("error", "")
@@ -158,7 +160,7 @@ def snapshot(accounts, data):
 def gh_switch(login):
     out = gh("auth", "switch", "--hostname", HOST, "--user", login)
     if out.returncode:
-        raise Failure(f"gh не перемкнув акаунт: {clean(out.stderr)}")
+        raise Failure("gh didn't switch the account: %1", clean(out.stderr))
 
 
 # --- git ---
@@ -172,7 +174,7 @@ def git_set(key, value):
     args = ("--replace-all", key, value) if value is not None else ("--unset-all", key)
     out = run("git", "config", "--global", *args)
     if out.returncode and not (value is None and out.returncode == 5):  # 5: there was nothing to unset
-        raise Failure(f"Не вдалося змінити {key} у налаштуваннях git: {clean(out.stderr)}")
+        raise Failure("Couldn't change %1 in the git settings: %2", key, clean(out.stderr))
 
 
 # --- SSH ---
@@ -182,7 +184,7 @@ def tilde(path):
 
 
 def account_conf(key):
-    text = "# Керується оболонкою (Параметри, GitHub). Зміни тут буде перезаписано.\n"
+    text = "# Managed by the shell (Settings, GitHub). Changes made here will be overwritten.\n"
     if key:
         path = os.path.expanduser(key).replace("%", "%%")
         text += f'Host {HOST}\n    IdentityFile "{path}"\n    IdentitiesOnly yes\n'
@@ -201,14 +203,14 @@ def ssh_apply(key):
         if key and not re.search(rb"(?mi)^[ \t]*Include[ \t].*github-account\.conf", config):
             write_file(SSH_CONFIG, INCLUDE.encode() + b"\n" + config)
     except OSError as e:
-        raise Failure(f"Не вдалося записати налаштування SSH: {e.strerror}")
+        raise Failure("Couldn't write the SSH settings: %1", e.strerror)
     if key:
         out = run("ssh", "-G", f"git@{HOST}")
         files = re.findall(r"(?m)^identityfile (.*)$", out.stdout)
         if out.returncode:
-            raise Failure(f"SSH не прийняв налаштування: {clean(out.stderr)}")
+            raise Failure("SSH didn't accept the settings: %1", clean(out.stderr))
         if not files or os.path.expanduser(files[0]) != os.path.expanduser(key):
-            raise Failure("SSH бере інший ключ: у ~/.ssh/config є правило, важливіше за рядок Include")
+            raise Failure("SSH uses another key: a rule in ~/.ssh/config takes precedence over the Include line")
     return old != account_conf(key)
 
 
@@ -229,7 +231,7 @@ def ssh_drop_shared():
     if control("check"):
         control("exit")
         if control("check"):
-            raise Failure("Не вдалося закрити попереднє з'єднання SSH із GitHub")
+            raise Failure("Couldn't close the previous SSH connection to GitHub")
 
 
 # --- Actions ---
@@ -239,7 +241,7 @@ def apply(login, previous, data):
     target = record(data, login)
     key = target.get("key", "")
     if key and not os.path.isfile(os.path.expanduser(key)):
-        raise Failure(f"Ключа {key} немає. Виберіть інший у параметрах акаунта")
+        raise Failure("The key %1 doesn't exist. Choose another one in the account settings", key)
     undo = []
     try:
         if login != previous:
@@ -265,15 +267,17 @@ def apply(login, previous, data):
             try:
                 step()
             except (Failure, OSError) as e2:
-                failed.append(str(e2))
-        text = str(e) if isinstance(e, Failure) else f"Не вдалося зберегти зміни: {e.strerror}"
-        raise Failure(text + (f". Попередній стан повернуто не повністю: {'; '.join(failed)}" if failed else ""))
+                failed.append(e2.message if isinstance(e2, Failure) else e2.strerror)
+        error = e if isinstance(e, Failure) else Failure("Couldn't save the changes: %1", e.strerror)
+        if failed:
+            error = Failure("%1. The previous state was not fully restored: %2", error.message, failed)
+        raise error
 
 
 def find(accounts, login):
     account = next((a for a in accounts if a["login"] == login), None)
     if not account:
-        raise Failure(f"Акаунта {login} вже немає в gh")
+        raise Failure("The account %1 is no longer in gh", login)
     return account
 
 
@@ -286,7 +290,7 @@ def mark_active(accounts, login):
 def switch(login):
     accounts = gh_accounts()
     if find(accounts, login)["state"] == "invalid":
-        raise Failure(f"Сеанс {login} уже недійсний. Увійдіть знову", "invalid")
+        raise Failure("The session of %1 is no longer valid. Sign in again", login, code="invalid")
     data = load()
     apply(login, active_of(accounts), data)
     return snapshot(mark_active(accounts, login), data)
@@ -295,9 +299,9 @@ def switch(login):
 def edit(login, values):
     values = {k: str(values.get(k, "")).strip() for k in FIELDS}
     if any(re.search(r"[\x00-\x1f<>\"]", v) for v in values.values()):
-        raise Failure("Ім'я, пошта і шлях не можуть містити лапок, кутових дужок і переносів рядка")
+        raise Failure("The name, email and path can't contain quotes, angle brackets or line breaks")
     if values["email"] and not re.fullmatch(r"\S+@\S+", values["email"]):
-        raise Failure("Перевірте пошту: вона має виглядати як name@example.com")
+        raise Failure("Check the email: it should look like name@example.com")
     accounts = gh_accounts()
     find(accounts, login)
     data = load()
@@ -319,7 +323,7 @@ def noreply(login):
     # A public profile has the id, so the token of that account isn't needed
     out = gh("api", "--hostname", HOST, f"users/{login}", "--jq", ".id")
     if out.returncode or not out.stdout.strip().isdigit():
-        raise Failure(f"GitHub не віддав номер акаунта: {clean(out.stderr)}")
+        raise Failure("GitHub didn't return the account number: %1", clean(out.stderr))
     return {"email": f"{out.stdout.strip()}+{login}@users.noreply.github.com"}
 
 
@@ -335,7 +339,7 @@ def logout(login):
     if out.returncode:
         if was_active and others:
             apply(login, others[0], data)
-        raise Failure(f"gh не вийшов з акаунта: {clean(out.stderr)}")
+        raise Failure("gh didn't sign out: %1", clean(out.stderr))
     data["accounts"] = [a for a in data["accounts"] if a["login"] != login]
     accounts = gh_accounts()
     current = active_of(accounts)
@@ -351,13 +355,13 @@ def after_login():
     accounts, data = gh_accounts(), load()
     login, wanted = active_of(accounts), data["active"]
     if not login:
-        raise Failure("gh не зберіг вхід")
+        raise Failure("gh didn't save the sign-in")
     keep = next((a for a in accounts if a["login"] == wanted and a["state"] != "invalid"), None)
     if keep and wanted != login:
         try:
             gh_switch(wanted)
         except Failure as e:
-            raise Failure(f"Вхід виконано, але активним лишився {login}: {e}")
+            raise Failure("Signed in, but %1 is still active: %2", login, e.message)
         mark_active(accounts, wanted)
     else:
         apply(login, login, data)
@@ -373,22 +377,22 @@ def remember_active():
 def login_error(text):
     low = text.lower()
     if "access_denied" in low:
-        return Failure("Вхід скасовано на сторінці GitHub", "cancelled")
+        return Failure("The sign-in was cancelled on the GitHub page", code="cancelled")
     if "expired" in low or "timed out" in low or "deadline" in low:
-        return Failure("Код уже не діє. Отримайте новий", "expired")
+        return Failure("The code has expired. Get a new one", code="expired")
     if "missing required scope" in low:
-        return Failure("Токену бракує прав. Потрібні repo, read:org і gist", "scopes")
+        return Failure("The token lacks permissions. It needs repo, read:org and gist", code="scopes")
     if "401" in low or "bad credentials" in low:
-        return Failure("GitHub не прийняв цей токен", "token")
+        return Failure("GitHub didn't accept this token", code="token")
     if "dial tcp" in low or "lookup" in low or "connect" in low:
-        return Failure("Немає зв'язку з GitHub", "network")
-    return Failure(f"Не вдалося увійти: {clean(text)}")
+        return Failure("No connection to GitHub", code="network")
+    return Failure("Couldn't sign in: %1", clean(text))
 
 
 def login_token():
     token = sys.stdin.readline().strip()
     if not token or re.search(r"\s", token):
-        raise Failure("Вставте токен без пробілів", "token")
+        raise Failure("Paste a token without spaces", code="token")
     with lock():
         remember_active()
         out = gh("auth", "login", "--hostname", HOST, "--with-token", stdin=token + "\n")
@@ -415,7 +419,7 @@ def login_web():
                                 env=env, text=True, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, preexec_fn=with_parent)
     except OSError as e:
-        raise Failure(f"Не вдалося запустити gh: {e.strerror}")
+        raise Failure("Couldn't start %1: %2", "gh", e.strerror)
     try:
         code = ""
         for line in proc.stdout:
@@ -433,7 +437,7 @@ def login_web():
         proc.terminate()
         proc.wait()
         if not stored:
-            raise Failure("Вхід скасовано", "cancelled")
+            raise Failure("The sign-in was cancelled", code="cancelled")
         status = 0  # Too late: gh has already saved the account
     if status:
         raise login_error(log)
@@ -451,9 +455,9 @@ def lock():
 
 def main(command, *args):
     if not shutil.which("gh", path=env["PATH"]):
-        raise Failure("Програму gh (GitHub CLI) не знайдено", "no-gh")
+        raise Failure("gh (GitHub CLI) was not found", code="no-gh")
     if args and not re.fullmatch(r"\w[\w-]*", args[0], re.ASCII):
-        raise Failure("Неправильна назва акаунта")
+        raise Failure("Invalid account name")
     if command == "login-web":
         return login_web()
     if command == "login-token":
@@ -472,13 +476,13 @@ def main(command, *args):
             return move(*args)
         if command == "logout":
             return logout(*args)
-    raise Failure(f"Невідома команда {command}")
+    raise Failure("Unknown command: %1", command)
 
 
 if __name__ == "__main__":
     try:
         emit(ok=True, **main(*sys.argv[1:]))
     except Failure as e:
-        emit(ok=False, code=e.code, error=str(e))
+        emit(ok=False, code=e.code, error=e.message)
     except Exception as e:  # Without a traceback: its text ends up in the log of the shell
-        emit(ok=False, code="error", error=f"Внутрішня помилка: {type(e).__name__}")
+        emit(ok=False, code="error", error={"text": "Internal error: %1", "args": [type(e).__name__]})

@@ -37,11 +37,11 @@ ContentPage {
         active: modelData?.connected ?? false
         icon: Icons.getBluetoothDeviceMaterialSymbol(modelData?.icon || "")
         name: modelData?.name ?? ""
-        status: busy ? "Зачекайте…" : !modelData?.paired ? "Не створено пару" : active ? (modelData.batteryAvailable ? `Під'єднано, заряд ${Math.round(modelData.battery * 100)}%` : "Під'єднано") : "Не під'єднано"
+        status: busy ? Translation.tr("Please wait…") : !modelData?.paired ? Translation.tr("Not paired") : active ? (modelData.batteryAvailable ? Translation.tr("Connected, battery %1%").arg(Math.round(modelData.battery * 100)) : Translation.tr("Connected")) : Translation.tr("Not connected")
 
         DialogButton {
             visible: row.modelData?.paired ?? false
-            buttonText: row.confirmForget ? "Точно забути?" : "Забути"
+            buttonText: row.confirmForget ? Translation.tr("Really forget?") : Translation.tr("Forget")
             onClicked: {
                 if (row.confirmForget) row.modelData.forget();
                 row.confirmForget = !row.confirmForget;
@@ -50,7 +50,7 @@ ContentPage {
         }
         DialogButton {
             enabled: !row.busy
-            buttonText: row.active ? "Від'єднати" : row.modelData?.paired ? "Під'єднати" : "Створити пару"
+            buttonText: row.active ? Translation.tr("Disconnect") : row.modelData?.paired ? Translation.tr("Connect") : Translation.tr("Pair")
             onClicked: {
                 if (row.active) row.modelData.disconnect();
                 else if (row.modelData.paired) row.modelData.connect();
@@ -65,21 +65,21 @@ ContentPage {
         SettingsSwitch {
             enabled: page.adapter !== null
             buttonIcon: "bluetooth"
-            text: page.adapter ? "Bluetooth" : "Адаптер Bluetooth не знайдено"
+            text: page.adapter ? "Bluetooth" : Translation.tr("No Bluetooth adapter found")
             value: page.adapter?.enabled ?? false
             onEdited: newValue => page.adapter.enabled = newValue
         }
         SettingsSwitch {
             visible: page.adapter?.enabled ?? false
             buttonIcon: "visibility"
-            text: "Видимий для інших пристроїв"
+            text: Translation.tr("Visible to other devices")
             value: page.adapter?.discoverable ?? false
             onEdited: newValue => page.adapter.discoverable = newValue
         }
     }
     ContentSection {
         visible: (page.adapter?.enabled ?? false) && page.mine.length > 0
-        title: "Мої пристрої"
+        title: Translation.tr("My devices")
         icon: "devices"
         Repeater {
             model: ScriptModel { values: page.mine }
@@ -88,7 +88,7 @@ ContentPage {
     }
     ContentSection {
         visible: page.adapter?.enabled ?? false
-        title: page.adapter?.discovering ? "Пристрої поруч: пошук…" : "Пристрої поруч"
+        title: page.adapter?.discovering ? Translation.tr("Nearby devices: searching…") : Translation.tr("Nearby devices")
         icon: "radar"
         Repeater {
             model: ScriptModel { values: page.nearby }
@@ -100,13 +100,13 @@ ContentPage {
             Layout.rightMargin: 8
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
-            text: "Увімкніть на пристрої режим створення пари, і він з'явиться тут"
+            text: Translation.tr("Put the device in pairing mode and it will appear here")
             color: Appearance.colors.colSubtext
         }
     }
     DialogButton {
         Layout.alignment: Qt.AlignRight
-        buttonText: "Додаткові параметри…"
+        buttonText: Translation.tr("More options…")
         onClicked: Launch.command(["blueman-manager"], "")
     }
 }

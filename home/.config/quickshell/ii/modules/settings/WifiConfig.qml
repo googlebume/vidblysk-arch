@@ -46,11 +46,11 @@ ContentPage {
         active: modelData?.active ?? false
         icon: strength > 80 ? "signal_wifi_4_bar" : strength > 60 ? "network_wifi_3_bar" : strength > 40 ? "network_wifi_2_bar" : strength > 20 ? "network_wifi_1_bar" : "signal_wifi_0_bar"
         name: modelData?.ssid ?? ""
-        status: connecting ? "Під'єднання…" : active ? "Під'єднано" : modelData?.isSecure ? "Захищена" : "Відкрита"
+        status: connecting ? Translation.tr("Connecting…") : active ? Translation.tr("Connected") : modelData?.isSecure ? Translation.tr("Secured") : Translation.tr("Open network")
 
         DialogButton {
             visible: row.saved
-            buttonText: row.confirmForget ? "Точно забути?" : "Забути"
+            buttonText: row.confirmForget ? Translation.tr("Really forget?") : Translation.tr("Forget")
             onClicked: {
                 if (row.confirmForget) forgetProc.exec(["nmcli", "connection", "delete", "id", row.modelData.ssid]);
                 row.confirmForget = !row.confirmForget;
@@ -60,7 +60,7 @@ ContentPage {
         DialogButton {
             enabled: !Network.wifiConnecting
             visible: !(row.modelData?.askingPassword ?? false)
-            buttonText: row.active ? "Від'єднати" : "Під'єднати"
+            buttonText: row.active ? Translation.tr("Disconnect") : Translation.tr("Connect")
             onClicked: row.active ? Network.disconnectWifiNetwork() : Network.connectToWifiNetwork(row.modelData)
         }
         below: PasswordPrompt {
@@ -86,7 +86,7 @@ ContentPage {
     }
     ContentSection {
         visible: Network.wifiEnabled && page.known.length > 0
-        title: "Відомі мережі"
+        title: Translation.tr("Known networks")
         icon: "bookmark"
         Repeater {
             model: ScriptModel { values: page.known }
@@ -95,7 +95,7 @@ ContentPage {
     }
     ContentSection {
         visible: Network.wifiEnabled
-        title: Network.wifiScanning ? "Інші мережі: пошук…" : "Інші мережі"
+        title: Network.wifiScanning ? Translation.tr("Other networks: searching…") : Translation.tr("Other networks")
         icon: "travel_explore"
         Repeater {
             model: ScriptModel { values: page.unknown }
@@ -104,7 +104,7 @@ ContentPage {
         StyledText {
             visible: page.unknown.length === 0
             Layout.leftMargin: 8
-            text: Network.wifiScanning || Network.friendlyWifiNetworks.length === 0 ? "Шукаю мережі поруч" : "Інших мереж поруч немає"
+            text: Network.wifiScanning || Network.friendlyWifiNetworks.length === 0 ? Translation.tr("Looking for networks nearby") : Translation.tr("No other networks nearby")
             color: Appearance.colors.colSubtext
         }
     }
@@ -113,11 +113,11 @@ ContentPage {
         spacing: 6
         DialogButton {
             enabled: Network.wifiEnabled && !Network.wifiScanning
-            buttonText: "Оновити"
+            buttonText: Translation.tr("Refresh")
             onClicked: Network.rescanWifi()
         }
         DialogButton {
-            buttonText: "Додаткові параметри…"
+            buttonText: Translation.tr("More options…")
             onClicked: Launch.command(["nm-connection-editor"], "")
         }
     }

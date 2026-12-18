@@ -7,13 +7,13 @@ QuickToggleModel {
     readonly property bool failed: GitHubAccounts.installed && GitHubAccounts.error !== ""
 
     name: "GitHub"
-    statusText: GitHubAccounts.busyCommand === "switch" ? "Перемикаю…"
-        : failed ? "Не вдалося"
-        : !GitHubAccounts.installed ? "Немає gh"
-        : !GitHubAccounts.loaded ? "Перевіряю…"
-        : GitHubAccounts.active?.state === "invalid" ? "Потрібен вхід"
-        : login || "Увійти"
-    tooltipText: (failed ? GitHubAccounts.error : login ? `GitHub: ${login}` : "Акаунти GitHub") + " | Права кнопка: список акаунтів"
+    statusText: GitHubAccounts.busyCommand === "switch" ? Translation.tr("Switching…")
+        : failed ? Translation.tr("Failed")
+        : !GitHubAccounts.installed ? Translation.tr("No gh")
+        : !GitHubAccounts.loaded ? Translation.tr("Checking…")
+        : GitHubAccounts.active?.state === "invalid" ? Translation.tr("Sign-in needed")
+        : login || Translation.tr("Sign in")
+    tooltipText: Translation.tr("%1 | Right-click: list of accounts").arg(failed ? GitHubAccounts.error : login ? `GitHub: ${login}` : Translation.tr("GitHub accounts"))
     icon: GitHubAccounts.busyCommand === "switch" ? "sync" : failed ? "error" : "switch_account"
 
     toggled: GitHubAccounts.active !== null && GitHubAccounts.active.state !== "invalid"

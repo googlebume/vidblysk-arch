@@ -83,6 +83,11 @@ Singleton {
         Quickshell.execDetached([`${Directories.scriptPath}/settings.sh`, "github"]);
     }
 
+    function say(message: var): string { // { text, args } of scripts/github_accounts.py, an argument may be such a message too
+        if (Array.isArray(message)) return message.map(root.say).join("; ");
+        if (typeof message !== "object") return String(message);
+        return (message.args ?? []).reduce((text, arg) => text.arg(root.say(arg)), Translation.tr(message.text));
+    }
     function clearError(): void {
         root.error = "";
         root.errorLogin = "";
@@ -103,7 +108,7 @@ Singleton {
         try {
             result = JSON.parse(line);
         } catch (e) {
-            result = { ok: false, error: "Не вдалося виконати дію" };
+            result = { ok: false, error: Translation.tr("The action failed") };
         }
         if (result.event === "code") {
             root.code = result.code;
@@ -121,7 +126,7 @@ Singleton {
                 root.loaded = true;
             }
             if (result.email) root.emailFound(login, result.email);
-            if (result.login) root.notice = `Вхід виконано: ${result.login}`;
+            if (result.login) root.notice = Translation.tr("Signed in: %1").arg(result.login);
             if (command === "login-token") root.tokenAccepted();
         } else {
             if (result.code === "no-gh") {
@@ -130,7 +135,7 @@ Singleton {
             }
             root.loaded = true;
             if (result.code === "cancelled" && command === "login-web") return;
-            root.error = result.error;
+            root.error = root.say(result.error);
             root.errorLogin = login;
             root.errorCommand = command;
         }

@@ -1,260 +1,164 @@
+pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
+import Quickshell.Io
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 
 ContentPage {
+    id: page
     forceWidth: true
 
     ContentSection {
         icon: "neurology"
-        title: Translation.tr("AI")
+        title: Translation.tr("AI assistant")
 
-        MaterialTextArea {
+        SettingsChoice {
+            // search: штучний інтелект чат gemini ollama local policy
+            title: Translation.tr("Assistant in the left sidebar")
+            note: Translation.tr("“Local only” works just with models on this computer (Ollama) and sends nothing to the internet")
+            currentValue: Config.options.policies.ai
+            onSelected: newValue => Config.options.policies.ai = newValue
+            options: [
+                { displayName: Translation.tr("Off"), value: 0 },
+                { displayName: Translation.tr("On"), value: 1 },
+                { displayName: Translation.tr("Local only"), value: 2 }
+            ]
+        }
+        ColumnLayout {
             Layout.fillWidth: true
-            placeholderText: Translation.tr("System prompt")
-            text: Config.options.ai.systemPrompt
-            wrapMode: TextEdit.Wrap
-            onTextChanged: {
-                Qt.callLater(() => {
-                    Config.options.ai.systemPrompt = text;
-                });
+            enabled: Config.options.policies.ai !== 0
+            spacing: 6
+            ContentSubsection {
+                // search: системний промпт характер стиль відповідей system prompt instructions
+                title: Translation.tr("Instructions for the assistant")
+                note: Translation.tr("It gets them before every conversation. {DISTRO}, {DATETIME} and {WINDOWCLASS} are replaced with the system, the time and the active app.")
+            }
+            ScrollView {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 200
+                implicitWidth: 200 // Otherwise it follows the text, which wraps to this width
+                Layout.leftMargin: 8
+                Layout.rightMargin: 8
+                opacity: enabled ? 1 : 0.4
+                MaterialTextArea {
+                    id: promptArea
+                    showLabel: false
+                    placeholderText: Translation.tr("For example: keep answers short")
+                    Accessible.name: Translation.tr("Instructions for the assistant")
+                    readonly property string saved: Config.options.ai.systemPrompt
+                    property bool edited: false
+                    property string draft // While everything is being destroyed, `text` can already be empty
+                    onSavedChanged: if (!edited) text = saved
+                    onTextChanged: {
+                        if (!activeFocus) return;
+                        edited = true;
+                        draft = text;
+                    }
+                    function commit() {
+                        if (!edited) return;
+                        edited = false;
+                        Config.options.ai.systemPrompt = draft;
+                    }
+                    onActiveFocusChanged: if (!activeFocus) commit()
+                    Component.onCompleted: text = saved
+                    Component.onDestruction: commit() // The page or the window closes while typing
+                }
             }
         }
+    }
+
+    ContentSection {
+        icon: "translate"
+        title: Translation.tr("Translator")
+
+        Process {
+            running: true
+            command: ["trans", "-list-languages", "-no-bidi"]
+            stdout: StdioCollector {
+                onStreamFinished: page.languages = text.split("\n").map(name => name.trim()).filter(name => name && name !== "Russian")
+            }
+        }
+        SettingsPicker {
+            // search: мова перекладу цільова translator target language
+            title: Translation.tr("Translate to")
+            enabled: page.languages.length > 0
+            note: enabled ? "" : Translation.tr("translate-shell is not installed")
+            options: page.languageOptions(Translation.tr("System language"), currentValue)
+            currentValue: Config.options.language.translator.targetLanguage
+            onSelected: newValue => Config.options.language.translator.targetLanguage = newValue
+        }
+        SettingsPicker {
+            // search: мова оригіналу вихідна translator source language
+            title: Translation.tr("Translate from")
+            enabled: page.languages.length > 0
+            options: page.languageOptions(Translation.tr("Detect automatically"), currentValue)
+            currentValue: Config.options.language.translator.sourceLanguage
+            onSelected: newValue => Config.options.language.translator.sourceLanguage = newValue
+        }
+    }
+    property list<string> languages: []
+    function languageOptions(automatic: string, current: string): list<var> {
+        const first = ["Українська", "English", "Polski", "Deutsch"].filter(name => page.languages.includes(name));
+        const names = [...first, ...page.languages.filter(name => !first.includes(name))];
+        if (current !== "auto" && !names.includes(current)) names.unshift(current);
+        return [{ displayName: automatic, value: "auto" }, ...names.map(name => ({ displayName: name, value: name }))];
     }
 
     ContentSection {
         icon: "music_cast"
-        title: Translation.tr("Music Recognition")
+        title: Translation.tr("Music recognition")
 
-        ConfigSpinBox {
+        SettingsSlider {
+            // search: шазам пісня тривалість shazam songrec timeout
             icon: "timer_off"
-            text: Translation.tr("Total duration timeout (s)")
-            value: Config.options.musicRecognition.timeout
+            label: Translation.tr("Listen for up to")
             from: 10
             to: 100
             stepSize: 2
-            onValueChanged: {
-                Config.options.musicRecognition.timeout = value;
-            }
+            format: v => Translation.tr("%1 s").arg(Math.round(v))
+            value: Config.options.musicRecognition.timeout
+            onCommitted: newValue => Config.options.musicRecognition.timeout = newValue
         }
-        ConfigSpinBox {
+        SettingsSlider {
+            // search: шазам пісня інтервал shazam songrec interval
             icon: "av_timer"
-            text: Translation.tr("Polling interval (s)")
-            value: Config.options.musicRecognition.interval
+            label: Translation.tr("Try to recognize every")
             from: 2
             to: 10
             stepSize: 1
-            onValueChanged: {
-                Config.options.musicRecognition.interval = value;
-            }
+            format: v => Translation.tr("%1 s").arg(Math.round(v))
+            value: Config.options.musicRecognition.interval
+            onCommitted: newValue => Config.options.musicRecognition.interval = newValue
         }
     }
 
     ContentSection {
-        icon: "cell_tower"
-        title: Translation.tr("Networking")
+        icon: "image_search"
+        title: Translation.tr("Images from the internet")
 
-        MaterialTextArea {
-            Layout.fillWidth: true
-            placeholderText: Translation.tr("User agent (for services that require it)")
-            text: Config.options.networking.userAgent
-            wrapMode: TextEdit.Wrap
-            onTextChanged: {
-                Config.options.networking.userAgent = text;
-            }
+        SettingsChoice {
+            // search: booru weeb anime картинки шпалери konachan
+            title: Translation.tr("Anime images")
+            note: Translation.tr("A tab in the left sidebar that searches booru sites, and buttons for random anime wallpapers. “Hidden” removes the buttons and the tab name, but you can still swipe to the tab.")
+            currentValue: Config.options.policies.weeb
+            onSelected: newValue => Config.options.policies.weeb = newValue
+            options: [
+                { displayName: Translation.tr("Off"), value: 0 },
+                { displayName: Translation.tr("Hidden"), value: 2 },
+                { displayName: Translation.tr("On"), value: 1 }
+            ]
         }
-    }
-
-    ContentSection {
-        icon: "file_open"
-        title: Translation.tr("Save paths")
-
-        MaterialTextArea {
-            Layout.fillWidth: true
-            placeholderText: Translation.tr("Video Recording Path")
-            text: Config.options.screenRecord.savePath
-            wrapMode: TextEdit.Wrap
-            onTextChanged: {
-                Config.options.screenRecord.savePath = text;
-            }
-        }
-        
-        MaterialTextArea {
-            Layout.fillWidth: true
-            placeholderText: Translation.tr("Screenshot Path (leave empty to just copy)")
-            text: Config.options.screenSnip.savePath
-            wrapMode: TextEdit.Wrap
-            onTextChanged: {
-                Config.options.screenSnip.savePath = text;
-            }
-        }
-    }
-
-    ContentSection {
-        icon: "search"
-        title: Translation.tr("Search")
-
-        ConfigSwitch {
-            text: Translation.tr("Use Levenshtein distance-based algorithm instead of fuzzy")
-            checked: Config.options.search.sloppy
-            onCheckedChanged: {
-                Config.options.search.sloppy = checked;
-            }
-            StyledToolTip {
-                text: Translation.tr("Could be better if you make a ton of typos,\nbut results can be weird and might not work with acronyms\n(e.g. \"GIMP\" might not give you the paint program)")
-            }
-        }
-
-        ContentSubsection {
-            title: Translation.tr("Prefixes")
-            ConfigRow {
-                uniform: true
-                MaterialTextArea {
-                    Layout.fillWidth: true
-                    placeholderText: Translation.tr("Action")
-                    text: Config.options.search.prefix.action
-                    wrapMode: TextEdit.Wrap
-                    onTextChanged: {
-                        Config.options.search.prefix.action = text;
-                    }
-                }
-                MaterialTextArea {
-                    Layout.fillWidth: true
-                    placeholderText: Translation.tr("Clipboard")
-                    text: Config.options.search.prefix.clipboard
-                    wrapMode: TextEdit.Wrap
-                    onTextChanged: {
-                        Config.options.search.prefix.clipboard = text;
-                    }
-                }
-                MaterialTextArea {
-                    Layout.fillWidth: true
-                    placeholderText: Translation.tr("Emojis")
-                    text: Config.options.search.prefix.emojis
-                    wrapMode: TextEdit.Wrap
-                    onTextChanged: {
-                        Config.options.search.prefix.emojis = text;
-                    }
-                }
-            }
-
-            ConfigRow {
-                uniform: true
-                MaterialTextArea {
-                    Layout.fillWidth: true
-                    placeholderText: Translation.tr("Math")
-                    text: Config.options.search.prefix.math
-                    wrapMode: TextEdit.Wrap
-                    onTextChanged: {
-                        Config.options.search.prefix.math = text;
-                    }
-                }
-                MaterialTextArea {
-                    Layout.fillWidth: true
-                    placeholderText: Translation.tr("Shell command")
-                    text: Config.options.search.prefix.shellCommand
-                    wrapMode: TextEdit.Wrap
-                    onTextChanged: {
-                        Config.options.search.prefix.shellCommand = text;
-                    }
-                }
-                MaterialTextArea {
-                    Layout.fillWidth: true
-                    placeholderText: Translation.tr("Web search")
-                    text: Config.options.search.prefix.webSearch
-                    wrapMode: TextEdit.Wrap
-                    onTextChanged: {
-                        Config.options.search.prefix.webSearch = text;
-                    }
-                }
-            }
-        }
-        ContentSubsection {
-            title: Translation.tr("Web search")
-            MaterialTextArea {
-                Layout.fillWidth: true
-                placeholderText: Translation.tr("Base URL")
-                text: Config.options.search.engineBaseUrl
-                wrapMode: TextEdit.Wrap
-                onTextChanged: {
-                    Config.options.search.engineBaseUrl = text;
-                }
-            }
-        }
-    }
-
-    // There's no update indicator in ii for now so we shouldn't show this yet
-    // ContentSection {
-    //     icon: "deployed_code_update"
-    //     title: Translation.tr("System updates (Arch only)")
-
-    //     ConfigSwitch {
-    //         text: Translation.tr("Enable update checks")
-    //         checked: Config.options.updates.enableCheck
-    //         onCheckedChanged: {
-    //             Config.options.updates.enableCheck = checked;
-    //         }
-    //     }
-
-    //     ConfigSpinBox {
-    //         icon: "av_timer"
-    //         text: Translation.tr("Check interval (mins)")
-    //         value: Config.options.updates.checkInterval
-    //         from: 60
-    //         to: 1440
-    //         stepSize: 60
-    //         onValueChanged: {
-    //             Config.options.updates.checkInterval = value;
-    //         }
-    //     }
-    // }
-
-    ContentSection {
-        icon: "weather_mix"
-        title: Translation.tr("Weather")
-        ConfigRow {
-            ConfigSwitch {
-                buttonIcon: "assistant_navigation"
-                text: Translation.tr("Enable GPS based location")
-                checked: Config.options.bar.weather.enableGPS
-                onCheckedChanged: {
-                    Config.options.bar.weather.enableGPS = checked;
-                }
-            }
-            ConfigSwitch {
-                buttonIcon: "thermometer"
-                text: Translation.tr("Fahrenheit unit")
-                checked: Config.options.bar.weather.useUSCS
-                onCheckedChanged: {
-                    Config.options.bar.weather.useUSCS = checked;
-                }
-                StyledToolTip {
-                    text: Translation.tr("It may take a few seconds to update")
-                }
-            }
-        }
-        
-        MaterialTextArea {
-            Layout.fillWidth: true
-            placeholderText: Translation.tr("City name")
-            text: Config.options.bar.weather.city
-            wrapMode: TextEdit.Wrap
-            onTextChanged: {
-                Config.options.bar.weather.city = text;
-            }
-        }
-        ConfigSpinBox {
-            icon: "av_timer"
-            text: Translation.tr("Polling interval (m)")
-            value: Config.options.bar.weather.fetchInterval
-            from: 5
-            to: 50
-            stepSize: 5
-            onValueChanged: {
-                Config.options.bar.weather.fetchInterval = value;
-            }
+        SettingsField {
+            // search: юзер агент user agent браузер networking
+            title: Translation.tr("User agent")
+            wide: true
+            hint: Translation.tr("How the shell introduces itself when it downloads images and website icons. Some sites refuse unknown apps.")
+            value: Config.options.networking.userAgent
+            check: text => /[\r\n]/.test(text) ? Translation.tr("It must be a single line") : ""
+            onEdited: newValue => Config.options.networking.userAgent = newValue
         }
     }
 }

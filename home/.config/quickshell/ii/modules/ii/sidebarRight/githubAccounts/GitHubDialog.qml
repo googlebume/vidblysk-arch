@@ -12,7 +12,7 @@ WindowDialog {
     backgroundHeight: 360
 
     WindowDialogTitle {
-        text: "Акаунти GitHub"
+        text: Translation.tr("GitHub accounts")
     }
     DialogListFrame {
         StyledListView {
@@ -75,8 +75,8 @@ WindowDialog {
                             textFormat: Text.PlainText
                             font.pixelSize: Appearance.font.pixelSize.smaller
                             color: row.invalid ? Appearance.colors.colError : Appearance.colors.colSubtext
-                            text: row.busy ? "Перемикаю…" : row.invalid ? "Натисніть, щоб увійти знову"
-                                : row.modelData.active ? "Активний" : row.modelData.email
+                            text: row.busy ? Translation.tr("Switching…") : row.invalid ? Translation.tr("Click to sign in again")
+                                : row.modelData.active ? Translation.tr("Active") : row.modelData.email
                         }
                     }
                     MaterialSymbol {
@@ -95,8 +95,8 @@ WindowDialog {
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
             color: Appearance.colors.colSubtext
-            text: !GitHubAccounts.installed ? "Програму gh (GitHub CLI) не знайдено"
-                : GitHubAccounts.loaded ? "Ще немає жодного акаунта. Додайте його в параметрах" : "Перевіряю акаунти…"
+            text: !GitHubAccounts.installed ? Translation.tr("gh (GitHub CLI) was not found")
+                : GitHubAccounts.loaded ? Translation.tr("No accounts yet. Add one in Settings") : Translation.tr("Checking accounts…")
         }
     }
     StyledText {
@@ -110,14 +110,14 @@ WindowDialog {
     }
     WindowDialogButtonRow {
         DialogButton {
-            buttonText: "Параметри…"
+            buttonText: Translation.tr("Settings…")
             onClicked: GitHubAccounts.openSettings()
         }
         Item {
             Layout.fillWidth: true
         }
         DialogButton {
-            buttonText: "Готово"
+            buttonText: Translation.tr("Done")
             primary: true
             onClicked: root.dismiss()
         }

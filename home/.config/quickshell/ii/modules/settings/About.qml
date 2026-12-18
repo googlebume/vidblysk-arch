@@ -9,6 +9,7 @@ import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.kit
+import "../common/functions/messages.js" as Messages
 
 ContentPage {
     id: page
@@ -85,6 +86,7 @@ ContentPage {
     }
     function checkUpdates(): void {
         page.updatesError = "";
+        page.update = { stage: "idle" }; // The last result is old
         checker.online = true;
         checker.running = true;
     }
@@ -95,6 +97,85 @@ ContentPage {
             : Translation.tr("Last check: %1 at %2").arg(Translation.locale.toString(date, Config.options.time.shortDateFormat)).arg(time);
     }
     readonly property string timeFormat: Config.options.time.format
+
+    // The update itself goes on in a terminal. How far it is, wherever it was started, see scripts/system_update.py
+    property var update: ({ stage: "idle" })
+    property bool opening: false // The terminal, until pacman or the question for the password is there
+    readonly property bool updating: opening || update.stage !== "idle"
+    Process {
+        running: true
+        command: ["python3", "-B", Quickshell.shellPath("scripts/system_update.py"), "watch"]
+        stdout: SplitParser {
+            onRead: line => {
+                try {
+                    page.update = JSON.parse(line);
+                } catch (e) {
+                    return console.warn("[About] Could not read the state of the update:", e);
+                }
+                if (page.update.stage !== "idle") page.opening = false;
+                else if (page.update.result) page.countUpdates();
+            }
+        }
+    }
+    // The command in the settings is for those who have set their own one
+    readonly property bool ownCommand: !["", "kitty -1 --hold=yes fish -i -c 'pkexec pacman -Syu'"].includes(Config.options.apps.update)
+    property string openingError: ""
+    Process {
+        id: opener
+        command: ["python3", "-B", Quickshell.shellPath("scripts/system_update.py"), "terminal", Config.options.apps.terminal]
+        stdout: SplitParser {
+            onRead: line => {
+                const answer = JSON.parse(line);
+                if (answer.ok) return;
+                page.opening = false;
+                page.openingError = page.say(answer.error);
+            }
+        }
+    }
+    function startUpdate(): void {
+        page.openingError = "";
+        page.updatesError = "";
+        page.update = { stage: "idle" };
+        page.opening = true;
+        if (page.ownCommand) Launch.shell(Config.options.apps.update);
+        else opener.running = true;
+    }
+    function say(message: var): string {
+        return Messages.say(message, text => Translation.tr(text), text => console.warn("[About]", text));
+    }
+    readonly property bool failed: !updating && update.result === "failed" && updates !== 0
+    Timer {
+        interval: 10000
+        running: page.opening
+        onTriggered: page.opening = false
+    }
+    function countUpdates(): void { // Offline: what is left of those already found
+        if (checker.running) return;
+        checker.online = false;
+        checker.running = true;
+    }
+    function stageText(): string {
+        if (page.opening) return Translation.tr("The terminal opens…");
+        const update = page.update, packages = update.total > 0 ? Translation.tr("Packages: %1").arg(update.total) : "";
+        switch (update.stage) {
+        case "password": return Translation.tr("Enter your password");
+        case "preparing": return Translation.tr("Downloading the lists of packages…");
+        case "answer": return [Translation.tr("Answer the question in the terminal"), packages].filter(part => part).join(". ");
+        case "downloading": return [Translation.tr("Downloading…"), packages].filter(part => part).join(" ");
+        case "checking": return Translation.tr("Checking the packages…");
+        case "installing": return update.total > 0 ? Translation.tr("Installed: %1 of %2").arg(update.done).arg(update.total) : Translation.tr("Installing…");
+        case "finishing": return Translation.tr("Finishing the update…");
+        }
+        return "";
+    }
+    function resultText(): string {
+        switch (page.update.result) {
+        case "done": return Translation.tr("Updated: %1").arg(page.update.done);
+        case "nothing": return Translation.tr("The update ended without changes");
+        case "failed": return page.updates === 0 ? "" : page.update.error ? page.say(page.update.error) : Translation.tr("The terminal shows the reason");
+        }
+        return "";
+    }
 
     component Fact: RowLayout {
         id: fact
@@ -149,23 +230,33 @@ ContentPage {
         title: Translation.tr("Updates")
 
         DeviceRow {
-            icon: page.updates === 0 ? "check" : "deployed_code_update"
-            active: page.updates > 0
-            name: checker.running && checker.online ? Translation.tr("Checking…") : page.updates < 0 ? Translation.tr("Not checked")
+            icon: page.updates === 0 && !page.updating ? "check" : "deployed_code_update"
+            active: page.updating || page.updates > 0
+            name: page.updating ? Translation.tr("Updating the system") : checker.running && checker.online ? Translation.tr("Checking…") : page.failed ? Translation.tr("The update did not finish") : page.updates < 0 ? Translation.tr("Not checked")
                 : page.updates === 0 ? Translation.tr("The system is up to date") : Translation.tr("Updates available: %1").arg(page.updates)
-            error: page.updatesError !== ""
-            status: page.updatesError || (page.checkedAt > 0 ? page.checkedText() : "")
+            error: !page.updating && (page.updatesError !== "" || page.openingError !== "" || page.failed)
+            status: page.updating ? page.stageText() : page.openingError || page.updatesError || page.resultText() || (page.checkedAt > 0 ? page.checkedText() : "")
+            below: SProgressView {
+                Layout.fillWidth: true
+                visible: page.updating && !["password", "answer"].includes(page.update.stage) // Then it waits for the user
+                controlSize: "small"
+                value: page.update.stage === "installing" && page.update.total > 0 ? page.update.done / page.update.total : page.update.stage === "finishing" ? 1 : null
+                Accessible.name: Translation.tr("Updating the system")
+                Accessible.description: page.stageText()
+            }
             SButton {
                 // search: оновлення пакунки pacman updates check
                 working: checker.running
+                enabled: !page.updating
                 text: Translation.tr("Find updates")
                 onTriggered: page.checkUpdates()
             }
             SButton {
                 // search: встановити оновлення pacman upgrade install updates
                 buttonStyle: page.updates > 0 ? "borderedProminent" : "bordered"
-                text: Translation.tr("Update…")
-                onTriggered: Launch.shell(Config.options.apps.update)
+                enabled: !page.updating
+                text: page.failed ? Translation.tr("Retry") : Translation.tr("Update…")
+                onTriggered: page.startUpdate()
             }
         }
     }

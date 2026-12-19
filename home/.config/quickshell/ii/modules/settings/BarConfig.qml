@@ -12,69 +12,75 @@ ContentPage {
     readonly property var apple: Config.options.appearance.apple
     readonly property var bar: Config.options.bar
     readonly property bool vertical: bar.vertical
+    readonly property var openOptions: [
+        { displayName: Translation.tr("On hover"), value: "hover" },
+        { displayName: Translation.tr("On click"), value: "click" }
+    ]
 
     ContentSection {
         icon: "toolbar"
-        title: "Вигляд"
+        title: Translation.tr("Appearance")
 
         SettingsChoice {
             enabled: !page.vertical && !page.apple.increaseContrast
-            title: "Прозорість тла"
-            note: page.vertical ? "Діє, коли смуга вгорі або внизу екрана"
-                : page.apple.increaseContrast ? "З підвищеним контрастом завжди матове скло"
-                : page.apple.menuBarStyle === "clear" ? "Колір тексту сам підлаштовується під шпалери" : ""
+            // search: скло матове прозора бар
+            title: Translation.tr("Background transparency")
+            note: page.vertical ? Translation.tr("Works when the bar is at the top or bottom of the screen")
+                : page.apple.increaseContrast ? Translation.tr("With increased contrast, always frosted glass")
+                : page.apple.menuBarStyle === "clear" ? Translation.tr("Text color adapts to the wallpaper by itself")
+                : page.apple.menuBarStyle === "glass" ? Translation.tr("Exact level: page “%1”").arg(Translation.tr("Transparency")) : ""
             currentValue: page.apple.menuBarStyle
             onSelected: newValue => page.apple.menuBarStyle = newValue
             options: [
-                { displayName: "Матове скло", value: "glass" },
-                { displayName: "Легке", value: "tinted" },
-                { displayName: "Прозоре", value: "clear" }
+                { displayName: Translation.tr("Frosted glass"), value: "glass" },
+                { displayName: Translation.tr("Light tint"), value: "tinted" },
+                { displayName: Translation.tr("Transparent"), value: "clear" }
             ]
         }
         SettingsChoice {
             visible: page.vertical
-            title: "Форма"
+            title: Translation.tr("Shape")
             currentValue: page.bar.cornerStyle
             onSelected: newValue => page.bar.cornerStyle = newValue
             options: [
-                { displayName: "Заокруглений стик", value: 0 },
-                { displayName: "Плаваюча", value: 1 },
-                { displayName: "Прямокутна", value: 2 }
+                { displayName: Translation.tr("Rounded join"), value: 0 },
+                { displayName: Translation.tr("Floating"), value: 1 },
+                { displayName: Translation.tr("Rectangular"), value: 2 }
             ]
         }
         SettingsChoice {
             visible: page.vertical
-            title: "Групи елементів"
+            title: Translation.tr("Item groups")
             currentValue: page.bar.borderless
             onSelected: newValue => page.bar.borderless = newValue
             options: [
-                { displayName: "На підкладках", value: false },
-                { displayName: "Розділені лініями", value: true }
+                { displayName: Translation.tr("On backgrounds"), value: false },
+                { displayName: Translation.tr("Separated by lines"), value: true }
             ]
         }
     }
 
     ContentSection {
         icon: "spoke"
-        title: "Розташування"
+        title: Translation.tr("Position")
 
         SettingsChoice {
-            title: "Край екрана"
+            title: Translation.tr("Screen edge")
             currentValue: (page.bar.bottom ? 1 : 0) | (page.bar.vertical ? 2 : 0)
             onSelected: newValue => {
                 page.bar.bottom = (newValue & 1) !== 0;
                 page.bar.vertical = (newValue & 2) !== 0;
             }
             options: [
-                { displayName: "Верхній", value: 0 },
-                { displayName: "Нижній", value: 1 },
-                { displayName: "Лівий", value: 2 },
-                { displayName: "Правий", value: 3 }
+                { displayName: Translation.tr("Top"), value: 0 },
+                { displayName: Translation.tr("Bottom"), value: 1 },
+                { displayName: Translation.tr("Left"), value: 2 },
+                { displayName: Translation.tr("Right"), value: 3 }
             ]
         }
         SettingsOption {
             icon: "visibility_off"
-            label: "Автоматично ховати"
+            label: Translation.tr("Hide automatically")
             value: page.bar.autoHide.enable
             onEdited: newValue => page.bar.autoHide.enable = newValue
         }
@@ -82,71 +88,112 @@ ContentPage {
 
     ContentSection {
         icon: "widgets"
-        title: "Елементи"
+        title: Translation.tr("Elements")
 
         SettingsOption {
             visible: !page.vertical
             icon: "monitoring"
-            label: "Моніторинг системи"
-            note: "Кнопка з графіками навантаження та списком процесів"
+            label: Translation.tr("System monitor")
+            note: Translation.tr("A button with load graphs and a process list")
             value: page.apple.menuBarMonitor
             onEdited: newValue => page.apple.menuBarMonitor = newValue
         }
         SettingsOption {
             visible: !page.vertical
             icon: "memory"
-            label: "Пам'ять і процесор"
-            note: "Якщо вимкнено, показник з'являється лише за надмірного навантаження"
+            label: Translation.tr("Memory and processor")
+            note: Translation.tr("When off, a value appears only under heavy load")
             value: page.apple.menuBarResources
             onEdited: newValue => page.apple.menuBarResources = newValue
         }
         SettingsOption {
             visible: !page.vertical
             icon: "cloud"
-            label: "Погода"
-            note: `Місто й одиниці вимірювання: сторінка «${Translation.tr("Services")}»`
+            label: Translation.tr("Weather")
+            note: Translation.tr("City and units can be changed on the page “%1”").arg(Translation.tr("Widgets"))
             value: page.bar.weather.enable
             onEdited: newValue => page.bar.weather.enable = newValue
         }
         SettingsOption {
             visible: page.vertical
             icon: "counter_2"
-            label: "Кількість непрочитаних сповіщень"
-            note: "Якщо вимкнено, про нові сповіщення нагадує лише крапка"
+            label: Translation.tr("Unread notification count")
+            note: Translation.tr("When off, only a dot marks new notifications")
             value: page.bar.indicators.notifications.showUnreadCount
             onEdited: newValue => page.bar.indicators.notifications.showUnreadCount = newValue
         }
         SettingsOption {
             icon: "ads_click"
-            label: "Показувати подробиці після натискання"
-            note: "Якщо вимкнено, вони з'являються, щойно навести курсор"
+            label: Translation.tr("Show details on click")
+            note: Translation.tr("When off, they appear as soon as you point at an item")
             value: page.bar.tooltips.clickToShow
             onEdited: newValue => page.bar.tooltips.clickToShow = newValue
         }
     }
 
     ContentSection {
+        icon: "left_click"
+        title: Translation.tr("How panels open")
+
+        SettingsChoice {
+            visible: !page.vertical
+            // search: плеєр музика наведення клік hover click media music
+            title: Translation.tr("Player")
+            note: page.bar.openOn.player === "hover" ? Translation.tr("Closes when the pointer leaves. A click on the item keeps it open") : ""
+            currentValue: page.bar.openOn.player
+            onSelected: newValue => page.bar.openOn.player = newValue
+            options: page.openOptions
+        }
+        SettingsChoice {
+            visible: !page.vertical
+            enabled: page.apple.menuBarMonitor
+            // search: монітор навантаження диспетчер завдань наведення клік hover click task manager
+            title: Translation.tr("System monitor")
+            note: page.bar.openOn.monitor === "hover" ? Translation.tr("A click opens the task manager") : Translation.tr("A middle click opens the task manager")
+            currentValue: page.bar.openOn.monitor
+            onSelected: newValue => page.bar.openOn.monitor = newValue
+            options: page.openOptions
+        }
+        SettingsChoice {
+            // search: ліва панель наведення клік hover click sidebar
+            title: Translation.tr("Left sidebar")
+            note: page.bar.openOn.leftSidebar === "hover" ? Translation.tr("Closes when the pointer leaves. A click on the button or inside keeps it open") : ""
+            currentValue: page.bar.openOn.leftSidebar
+            onSelected: newValue => page.bar.openOn.leftSidebar = newValue
+            options: page.openOptions
+        }
+        SettingsChoice {
+            // search: права панель центр керування наведення клік hover click sidebar control center
+            title: Translation.tr("Right sidebar")
+            note: page.bar.openOn.rightSidebar === "hover" ? Translation.tr("Closes when the pointer leaves. A click on the button or inside keeps it open") : ""
+            currentValue: page.bar.openOn.rightSidebar
+            onSelected: newValue => page.bar.openOn.rightSidebar = newValue
+            options: page.openOptions
+        }
+    }
+
+    ContentSection {
         icon: "apps"
-        title: "Значки програм"
+        title: Translation.tr("App icons")
 
         SettingsOption {
             visible: !page.vertical
             icon: "apps"
-            label: "Показувати на смузі"
-            note: "Якщо вимкнено, вони сховані за стрілкою"
+            label: Translation.tr("Show in the menu bar")
+            note: Translation.tr("When off, they are hidden behind the arrow")
             value: page.apple.menuBarTray
             onEdited: newValue => page.apple.menuBarTray = newValue
         }
         SettingsOption {
             icon: "keep"
-            label: "Закріплювати нові значки"
-            note: page.vertical ? "Незакріплені сховані за стрілкою" : "Закріплені стоять першими"
+            label: Translation.tr("Pin new icons")
+            note: page.vertical ? Translation.tr("Unpinned ones are hidden behind the arrow") : Translation.tr("Pinned ones come first")
             value: Config.options.tray.invertPinnedItems
             onEdited: newValue => Config.options.tray.invertPinnedItems = newValue
         }
         SettingsOption {
             icon: "colors"
-            label: "Приглушити кольори значків"
+            label: Translation.tr("Mute icon colors")
             value: Config.options.tray.monochromeIcons
             onEdited: newValue => Config.options.tray.monochromeIcons = newValue
         }
@@ -156,24 +203,24 @@ ContentPage {
         id: tools
         visible: !page.vertical
         icon: "build"
-        title: "Інструменти"
+        title: Translation.tr("Tools")
 
         SettingsOption {
             icon: "build"
-            label: "Показувати інструменти"
-            note: "Якщо вимкнено, більшість із них є в правій панелі"
+            label: Translation.tr("Show tools")
+            note: Translation.tr("When off, most of them are in the right sidebar")
             value: page.apple.menuBarTools
             onEdited: newValue => page.apple.menuBarTools = newValue
         }
         Repeater {
             model: [
-                { key: "showScreenSnip", icon: "content_cut", label: "Скріншот" },
-                { key: "showScreenRecord", icon: "videocam", label: "Запис екрана" },
-                { key: "showColorPicker", icon: "colorize", label: "Піпетка" },
-                { key: "showKeyboardToggle", icon: "keyboard", label: "Екранна клавіатура" },
-                { key: "showMicToggle", icon: "mic", label: "Мікрофон" },
-                { key: "showDarkModeToggle", icon: "dark_mode", label: "Світла або темна тема" },
-                { key: "showPerformanceProfileToggle", icon: "speed", label: "Профіль продуктивності" }
+                { key: "showScreenSnip", icon: "content_cut", label: Translation.tr("Screenshot") },
+                { key: "showScreenRecord", icon: "videocam", label: Translation.tr("Screen recording") },
+                { key: "showColorPicker", icon: "colorize", label: Translation.tr("Color picker") },
+                { key: "showKeyboardToggle", icon: "keyboard", label: Translation.tr("On-screen keyboard") },
+                { key: "showMicToggle", icon: "mic", label: Translation.tr("Microphone") },
+                { key: "showDarkModeToggle", icon: "dark_mode", label: Translation.tr("Light or dark theme") },
+                { key: "showPerformanceProfileToggle", icon: "speed", label: Translation.tr("Performance profile") }
             ]
             SettingsOption {
                 required property var modelData
@@ -188,11 +235,11 @@ ContentPage {
 
     ContentSection {
         icon: "workspaces"
-        title: "Робочі столи"
+        title: Translation.tr("Workspaces in the bar")
 
         SettingsOption {
             icon: "award_star"
-            label: "Значки відкритих програм"
+            label: Translation.tr("Icons of open apps")
             value: page.bar.workspaces.showAppIcons
             onEdited: newValue => page.bar.workspaces.showAppIcons = newValue
         }
@@ -200,40 +247,37 @@ ContentPage {
             visible: page.vertical
             enabled: page.bar.workspaces.showAppIcons
             icon: "colors"
-            label: "Приглушити кольори значків"
+            label: Translation.tr("Mute icon colors")
             value: page.bar.workspaces.monochromeIcons
             onEdited: newValue => page.bar.workspaces.monochromeIcons = newValue
         }
         SettingsOption {
             icon: "counter_1"
-            label: "Завжди показувати номери"
-            note: "Якщо вимкнено, вони з'являються, поки натиснуто Super"
+            label: Translation.tr("Always show numbers")
+            note: Translation.tr("When off, they appear while Super is held")
             value: page.bar.workspaces.alwaysShowNumbers
             onEdited: newValue => page.bar.workspaces.alwaysShowNumbers = newValue
         }
         SettingsChoice {
-            title: "Вигляд номерів"
+            title: Translation.tr("Number style")
             currentValue: {
                 const map = page.bar.workspaces.numberMap;
                 return map.every((name, i) => name === `${i + 1}`) ? '[]' : JSON.stringify(map);
             }
             onSelected: newValue => page.bar.workspaces.numberMap = JSON.parse(newValue)
             options: [
-                { displayName: "Звичайні", value: '[]' },
-                { displayName: "Ієрогліфи", value: '["一","二","三","四","五","六","七","八","九","十","十一","十二","十三","十四","十五","十六","十七","十八","十九","二十"]' },
-                { displayName: "Римські", value: '["I","II","III","IV","V","VI","VII","VIII","IX","X","XI","XII","XIII","XIV","XV","XVI","XVII","XVIII","XIX","XX"]' }
+                { displayName: Translation.tr("Plain"), value: '[]' },
+                { displayName: Translation.tr("Chinese numerals"), value: '["一","二","三","四","五","六","七","八","九","十","十一","十二","十三","十四","十五","十六","十七","十八","十九","二十"]' },
+                { displayName: Translation.tr("Roman"), value: '["I","II","III","IV","V","VI","VII","VIII","IX","X","XI","XII","XIII","XIV","XV","XVI","XVII","XVIII","XIX","XX"]' }
             ]
         }
-        ConfigSpinBox {
+        SettingsNumber {
             icon: "view_column"
-            text: "Кількість робочих столів"
-            value: Config.options.bar.workspaces.shown
+            label: Translation.tr("Number of workspaces")
+            value: page.bar.workspaces.shown
             from: 1
             to: 30
-            stepSize: 1
-            onValueChanged: {
-                Config.options.bar.workspaces.shown = value;
-            }
+            onEdited: newValue => page.bar.workspaces.shown = newValue
         }
     }
 }

@@ -14,19 +14,38 @@ ContentPage {
 
     readonly property var apple: Config.options.appearance.apple
 
-    readonly property bool atLowestLoad: apple.glass === "solid" && apple.blur === "light" && !apple.specular && !apple.shadows
-        && !apple.dockMagnification && !Config.options.sidebar.keepRightSidebarLoaded && Config.options.resources.updateInterval === 5000
-    readonly property bool atDefaultLoad: apple.glass === "regular" && apple.blur === "balanced" && apple.specular && apple.shadows
-        && apple.dockMagnification && Config.options.sidebar.keepRightSidebarLoaded && Config.options.resources.updateInterval === 3000
+    readonly property bool atLowestLoad: atLoad(true)
+    readonly property bool atDefaultLoad: atLoad(false)
+    function loadOf(lowest: bool): var { // [where, key, value]
+        const options = Config.options;
+        return [
+            [apple, "glass", lowest ? "solid" : "regular"],
+            [apple, "blur", lowest ? "light" : "balanced"],
+            [apple, "blurStrength", 100],
+            [apple, "windowBlur", false],
+            [apple, "refraction", !lowest],
+            [apple, "specular", !lowest],
+            [apple, "shadows", !lowest],
+            [apple, "dockMagnification", !lowest],
+            [apple.motion, "liquidPress", !lowest],
+            [options.sidebar, "keepRightSidebarLoaded", !lowest],
+            [options.resources, "updateInterval", lowest ? 5000 : 3000]
+        ];
+    }
+    function atLoad(lowest: bool): bool {
+        return loadOf(lowest).every(([where, key, value]) => where[key] === value);
+    }
+    function setLowestLoad(on: bool): void {
+        for (const [where, key, value] of loadOf(on)) where[key] = value;
+    }
 
-    function setLowestLoad(on: bool) {
-        apple.glass = on ? "solid" : "regular";
-        apple.blur = on ? "light" : "balanced";
-        apple.specular = !on;
-        apple.shadows = !on;
-        apple.dockMagnification = !on;
-        Config.options.sidebar.keepRightSidebarLoaded = !on;
-        Config.options.resources.updateInterval = on ? 5000 : 3000;
+    // Fonts are applied only if the system has them
+    function fontNamed(name: string): string {
+        return Qt.fontFamilies().find(family => family.toLowerCase() === name.trim().toLowerCase()) ?? "";
+    }
+    component FontField: SettingsField {
+        hint: Translation.tr("Press Enter to apply")
+        check: text => page.fontNamed(text) ? "" : Translation.tr("This font isn't installed. Check the name or install it.")
     }
 
     component AccentSwatch: AbstractButton {
@@ -93,235 +112,159 @@ ContentPage {
 
     ContentSection {
         icon: "palette"
-        title: "Вигляд"
+        title: Translation.tr("Appearance")
 
         SettingsChoice {
-            title: "Тема"
+            title: Translation.tr("Theme")
             currentValue: Appearance.m3colors.darkmode
-            onSelected: newValue => Quickshell.execDetached(["bash", "-c", `${Directories.wallpaperSwitchScriptPath} --mode ${newValue ? "dark" : "light"} --noswitch`])
+            onSelected: newValue => MaterialThemeLoader.setDarkMode(newValue)
             options: [
-                { displayName: "Світла", icon: "light_mode", value: false },
-                { displayName: "Темна", icon: "dark_mode", value: true }
+                { displayName: Translation.tr("Light"), icon: "light_mode", value: false },
+                { displayName: Translation.tr("Dark"), icon: "dark_mode", value: true }
             ]
         }
         ContentSubsection {
-            title: "Акцентний колір"
+            title: Translation.tr("Accent color")
             Flow {
                 Layout.fillWidth: true
                 Layout.leftMargin: 4
                 Repeater {
                     model: [
-                        { value: "wallpaper", name: "Зі шпалер" },
-                        { value: "blue", name: "Синій" },
-                        { value: "purple", name: "Фіолетовий" },
-                        { value: "pink", name: "Рожевий" },
-                        { value: "red", name: "Червоний" },
-                        { value: "orange", name: "Помаранчевий" },
-                        { value: "yellow", name: "Жовтий" },
-                        { value: "green", name: "Зелений" },
-                        { value: "graphite", name: "Графітовий" }
+                        { value: "wallpaper", name: Translation.tr("From wallpaper") },
+                        { value: "blue", name: Translation.tr("Blue") },
+                        { value: "purple", name: Translation.tr("Purple") },
+                        { value: "pink", name: Translation.tr("Pink") },
+                        { value: "red", name: Translation.tr("Red") },
+                        { value: "orange", name: Translation.tr("Orange") },
+                        { value: "yellow", name: Translation.tr("Yellow") },
+                        { value: "green", name: Translation.tr("Green") },
+                        { value: "graphite", name: Translation.tr("Graphite") }
                     ]
                     AccentSwatch {}
                 }
             }
         }
-        ContentSubsection {
-            title: "Шрифт"
-            note: fontInput.notFound ? "Такого шрифту немає в системі. Перевірте назву або встановіть його." : "Натисніть Enter, щоб застосувати"
-            noteColor: fontInput.notFound ? Appearance.colors.colError : Appearance.colors.colSubtext
-            MaterialTextArea {
-                id: fontInput
-                property bool notFound: false
-                Layout.fillWidth: true
-                Layout.leftMargin: 8
-                Layout.rightMargin: 8
-                opacity: enabled ? 1 : 0.4
-                wrapMode: TextEdit.NoWrap
-                color: Appearance.m3colors.m3onSurface
-                placeholderText: Appearance.apple ? "" : "Назва встановленого шрифту"
-                Accessible.name: "Назва встановленого шрифту"
-                text: page.apple.font
-
-                function commit() {
-                    const wanted = text.trim();
-                    const family = Qt.fontFamilies().find(name => name.toLowerCase() === wanted.toLowerCase());
-                    notFound = family === undefined && wanted !== page.apple.font;
-                    if (family !== undefined && family !== page.apple.font) page.apple.font = family;
-                }
-                onActiveFocusChanged: if (!activeFocus) commit()
-                Keys.onReturnPressed: commit()
-                Keys.onEnterPressed: commit()
-                Keys.onTabPressed: nextItemInFocusChain(true).forceActiveFocus(Qt.TabFocusReason)
-            }
-        }
         SettingsChoice {
-            title: "Заокруглені кути екрана"
+            title: Translation.tr("Rounded screen corners")
             currentValue: Config.options.appearance.fakeScreenRounding
             onSelected: newValue => Config.options.appearance.fakeScreenRounding = newValue
             options: [
-                { displayName: "Ні", value: 0 },
-                { displayName: "Так", value: 1 },
-                { displayName: "Крім повноекранних вікон", value: 2 }
+                { displayName: Translation.tr("No"), value: 0 },
+                { displayName: Translation.tr("Yes"), value: 1 },
+                { displayName: Translation.tr("Except in full screen"), value: 2 }
             ]
         }
     }
 
     ContentSection {
-        icon: "blur_on"
-        title: "Скло"
+        icon: "tune"
+        title: Translation.tr("Transparency and motion")
 
-        SettingsChoice {
-            title: "Прозорість"
-            note: "Тло смуги меню вибирається на сторінці «Смуга меню»"
-            currentValue: page.apple.glass
-            onSelected: newValue => page.apple.glass = newValue
-            options: [
-                { displayName: "Прозоре", value: "clear" },
-                { displayName: "Звичайне", value: "regular" },
-                { displayName: "Без прозорості", value: "solid" }
-            ]
-        }
-        SettingsChoice {
-            enabled: page.apple.glass !== "solid"
-            title: "Якість розмиття"
-            note: !enabled ? "Без прозорості розмиття вимкнене" : "Що нижча якість, то менше навантаження на відеокарту"
-            currentValue: page.apple.blur
-            onSelected: newValue => page.apple.blur = newValue
-            options: [
-                { displayName: "Економне", value: "light" },
-                { displayName: "Збалансоване", value: "balanced" },
-                { displayName: "Насичене", value: "rich" }
-            ]
-        }
-        SettingsOption {
-            icon: "flare"
-            label: "Блік по краю"
-            value: page.apple.specular
-            onEdited: newValue => page.apple.specular = newValue
-        }
-        SettingsOption {
-            icon: "ev_shadow"
-            label: "Тіні"
-            value: page.apple.shadows
-            onEdited: newValue => page.apple.shadows = newValue
-        }
-    }
-
-    ContentSection {
-        id: terminalSection
-        icon: "terminal"
-        title: "Термінал"
-
-        readonly property var terminal: Config.options.appearance.terminal
-        readonly property bool themed: Config.options.appearance.wallpaperTheming.enableTerminal
-
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 0
-
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.leftMargin: 8
-                Layout.rightMargin: 8
-                spacing: 10
-                enabled: terminalSection.themed
-                opacity: enabled ? 1 : 0.4
-
-                OptionalMaterialSymbol {
-                    icon: "opacity"
-                }
-                StyledText {
-                    Layout.fillWidth: true
-                    text: "Непрозорість"
-                    color: Appearance.colors.colOnSecondaryContainer
-                }
-                StyledSlider {
-                    Layout.fillWidth: false
-                    Layout.preferredWidth: 220
-                    configuration: StyledSlider.Configuration.XS
-                    stopIndicatorValues: []
-                    from: 40
-                    to: 100
-                    stepSize: 5
-                    snapMode: Slider.SnapAlways
-                    tooltipContent: `${Math.round(value)}%`
-                    value: terminalSection.terminal.opacity
-                    Accessible.name: "Непрозорість термінала"
-                    onMoved: { // Only the user causes this, unlike valueChanged
-                        const percent = Math.round(value / 5) * 5;
-                        if (percent !== terminalSection.terminal.opacity) terminalSection.terminal.opacity = percent;
-                    }
-                }
-                StyledText {
-                    Layout.preferredWidth: 44
-                    horizontalAlignment: Text.AlignRight
-                    text: `${terminalSection.terminal.opacity}%`
-                    color: Appearance.colors.colSubtext
-                }
-            }
-            SettingsNote {
-                Layout.leftMargin: 36
-                text: terminalSection.themed ? "" : `Спершу увімкніть «${Translation.tr("Terminal")}» на сторінці «${Translation.tr("Advanced")}», у розділі «${Translation.tr("Color generation")}»`
-            }
-        }
-        SettingsOption {
-            readonly property bool opaque: terminalSection.terminal.opacity >= 100
-            readonly property bool solidGlass: page.apple.glass === "solid"
-            enabled: !opaque && !solidGlass
+        SettingsLink {
+            // search: скло розмиття тіні блік glass blur transparency
             icon: "blur_on"
-            label: "Розмивати тло"
-            note: opaque ? "Діє, коли термінал напівпрозорий" : solidGlass ? "Без прозорості розмиття вимкнене" : ""
-            value: terminalSection.terminal.blur
-            onEdited: newValue => terminalSection.terminal.blur = newValue
+            label: Translation.tr("Transparency")
+            note: Translation.tr("Glass, blur, shadows and a separate level for every panel")
+            page: "transparency"
+        }
+        SettingsLink {
+            // search: рух швидкість animations speed
+            icon: "animation"
+            label: Translation.tr("Animations")
+            note: Translation.tr("Speed and style of panel and window motion")
+            page: "motion"
         }
     }
 
     ContentSection {
         icon: "accessibility_new"
-        title: "Доступність"
+        title: Translation.tr("Accessibility")
 
         SettingsOption {
+            // search: increase contrast читабельність
             icon: "contrast"
-            label: "Підвищити контраст"
+            label: Translation.tr("Increase contrast")
+            note: Translation.tr("Clearer borders and colors, nearly opaque panels")
             value: page.apple.increaseContrast
             onEdited: newValue => page.apple.increaseContrast = newValue
         }
-        SettingsOption {
+        SettingsLink {
+            // search: reduce motion рух анімації
             icon: "animation"
-            label: "Зменшити рух"
-            value: page.apple.reduceMotion
-            onEdited: newValue => page.apple.reduceMotion = newValue
+            label: Translation.tr("Reduce motion")
+            page: "motion"
+            target: Translation.tr("Reduce motion")
+        }
+    }
+
+    ContentSection {
+        icon: "text_format"
+        title: Translation.tr("Fonts")
+
+        FontField {
+            // search: font family основний
+            title: Translation.tr("Interface font")
+            value: page.apple.font
+            onEdited: newValue => page.apple.font = page.fontNamed(newValue)
+        }
+        FontField {
+            // search: monospace font код
+            title: Translation.tr("Monospace")
+            hint: Translation.tr("For code in the AI chat and user names on the GitHub page")
+            value: Config.options.appearance.fonts.monospace
+            onEdited: newValue => Config.options.appearance.fonts.monospace = page.fontNamed(newValue)
+        }
+        FontField {
+            // search: nerd font icons
+            title: Translation.tr("Nerd Font icons")
+            hint: Translation.tr("For special icons on some buttons")
+            value: Config.options.appearance.fonts.iconNerd
+            onEdited: newValue => Config.options.appearance.fonts.iconNerd = page.fontNamed(newValue)
+        }
+        FontField {
+            // search: reading font читання
+            title: Translation.tr("Reading")
+            hint: Translation.tr("For AI answers and the quote on the desktop clock")
+            value: Config.options.appearance.fonts.reading
+            onEdited: newValue => Config.options.appearance.fonts.reading = page.fontNamed(newValue)
+        }
+        FontField {
+            // search: expressive font декоративний
+            title: Translation.tr("Decorative")
+            hint: Translation.tr("For the clock and weather on the desktop")
+            value: Config.options.appearance.fonts.expressive
+            onEdited: newValue => Config.options.appearance.fonts.expressive = page.fontNamed(newValue)
         }
     }
 
     ContentSection {
         icon: "memory"
-        title: "Ресурси"
+        title: Translation.tr("Resources")
 
         SettingsOption {
             icon: "side_navigation"
-            label: "Тримати праву панель у пам'яті"
-            note: "Вимкніть, щоб зекономити пам'ять. Панель відкриватиметься трохи повільніше."
+            label: Translation.tr("Keep the right sidebar in memory")
+            note: Translation.tr("Turn off to save memory. The sidebar will open a little slower.")
             value: Config.options.sidebar.keepRightSidebarLoaded
             onEdited: newValue => Config.options.sidebar.keepRightSidebarLoaded = newValue
         }
         SettingsChoice {
-            title: "Оновлення показників системи"
-            note: "Що рідше, то менше навантаження на процесор"
+            title: Translation.tr("System stats refresh")
+            note: Translation.tr("Less often means less work for the processor")
             currentValue: Config.options.resources.updateInterval
             onSelected: newValue => Config.options.resources.updateInterval = newValue
             options: {
                 const current = Config.options.resources.updateInterval;
                 const steps = [1000, 3000, 5000, 10000];
                 if (!steps.includes(current)) steps.push(current); // Set elsewhere, keep it visible
-                return steps.sort((a, b) => a - b).map(ms => ({ displayName: `${ms / 1000} с`, value: ms }));
+                return steps.sort((a, b) => a - b).map(ms => ({ displayName: Translation.tr("%1 s").arg(ms / 1000), value: ms }));
             }
         }
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 8
             SettingsNote {
-                text: "«Найменше навантаження» вимикає прозорість, блік, тіні та збільшення піктограм Dock, ставить економне розмиття, не тримає праву панель у пам'яті й оновлює показники раз на 5 секунд. «Повернути типові» відновлює початкові значення цих параметрів."
+                text: Translation.tr("“%1” turns off transparency, blur, the edge highlight, shadows, springy buttons and Dock magnification, unloads the right sidebar when it's closed and refreshes stats every 5 seconds. “%2” brings these settings back to their original values.").arg(Translation.tr("Lowest load")).arg(Translation.tr("Restore defaults"))
             }
             Flow {
                 Layout.fillWidth: true
@@ -331,13 +274,13 @@ ContentPage {
                 ActionButton {
                     enabled: !page.atLowestLoad
                     materialIcon: page.atLowestLoad ? "check" : "energy_savings_leaf"
-                    mainText: "Найменше навантаження"
+                    mainText: Translation.tr("Lowest load")
                     onClicked: page.setLowestLoad(true)
                 }
                 ActionButton {
                     enabled: !page.atDefaultLoad
                     materialIcon: "restart_alt"
-                    mainText: "Повернути типові"
+                    mainText: Translation.tr("Restore defaults")
                     onClicked: page.setLowestLoad(false)
                 }
             }

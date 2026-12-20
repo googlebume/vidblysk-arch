@@ -108,7 +108,7 @@ def bars(points, w, color, alpha=1):  # Separate paths, otherwise evenodd cuts a
     return [(line([a, b], w), color, alpha) for a, b in zip(points, points[1:])]
 
 
-def svg(p, dark, window_alpha, clear=False, own_buttons=False):
+def svg(p, dark, window_alpha, menu_alpha, clear=False, own_buttons=False):
     """clear: for file windows, where text fields are glass too. own_buttons: qtstyle/ draws tool buttons itself."""
     s, ink = Svg(), "#ffffff" if dark else "#000000"
     text, accent, on = p["onSurface"], p["primary"], p["onPrimary"]
@@ -158,7 +158,7 @@ def svg(p, dark, window_alpha, clear=False, own_buttons=False):
     s.frame("menubaritem-pressed menubaritem-toggled", 6, tint(.16, .1))
     s.frame("menuitem-normal", 6, None)
     s.add("menuitem-separator", 10, 9, [("M0 4H10V5H0Z", *hairline)])
-    s.frame("menu-normal", 10, (raised, 1), hairline)
+    s.frame("menu-normal", 10, (raised, menu_alpha), hairline, shine=(.25 if dark else .9) * (menu_alpha < 1))
     s.frame("tooltip-normal", 8, (raised, 1), hairline)
     s.frame("header-normal header-pressed header-toggled", 2, None)
     s.frame("header-focused", 2, tint(.07, .05))
@@ -220,7 +220,7 @@ def svg(p, dark, window_alpha, clear=False, own_buttons=False):
     return s.text()
 
 
-def kvconfig(p, dark, clear=False):
+def kvconfig(p, dark, clear=False, glass_menus=False):
     text, dim, accent, on = p["onSurface"], p["outline"], p["primary"], p["onPrimary"]
     raised = p["surfaceContainerHigh"] if dark else "#ffffff"
     view = "#1a1a1c" if dark else "#ffffff"
@@ -337,7 +337,7 @@ middle_click_scroll=false
                 margin=(4, 4, 4, 4)),
         section("MenuBar", element="menubar", size=1, frame_expansion=0),
         section("MenuBarItem", element="menubaritem", size=5, frame_expansion=0, margin=(2, 2, 4, 4), toggled=text),
-        section("Menu", element="menu", size=6, frame_expansion=0),
+        section("Menu", element="menu", size=10 if glass_menus else 6, frame_expansion=0),
         section("MenuItem", element="menuitem", size=5, frame_expansion=0, indicator_element="menuitem", margin=(1, 1, 4, 4),
                 text_focus_color=on, text_press_color=on, min_height=0),
         section("ItemView", element="itemview", size=5, frame_expansion=0, margin=(1, 1, 2, 2), toggled=text, min_width=0, min_height=0),

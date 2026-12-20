@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Gives Qt/KDE and GTK apps the look of the shell. Run by shell.qml with one JSON argument:
-{"dark": bool, "font": str, "accent": str, "glass": str, "specular": bool, "contrast": bool, "motion": bool,
+{"dark": bool, "font": str, "accent": str, "glass": opacity of windows 0..1, "specular": bool, "refraction": bool, "contrast": bool, "motion": bool,
+"controls": bool, window buttons,
 "palette": {m3 role: "#rrggbb"}}"""
 import configparser, fcntl, hashlib, json, os, re, select, subprocess, sys
 from pathlib import Path
@@ -53,7 +54,10 @@ def write(path, text):
 
 
 def set_ini(values):  # {(file, group, key): value or None to delete}
+    files = {file: ini(CONFIG / file) for file, _, _ in values}
     for (file, group, key), value in values.items():
+        if files[file].get(group, key, fallback=None) == value:
+            continue  # Starting kwriteconfig6 for every key takes most of the time of a theme switch
         if file == "qt6ct/qt6ct.conf":  # QSettings format, kwriteconfig would escape it differently
             path = CONFIG / file
             c = ini(path)
@@ -161,7 +165,7 @@ def qt6ct_palette(p, dark):
     return f"[ColorScheme]\nactive_colors={line(roles)}\ndisabled_colors={line(off)}\ninactive_colors={line(roles)}\n"
 
 
-def gtk_css(p, dark, gtk4):
+def gtk_css(p, dark, menu, gtk4):
     view = "#1a1a1c" if dark else "#ffffff"
     colors = {
         "accent_color": p["primary"], "accent_bg_color": p["primary"], "accent_fg_color": p["onPrimary"],
@@ -188,8 +192,14 @@ def gtk_css(p, dark, gtk4):
     css = "\n".join(f"@define-color {k} {v};" for k, v in colors.items()) + "\n"
     if gtk4:  # Apps without libadwaita read only the variables
         css += ":root {\n" + "".join(f"  --{k.replace('_', '-')}: {v};\n" for k, v in colors.items()) + "}\n"
+    if menu < 1:  # Otherwise the menus of the theme stay as they are
+        css += f"{GTK4_MENUS if gtk4 else GTK3_MENUS} {{ background-color: alpha(@popover_bg_color, {menu}); }}\n"
+        css += "popover listview.view { background: none; }\n" if gtk4 else ""  # Drop-down lists
     return css + GTK_COMMON + (GTK4 if gtk4 else GTK3)
 
+
+GTK3_MENUS = "menu, .menu, .context-menu, popover.background"
+GTK4_MENUS = "popover > contents, popover > arrow"
 
 # Same controls as in apple_kvantum.py. GTK 3 and 4 share the selectors unless noted
 GTK_COMMON = """\
@@ -271,7 +281,9 @@ def apply(o, state):
     p, dark, font = o["palette"], o["dark"], o["font"]
     kfont = lambda size, weight=400: f"{font},{size},-1,5,{weight},0,0,0,0,0,0,0,0,0,0,1"
     icons = "breeze-plus-dark" if dark else "breeze-plus"
-    glass = {"solid": 1, "clear": .6}.get(o["glass"], .78)
+    glass = round(o["glass"], 2)
+    # Hyprland blurs behind menus (popups in apple.lua). They are denser than windows, since text lies right on the glass
+    menu = 1 if glass >= 1 or o.get("contrast") or not o.get("refraction") else max(glass, .62 if dark else .68)
     tela = {"wallpaper": "grey", "graphite": "grey", "red": "pink", "orange": "yellow"}.get(o["accent"], o["accent"])
     # Apps load the style only if they know where it is. This script and they get the environment from the same place
     own = (PLUGINS / "styles/appleglass.so").exists() and str(PLUGINS) in env("QT_PLUGIN_PATH", "").split(":")
@@ -289,7 +301,7 @@ def apply(o, state):
         ("dolphinrc", "General", "ShowStatusBar"): "Small",
         ("darklyrc", "Common", "CornerRadius"): "8",
         ("darklyrc", "Style", "TabDrawHighlight"): "false",
-        ("qt6ct/qt6ct.conf", "Appearance", "style"): "Darkly",
+        ("qt6ct/qt6ct.conf", "Appearance", "style"): "AppleGlass" if own else "Darkly",  # Ark and other apps that don't read kdeglobals
         ("qt6ct/qt6ct.conf", "Appearance", "custom_palette"): "true",
         ("qt6ct/qt6ct.conf", "Appearance", "color_scheme_path"): str(CONFIG / "qt6ct/colors/apple.conf"),
         ("qt6ct/qt6ct.conf", "Appearance", "icon_theme"): icons,
@@ -316,10 +328,10 @@ def apply(o, state):
         file_apps = kvantum.replace("Apple", "AppleGlass")
         for path, clear in ((f"Apple/{kvantum}", False), (f"{file_apps}/{file_apps}", True)):
             path = CONFIG / "Kvantum" / path
-            write(path.with_suffix(".svg"), apple_kvantum.svg(p, dark, glass, clear, own))
-            write(path.with_suffix(".kvconfig"), apple_kvantum.kvconfig(p, dark, clear))
+            write(path.with_suffix(".svg"), apple_kvantum.svg(p, dark, glass, menu, clear, own))
+            write(path.with_suffix(".kvconfig"), apple_kvantum.kvconfig(p, dark, clear, menu < 1))
         write(STYLE, json.dumps({
-            "dark": dark, "specular": o.get("specular", True), "contrast": o.get("contrast", False), "motion": o.get("motion", True),
+            "dark": dark, "specular": o.get("specular", True), "contrast": o.get("contrast", False), "motion": o.get("motion", True), "controls": o.get("controls", True),
             "accent": p["primary"], "onAccent": p["onPrimary"], "ink": p["onSurface"], "window": p["background"], "outline": p["outline"],
         }))
         set_ini(values)
@@ -332,7 +344,7 @@ def apply(o, state):
         state["applied"] = key
         write(STATE, json.dumps(state))
     for path in GTK_FILES:  # Matugen rewrites these, so check every time
-        text = strip_gtk(path) + f"\n{BEGIN}\n{gtk_css(p, dark, '4.0' in str(path)).strip()}\n{END}\n"
+        text = strip_gtk(path) + f"\n{BEGIN}\n{gtk_css(p, dark, menu, '4.0' in str(path)).strip()}\n{END}\n"
         if not path.exists() or path.read_text(encoding="utf-8") != text:
             write(path, text)
 

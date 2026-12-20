@@ -21,8 +21,10 @@ ShellRoot {
 
     // Stuff for every panel family
     ReloadPopup {}
+    ThemeFade {}
 
     Component.onCompleted: {
+        MaterialThemeLoader.owner = true
         MaterialThemeLoader.reapplyTheme()
         Hyprsunset.load()
         FirstRunExperience.load()
@@ -39,26 +41,68 @@ ShellRoot {
         enabled: Config.ready
         function onGlassChanged() { hyprlandReloadTimer.restart(); }
         function onBlurChanged() { hyprlandReloadTimer.restart(); }
+        function onBlurStrengthChanged() {
+            glassProc.request();
+            lensTimer.restart();
+        }
+        function onBlurVibrancyChanged() {
+            glassProc.request();
+            lensTimer.restart();
+        }
+        function onBlurNoiseChanged() { glassProc.request(); }
+        function onRefractionChanged() { glassProc.request(); }
+        function onIncreaseContrastChanged() { glassProc.request(); }
+        function onWindowBlurChanged() { hyprlandReloadTimer.restart(); }
         function onShadowsChanged() { hyprlandReloadTimer.restart(); }
+        function onShadowStrengthChanged() { glassProc.request(); }
         function onReduceMotionChanged() { hyprlandReloadTimer.restart(); }
+    }
+    Connections {
+        target: Config.options.appearance.apple.motion
+        enabled: Config.ready
+        function onAnimationsChanged() {
+            hyprlandReloadTimer.restart();
+            appsThemeTimer.restart();
+        }
+        function onWindowAnimationsChanged() { hyprlandReloadTimer.restart(); }
+        function onWindowSpeedChanged() { hyprlandReloadTimer.restart(); }
+        function onWindowStyleChanged() { hyprlandReloadTimer.restart(); }
+        function onWorkspaceStyleChanged() { hyprlandReloadTimer.restart(); }
+        function onPanelStyleChanged() { hyprlandReloadTimer.restart(); }
     }
     // Qt and GTK apps follow the shell
     Connections {
         target: MaterialThemeLoader
         function onApplied() { appsThemeTimer.restart(); }
+        function onModeSettled() { // Everything is written already
+            appsThemeTimer.stop();
+            appsThemeTimer.triggered();
+        }
     }
     Connections {
         target: Config.options.appearance.apple
         enabled: Config.ready
         function onFontChanged() { appsThemeTimer.restart(); }
         function onGlassChanged() { appsThemeTimer.restart(); }
+        function onGlassLevelChanged() { if (Config.options.appearance.apple.glass === "custom") appsThemeTimer.restart(); }
         function onSpecularChanged() { appsThemeTimer.restart(); }
+        function onRefractionChanged() { appsThemeTimer.restart(); }
         function onIncreaseContrastChanged() { appsThemeTimer.restart(); }
         function onReduceMotionChanged() { appsThemeTimer.restart(); }
     }
+    Connections {
+        target: Config.options.appearance.apple.surfaces
+        enabled: Config.ready
+        function onQtAppsChanged() { appsThemeTimer.restart(); }
+    }
+    Connections {
+        target: Config.options.windows
+        enabled: Config.ready
+        function onShowTitlebarChanged() { appsThemeTimer.restart(); }
+    }
     Timer {
         id: appsThemeTimer
-        interval: 1500 // Let matugen finish writing the GTK files
+        interval: 200 // Let matugen finish writing the GTK files
         onTriggered: {
             if (!Config.ready) return restart();
             const options = Config.options.appearance.apple;
@@ -66,8 +110,9 @@ ShellRoot {
             for (const role in palette) palette[role] = Qt.color(palette[role]).toString();
             Quickshell.execDetached([Quickshell.shellPath("scripts/colors/apple_apps.py"), JSON.stringify({
                 dark: Appearance.m3colors.darkmode,
-                font: options.font, accent: options.accent, glass: options.glass, palette: palette,
-                specular: options.specular, contrast: options.increaseContrast, motion: !options.reduceMotion
+                font: options.font, accent: options.accent, glass: 1 - Appearance.glass.qtApps.transparency, palette: palette,
+                specular: options.specular, refraction: options.refraction, contrast: options.increaseContrast, motion: !Appearance.reduceMotion,
+                controls: Config.options.windows.showTitlebar
             })]);
         }
     }
@@ -75,12 +120,22 @@ ShellRoot {
         target: Config.options.appearance.terminal
         enabled: Config.ready
         function onBlurChanged() { hyprlandReloadTimer.restart(); }
-        function onOpacityChanged() { terminalThemeTimer.restart(); }
+        function onRefractionChanged() { hyprlandReloadTimer.restart(); }
+        function onOpacityChanged() { terminalProc.request(); }
     }
-    Timer {
-        id: terminalThemeTimer
-        interval: 300
-        onTriggered: Quickshell.execDetached([Quickshell.shellPath("scripts/colors/applycolor.sh")])
+    // These follow a slider while it moves, without a reload of Hyprland
+    LiveProcess {
+        id: glassProc
+        command: ["hyprctl", "eval", "apple_glass()"] // Defined in ~/.config/hypr/custom/apple.lua
+    }
+    LiveProcess {
+        id: terminalProc
+        command: [Quickshell.shellPath("scripts/colors/applycolor.sh")]
+    }
+    Timer { // The lens is a shader, built again when the slider stops
+        id: lensTimer
+        interval: 400
+        onTriggered: Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/custom/glass/apply.sh"])
     }
     Timer {
         id: hyprlandReloadTimer
@@ -96,20 +151,25 @@ ShellRoot {
         Config.options.panelFamily = families[nextIndex]
     }
 
+    // By file name, and only once it is wanted: a type named here, or a source, is compiled at the start and takes
+    // about 20 MB even for the family that isn't used
     component PanelFamilyLoader: LazyLoader {
         required property string identifier
+        required property string file
         property bool extraCondition: true
-        active: Config.ready && Config.options.panelFamily === identifier && extraCondition
+        readonly property bool wanted: Config.ready && Config.options.panelFamily === identifier && extraCondition
+        source: wanted ? Quickshell.shellPath(file) : ""
+        active: wanted
     }
     
     PanelFamilyLoader {
         identifier: "ii"
-        component: IllogicalImpulseFamily {}
+        file: "panelFamilies/IllogicalImpulseFamily.qml"
     }
 
     PanelFamilyLoader {
         identifier: "waffle"
-        component: WaffleFamily {}
+        file: "panelFamilies/WaffleFamily.qml"
     }
 
 

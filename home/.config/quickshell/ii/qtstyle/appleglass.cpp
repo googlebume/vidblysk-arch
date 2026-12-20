@@ -1,6 +1,7 @@
 // Sliders and buttons of Qt apps, drawn like the widgets of the shell. Everything else is Kvantum with the theme from
 // scripts/colors/apple_kvantum.py. The formulas are those of assets/shaders/{glassRim,liquidLens}.frag,
 // StyledSlider.qml, LiquidKnob.qml, LiquidSelection.qml, GroupButton.qml and DialogButton.qml.
+// Windows also get close, minimize and zoom, like WindowControls.qml.
 #include <QtWidgets>
 #include <cmath>
 
@@ -68,7 +69,7 @@ QColor blend(const QColor &a, const QColor &b, double t)
 }
 
 struct Look { // Written by scripts/colors/apple_apps.py
-    bool dark = false, specular = true, contrast = false, motion = true;
+    bool dark = false, specular = true, contrast = false, motion = true, controls = true;
     QColor accent{0, 122, 255}, onAccent{Qt::white}, ink{29, 29, 31}, window{242, 242, 245}, outline{91, 91, 97};
 
     static Look load()
@@ -85,7 +86,7 @@ struct Look { // Written by scripts/colors/apple_apps.py
             if (c.isValid())
                 to = c;
         };
-        flag("dark", l.dark), flag("specular", l.specular), flag("contrast", l.contrast), flag("motion", l.motion);
+        flag("dark", l.dark), flag("specular", l.specular), flag("contrast", l.contrast), flag("motion", l.motion), flag("controls", l.controls);
         color("accent", l.accent), color("onAccent", l.onAccent), color("ink", l.ink);
         color("window", l.window), color("outline", l.outline);
         return l;
@@ -132,6 +133,127 @@ struct Flow { // The selected segment on its way to another button of the toolba
 
 using Buttons = QList<QToolButton *>;
 
+// ---- Close, minimize and zoom
+
+class WindowControls : public QWidget
+{
+public:
+    explicit WindowControls(const QColor &idle, QWidget *parent = nullptr) : QWidget(parent), idle(idle)
+    {
+        setObjectName(QStringLiteral("appleWindowControls"));
+        setFixedSize(EDGE * 2 + SIZE + PITCH * 2, 28);
+        setAttribute(Qt::WA_Hover);
+        const auto name = [](const char *context, const char *text) { return QCoreApplication::translate(context, text).remove(QLatin1Char('&')); };
+        const QString names[]{name("QMdiSubWindow", "&Close"), name("QMdiSubWindow", "Mi&nimize"), name("QMdiSubWindow", "Ma&ximize")};
+        for (int i = 0; i < 3; i++)
+            new Light(this, i, names[i]);
+    }
+
+private:
+    static constexpr int EDGE = 6, SIZE = 16, PITCH = 24; // As in WindowControls.qml
+    QColor idle;
+
+    bool event(QEvent *event) override
+    {
+        if (event->type() == QEvent::HoverEnter || event->type() == QEvent::HoverLeave || event->type() == QEvent::WindowActivate
+            || event->type() == QEvent::WindowDeactivate) {
+            for (auto child : findChildren<QWidget *>())
+                child->update();
+        }
+        return QWidget::event(event);
+    }
+
+    struct Light : QAbstractButton {
+        Light(WindowControls *row, int place, const QString &name) : QAbstractButton(row), row(row), place(place)
+        {
+            setAccessibleName(name);
+            setFocusPolicy(Qt::NoFocus);
+            const int left = place == 0 ? 0 : EDGE + PITCH * place - 4, right = place == 2 ? row->width() : EDGE + PITCH * place + SIZE + 4;
+            setGeometry(left, 0, right - left, row->height());
+            connect(this, &QAbstractButton::clicked, this, &Light::act);
+        }
+        WindowControls *row;
+        int place;
+
+        bool usable() const
+        {
+            const QWidget *w = window();
+            return place == 0 || (!w->isModal() && (place == 1 || w->minimumSize() != w->maximumSize()));
+        }
+        void act()
+        {
+            if (!usable())
+                return;
+            if (place == 0) {
+                window()->close();
+                return;
+            }
+            // Hyprland tells windows that it can't do these. The shell minimizes, see modules/ii/minimize
+            const QString action = place == 1 ? QStringLiteral("global(\"quickshell:windowMinimize\")")
+                                              : QStringLiteral("window.fullscreen({ mode = \"maximized\", action = \"toggle\" })");
+            QProcess::startDetached(QStringLiteral("hyprctl"), {QStringLiteral("dispatch"), QStringLiteral("hl.dsp.") + action});
+        }
+        void paintEvent(QPaintEvent *) override
+        {
+            static const QColor fills[]{{0xff, 0x5f, 0x57}, {0xfe, 0xbc, 0x2e}, {0x28, 0xc8, 0x40}};
+            static const QColor inks[]{{0x4d, 0, 0}, {0x5c, 0x3d, 0}, {0, 0x4d, 0x0f}};
+            const bool hovered = row->underMouse(), lit = usable() && (isActiveWindow() || hovered);
+            QPainter p(this);
+            p.setRenderHint(QPainter::Antialiasing);
+            const QRectF disc(EDGE + PITCH * place - x(), (height() - SIZE) / 2., SIZE, SIZE);
+            p.setPen(Qt::NoPen);
+            p.setBrush(!lit ? row->idle : isDown() ? fills[place].darker(130) : fills[place]);
+            p.drawEllipse(disc);
+            if (!hovered || !usable())
+                return;
+            const QPointF m = disc.center();
+            const double r = SIZE * .2;
+            p.setPen(QPen(inks[place], SIZE * .11, Qt::SolidLine, Qt::RoundCap));
+            if (place == 0) {
+                p.drawLine(m - QPointF(r, r), m + QPointF(r, r));
+                p.drawLine(m + QPointF(r, -r), m + QPointF(-r, r));
+            } else if (place == 1) {
+                p.drawLine(m - QPointF(r * 1.35, 0), m + QPointF(r * 1.35, 0));
+            } else {
+                const double a = r * 1.25, side = r * 1.9;
+                p.setPen(Qt::NoPen);
+                p.setBrush(inks[place]);
+                p.drawPolygon(QPolygonF{m + QPointF(-a, -a), m + QPointF(side - a, -a), m + QPointF(-a, side - a)});
+                p.drawPolygon(QPolygonF{m + QPointF(a, a), m + QPointF(a - side, a), m + QPointF(a, a - side)});
+            }
+        }
+    };
+};
+
+class TitleStrip : public QWidget // For windows without a menu bar and a toolbar at the top
+{
+public:
+    explicit TitleStrip(const QColor &idle, QWidget *parent = nullptr) : QWidget(parent)
+    {
+        setObjectName(QStringLiteral("appleTitleStrip"));
+        setFixedHeight(34);
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        (new WindowControls(idle, this))->move(6, 3);
+    }
+
+private:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter p(this);
+        QFont bold = font();
+        bold.setWeight(QFont::DemiBold);
+        p.setFont(bold);
+        p.setPen(palette().color(isActiveWindow() ? QPalette::Active : QPalette::Disabled, QPalette::WindowText));
+        const QRect room = rect().adjusted(90, 0, -90, 0);
+        p.drawText(room, Qt::AlignCenter, QFontMetrics(bold).elidedText(window()->windowTitle().remove(QStringLiteral("[*]")), Qt::ElideRight, room.width()));
+    }
+    void mousePressEvent(QMouseEvent *event) override
+    {
+        if (event->button() == Qt::LeftButton && window()->windowHandle())
+            window()->windowHandle()->startSystemMove();
+    }
+};
+
 } // namespace
 
 class AppleGlassStyle : public QProxyStyle
@@ -151,14 +273,32 @@ public:
         QProxyStyle::polish(widget);
         if (toolbarOf(widget))
             widget->installEventFilter(this);
+        if (wantsControls(widget)) {
+            widget->installEventFilter(this);
+            if (widget->isVisible()) // The style was changed
+                QTimer::singleShot(0, widget, [this, widget] { placeControls(widget); });
+        }
     }
     void unpolish(QWidget *widget) override
     {
         widget->removeEventFilter(this);
+        if (placed.contains(widget))
+            removeControls(widget);
         QProxyStyle::unpolish(widget);
     }
     bool eventFilter(QObject *object, QEvent *event) override
     {
+        if ((event->type() == QEvent::Show || event->type() == QEvent::LayoutRequest || event->type() == QEvent::WindowTitleChange)
+            && object->isWidgetType()) {
+            if (auto widget = static_cast<QWidget *>(object); wantsControls(widget)) {
+                if (event->type() == QEvent::WindowTitleChange) {
+                    if (auto strip = widget->findChild<QWidget *>(QStringLiteral("appleTitleStrip")))
+                        strip->update();
+                } else {
+                    placeControls(widget);
+                }
+            }
+        }
         switch (event->type()) {
         case QEvent::Move:
         case QEvent::Resize:
@@ -361,6 +501,101 @@ private:
         if (!busy && changed.isEmpty())
             clock.stop();
     }
+
+    // ---- Close, minimize and zoom
+
+    bool wantsControls(const QWidget *widget) const
+    {
+        // The same list is in services/WindowActions.qml: these windows have no buttons in the menu bar of the shell
+        static const bool ours = [] {
+            static const QRegularExpression apps(QStringLiteral(
+                "^(org\\.freedesktop\\.impl\\.portal\\.desktop\\.kde|org\\.kde\\..+|systemsettings|kcm_.*|pavucontrol-qt|qt6ct)$"));
+            const QString id = QGuiApplication::desktopFileName();
+            return qEnvironmentVariableIsSet("HYPRLAND_INSTANCE_SIGNATURE")
+                && apps.match(id.isEmpty() ? QFileInfo(QCoreApplication::applicationFilePath()).fileName() : id).hasMatch();
+        }();
+        if (!ours || !look.controls || !widget->isWindow())
+            return false;
+        const auto type = widget->windowType();
+        return (type == Qt::Window || type == Qt::Dialog) && !(widget->windowFlags() & Qt::FramelessWindowHint)
+            && !qobject_cast<const QMessageBox *>(widget) && (qobject_cast<const QMainWindow *>(widget) || widget->layout());
+    }
+    // In the top row of the window: the menu bar, else the toolbar, else a row of its own. Called again when the layout changes
+    void placeControls(QWidget *window)
+    {
+        if (placing)
+            return;
+        const QScopedValueRollback guard(placing, true);
+        auto main = qobject_cast<QMainWindow *>(window);
+        QMenuBar *menu = main ? qobject_cast<QMenuBar *>(main->menuWidget()) : nullptr;
+        QWidget *host = nullptr;
+        if (menu && !menu->isHidden() && !menu->actions().isEmpty()) {
+            host = menu;
+        } else if (main) {
+            for (auto bar : main->findChildren<QToolBar *>(Qt::FindDirectChildrenOnly)) {
+                if (bar->isHidden() || bar->isFloating() || bar->objectName() == QLatin1String("appleTitleBar") || main->toolBarArea(bar) != Qt::TopToolBarArea)
+                    continue;
+                if (!host || bar->y() < host->y() || (bar->y() == host->y() && bar->x() < host->x()))
+                    host = bar;
+            }
+        }
+        const Placed was = placed.value(window);
+        auto bar = qobject_cast<QToolBar *>(host);
+        if (was.widget && was.host == (host ? host : window) && (!host || host->actions().value(0) == was.action))
+            return;
+        removeControls(window);
+        Placed now;
+        now.host = host ? host : window;
+        const QColor idle = look.fillActive();
+        if (bar) {
+            now.widget = new WindowControls(idle);
+            now.action = bar->insertWidget(bar->actions().value(0), now.widget);
+        } else if (menu && host) {
+            // Room for them is an empty item: QMenuBar doesn't move its items for a corner widget on the left
+            now.widget = new WindowControls(idle, menu);
+            const QFontMetrics metrics(menu->font());
+            const QString blank(1 + now.widget->width() / std::max(1, metrics.horizontalAdvance(QChar(0x2003))), QChar(0x2003));
+            now.action = new QAction(blank, now.widget);
+            now.action->setEnabled(false);
+            menu->insertAction(menu->actions().value(0), now.action);
+            now.widget->move(4, std::max(0, (menu->height() - now.widget->height()) / 2));
+            now.widget->show();
+        } else if (main) {
+            auto own = new QToolBar(main);
+            own->setObjectName(QStringLiteral("appleTitleBar"));
+            own->setMovable(false);
+            own->toggleViewAction()->setVisible(false);
+            own->addWidget(new TitleStrip(idle));
+            main->addToolBar(Qt::TopToolBarArea, own);
+            now.widget = own;
+        } else {
+            if (!window->layout() || window->layout()->menuBar())
+                return;
+            now.widget = new TitleStrip(idle, window);
+            window->layout()->setMenuBar(now.widget);
+            now.widget->show();
+        }
+        if (!placed.contains(window))
+            connect(window, &QObject::destroyed, this, [this, window] { placed.remove(window); });
+        placed.insert(window, now);
+    }
+    void removeControls(QWidget *window)
+    {
+        Placed &old = placed[window];
+        if (old.widget) {
+            if (window->layout() && window->layout()->menuBar() == old.widget)
+                window->layout()->setMenuBar(nullptr);
+            delete old.action; // Together with its widget
+            delete old.widget;
+        }
+        old = {};
+    }
+    struct Placed {
+        QPointer<QWidget> host, widget;
+        QPointer<QAction> action;
+    };
+    QHash<QWidget *, Placed> placed;
+    bool placing = false;
 
     // ---- Glass
 

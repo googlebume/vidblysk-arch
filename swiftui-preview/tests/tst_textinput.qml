@@ -118,6 +118,32 @@ TestCase {
         mouseClick(combo, 40, 28 + 5 + 5 + 13); compare(combo.text, "Kyiv");
         keyClick(Qt.Key_Down); keyClick(Qt.Key_Escape); tryCompare(combo, "isPresented", false); compare(combo.text, "Kyiv");
     }
+    function test_comboSearch(): void {
+        combo.forceActiveFocus(); type("l"); verify(combo.isPresented);
+        const list = popupOf(combo), shown = () => combo.isPresented ? list.items.map(r => r.title) : null;
+        compare(shown(), ["Lviv", "Lutsk"]); picture("combo-search");
+        type("u"); compare(shown(), ["Lutsk"]); keyClick(Qt.Key_Backspace); compare(combo.text, "lu"); compare(shown(), ["Lutsk"]); // Takes the completion away
+        keyClick(Qt.Key_Backspace); keyClick(Qt.Key_Backspace); compare(combo.text, ""); compare(shown().length, 4);
+        type("i"); compare(shown(), ["Kyiv", "Lviv"]); compare(combo.text, "i"); compare(list.current, -1); keyClick(Qt.Key_Down); keyClick(Qt.Key_Return); compare(combo.text, "Kyiv"); tryCompare(combo, "isPresented", false);
+        const many = Array.from({ length: 40 }, (_, i) => "Font " + (100 + i));
+        const before = combo.options; combo.options = many; compare([...combo.found("font")], many, "Equal ones keep their order"); combo.options = before;
+        type("x"); compare(shown(), []); keyClick(Qt.Key_Return); compare(combo.text, "x"); tryCompare(combo, "isPresented", false); // An own value
+        combo.ownValues = false; combo.text = ""; type("sk"); compare(list.current, 0); keyClick(Qt.Key_Return); compare(combo.text, "Lutsk"); combo.ownValues = true;
+        combo.options = ["Noto Sans Mono", "Rubik", "Monospace"]; compare([...combo.found("mono noto")], ["Noto Sans Mono"], "Words in any order"); compare([...combo.found("rubk")], []);
+        Theme.search = (options, typed) => typed === "rubk" ? ["Rubik"] : [...options].reverse(); compare([...combo.found("rubk")], ["Rubik"]); compare([...combo.found("mono")], ["Monospace", "Noto Sans Mono", "Rubik"], "Exact ones stay first");
+        Theme.search = null; combo.options = before;
+        keyClick(Qt.Key_Down); compare(shown().length, 4, "Opened by hand it has them all"); compare(list.current, 2); keyClick(Qt.Key_Escape);
+    }
+    function popupOf(field: Item): var { for (const o of field.resources) if (o.item?.handleKey) return o.item; for (const o of field.children) if (o.item?.handleKey) return o.item; return null; }
+    function test_comboGrowsOutOfTheField(): void {
+        combo.forceActiveFocus(); combo.open(); const list = popupOf(combo), drop = list.background; combo.close(); tryCompare(list, "visible", false, 1500); combo.open(); wait(30); // The test before may have left it on its way
+        verify(drop.progress < 0.9, "It does not jump"); verify(drop.body.height < list.height); tryVerify(() => drop.progress === 1, 1500);
+        fuzzyCompare(drop.body.height, list.height, 0.5); combo.close(); verify(!combo.isPresented); wait(60); verify(list.visible, "It is still on its way back"); combo.open(); tryVerify(() => drop.progress === 1, 1500); verify(list.visible);
+        let left = -1; const seen = () => { if (!list.visible) left = drop.progress; }; list.visibleChanged.connect(seen);
+        combo.close(); tryCompare(list, "visible", false, 1500); list.visibleChanged.disconnect(seen);
+        verify(left >= 0 && left < 0.02, "Nothing of it is cut off: " + left); tryVerify(() => !drop.running, 500, "Its clock stops");
+        Theme.reduceMotion = true; combo.open(); tryVerify(() => drop.progress === 1, 800); combo.close(); tryCompare(list, "visible", false, 800); Theme.reduceMotion = false;
+    }
     function test_comboDragOut(): void {
         combo.text = "Kyiv"; combo.forceActiveFocus(); combo.open(); wait(350);
         mousePress(combo, 40, 80); mouseMove(combo, 40, 400); mouseRelease(combo, 40, 400); compare(combo.text, "Kyiv"); verify(combo.isPresented); combo.close();

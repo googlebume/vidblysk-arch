@@ -150,6 +150,9 @@ QtObject {
     property var translate: null
     function tr(text: string): string { return translate ? translate(text) : qsTr(text); }
 
+    // A better search than the one of the kit, for its lists: `Theme.search = (options, typed) => […]`, the best first. Forgives typos, for example
+    property var search: null
+
     /** Writes a property of a control for the user and leaves the binding of the page alive: an assignment in JavaScript would throw it away.
      *  Only for typed properties, for `var` see SKeep. Sets at once, as an assignment does */
     function write(target: var, name: string, value: var): void {

@@ -240,12 +240,11 @@ ContentPage {
             icon: "text_format"
             title: Translation.tr("Digital clock font")
 
-            SettingsField {
+            SettingsFont {
                 // search: font family
                 title: Translation.tr("Font")
                 value: page.digital.font.family
-                check: text => Qt.fontFamilies().includes(text) ? "" : Translation.tr("This font isn't installed")
-                onEdited: newValue => page.digital.font.family = newValue
+                onChosen: family => page.digital.font.family = family
             }
             SettingsSlider {
                 // search: font size

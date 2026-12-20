@@ -40,17 +40,6 @@ ContentPage {
         for (const [where, key, value] of loadOf(on)) where[key] = value;
     }
 
-    // Fonts are applied only if the system has them
-    readonly property list<string> families: [...new Set(Qt.fontFamilies())].sort((a, b) => a.localeCompare(b))
-    function fontNamed(name: string): string {
-        return Qt.fontFamilies().find(family => family.toLowerCase() === name.trim().toLowerCase()) ?? "";
-    }
-    component FontField: SettingsField {
-        hint: Translation.tr("Press Enter to apply")
-        suggestions: page.families
-        check: text => page.fontNamed(text) ? "" : Translation.tr("This font is not installed. Correct the name or install the font.")
-    }
-
     readonly property color wallpaperColor: MaterialThemeLoader.lastContent ? (JSON.parse(MaterialThemeLoader.lastContent).primary ?? "#8e8e93") : "#8e8e93"
     function accentOption(value: string, name: string): var {
         return { tag: value, text: name, color: AppleDesign.accentColor(value, Appearance.m3colors.darkmode, apple.increaseContrast, wallpaperColor) };
@@ -172,39 +161,39 @@ ContentPage {
         icon: "text_format"
         title: Translation.tr("Fonts")
 
-        FontField {
+        SettingsFont {
             // search: font family основний
             title: Translation.tr("Interface font")
             value: page.apple.font
-            onEdited: newValue => page.apple.font = page.fontNamed(newValue)
+            onChosen: family => page.apple.font = family
         }
-        FontField {
+        SettingsFont {
             // search: monospace font код
             title: Translation.tr("Monospaced font")
             hint: Translation.tr("For code in the AI chat and user names on the GitHub page")
             value: Config.options.appearance.fonts.monospace
-            onEdited: newValue => Config.options.appearance.fonts.monospace = page.fontNamed(newValue)
+            onChosen: family => Config.options.appearance.fonts.monospace = family
         }
-        FontField {
+        SettingsFont {
             // search: nerd font icons
             title: Translation.tr("Nerd Font icons")
             hint: Translation.tr("For special icons on some buttons")
             value: Config.options.appearance.fonts.iconNerd
-            onEdited: newValue => Config.options.appearance.fonts.iconNerd = page.fontNamed(newValue)
+            onChosen: family => Config.options.appearance.fonts.iconNerd = family
         }
-        FontField {
+        SettingsFont {
             // search: reading font читання
             title: Translation.tr("Reading font")
             hint: Translation.tr("For AI answers and the quote on the desktop clock")
             value: Config.options.appearance.fonts.reading
-            onEdited: newValue => Config.options.appearance.fonts.reading = page.fontNamed(newValue)
+            onChosen: family => Config.options.appearance.fonts.reading = family
         }
-        FontField {
+        SettingsFont {
             // search: expressive font декоративний акцидентний
             title: Translation.tr("Decorative font")
             hint: Translation.tr("For the clock and weather on the desktop")
             value: Config.options.appearance.fonts.expressive
-            onEdited: newValue => Config.options.appearance.fonts.expressive = page.fontNamed(newValue)
+            onChosen: family => Config.options.appearance.fonts.expressive = family
         }
     }
 

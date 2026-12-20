@@ -15,6 +15,7 @@ ContentSubsection {
     property string hint // Explanation under the row
     property var check: text => ""
     property var suggestions: [] // Strings
+    property bool ownValues: true // false: only a suggestion makes sense, Enter takes the first one found
     property bool wide: false // Below the label, for long text
     signal edited(string newValue)
     property string error
@@ -60,6 +61,7 @@ ContentSubsection {
             prompt: root.prompt || " "
             error: root.error
             options: root.suggestions
+            ownValues: root.ownValues
             onCommitted: root.apply(box)
             onKeyPressed: event => { if (!isPresented) root.keyed(box, event); }
         }

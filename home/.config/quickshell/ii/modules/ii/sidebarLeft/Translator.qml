@@ -102,6 +102,7 @@ FocusScope {
         title: Translation.tr("Select a language")
         text: language
         options: [...root.languages]
+        ownValues: false
         onSubmitted: finish()
         onChosen: finish()
         onActiveFocusChanged: activeFocus ? Qt.callLater(input.selectAll) : finish()

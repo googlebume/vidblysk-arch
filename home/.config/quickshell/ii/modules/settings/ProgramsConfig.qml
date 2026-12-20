@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Layouts
 import qs.services
 import qs.modules.common
+import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.kit
 import "../common/functions/bytes.js" as Bytes
@@ -61,8 +62,12 @@ ContentPage {
         return items.sort(page.order === "name" ? byName : (a, b) => number(b) - number(a) || byName(a, b));
     }
     readonly property string query: search.text.trim().toLowerCase()
-    readonly property var matching: sorted.filter(row => (query === "" || row.text.includes(query))
-        && (source === "" || (source === "updates" ? InstalledApps.versions[row.item.id] !== undefined : row.item.source === source))).map(row => row.item)
+    readonly property var matching: {
+        const rows = sorted.filter(row => source === "" || (source === "updates" ? InstalledApps.versions[row.item.id] !== undefined : row.item.source === source));
+        const found = query === "" ? rows : rows.filter(row => row.text.includes(query));
+        const misspelled = query !== "" && Config.options.search.sloppy && !found.some(row => all || row.item.app);
+        return (misspelled ? Levendist.search(rows, query, row => row.text) : found).map(row => row.item);
+    }
     readonly property var rows: all ? matching : matching.filter(item => item.app)
 
     ContentSection {

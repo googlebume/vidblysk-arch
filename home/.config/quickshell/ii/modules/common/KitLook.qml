@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import qs.kit
 import "kitWords.js" as KitWords
+import "functions/levendist.js" as Levendist
 
 /**
  * Gives the kit (qs.kit, a port of SwiftUI) the look chosen in Settings. Appearance holds one, so it works in every process.
@@ -44,6 +45,8 @@ Scope {
     Component.onCompleted: {
         apply();
         speak();
+        // The lists of the kit search as everything else does, with "Find words with errors" too
+        Theme.search = (items, typed) => Config.options.search.sloppy ? Levendist.search(items, typed) : [];
     }
     function apply(): void {
         for (const key in values) if (Theme[key] !== values[key]) Theme[key] = values[key];

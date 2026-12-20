@@ -13,6 +13,7 @@ T.Popup {
     property string controlSize: "regular"
     property string emptyText // Shown when there is nothing to choose
     property real maxHeight: 300
+    property real reserve: 0 // Height of the rows that may still come, so that the side does not have to change
     property bool fitContent: false // Menus are as wide as their text, lists as wide as the field
     property bool above: false
     property point at: Qt.point(0, 0) // For menus
@@ -28,6 +29,8 @@ T.Popup {
         for (let i = current < 0 && step < 0 ? items.length - 1 : current + step; i >= 0 && i < items.length; i += step)
             if (selectable(i)) { current = i; list.positionViewAtIndex(i, ListView.Contain); return; }
     }
+    function reveal(i: int): void { if (i >= 0) list.positionViewAtIndex(i, ListView.Center); }
+    function heightOf(rows): real { return rows.reduce((h, i) => h + rowHeight(i), 0); }
     function choose(i: int): void { if (!selectable(i)) return; const item = items[i]; close(); chosen(i, item); }
     function handleKey(event): bool {
         if (!shown) return false;
@@ -49,7 +52,8 @@ T.Popup {
         const window = parent.Window.window;
         const top = parent.mapToItem(null, 0, at.y).y, bottom = fitContent ? top : top + parent.height;
         const room = (window?.height ?? 10000) - bottom - 14;
-        above = implicitHeight > room && top - 14 > room;
+        const wanted = Math.min(maxHeight, Math.max(heightOf(items), reserve)) + padding * 2;
+        above = wanted > room && top - 14 > room;
         list.limit = Math.max(80, Math.min(maxHeight, above ? top - 14 : room));
         open();
     }
@@ -64,23 +68,33 @@ T.Popup {
     width: fitContent ? items.reduce((w, i) => Math.max(w, metrics.advanceWidth(i.title ?? "") + metrics.advanceWidth(i.detail ?? "")), 0) + (hasIcons ? 78 : 56) : parent?.width ?? 0
     implicitHeight: list.height + padding * 2
     closePolicy: fitContent ? T.Popup.CloseOnPressOutside : T.Popup.CloseOnPressOutsideParent
-    transformOrigin: above ? T.Popup.Bottom : T.Popup.Top
-    enter: Transition {
-        SSpring { property: "scale"; from: Theme.reduceMotion ? 1 : 0.9; to: 1; response: 0.28; dampingFraction: 0.8; epsilon: 0.001 }
-        NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.duration(120) }
+    // Flows out of the edge of the field as a drop, like a popover, and back into it. The text of the field stays uncovered
+    exit: Transition { PauseAnimation { duration: (Theme.reduceMotion ? 130 : 560 * Theme.springPace) * Theme.slow } } // For the way back
+    background: SGlassMorph {
+        id: morph
+        readonly property real strip: 8
+        shown: root.shown
+        panel: Qt.rect(0, 0, width, height)
+        sourceRect: root.fitContent ? Qt.rect(0, root.above ? height - strip : 0, strip, strip) : Qt.rect(0, root.above ? height + 5 : -5 - strip, Math.max(1, width), strip)
+        sourceRadius: strip / 2
+        radius: Theme.radius.popup
+        backdrop: Theme.backdrop
+        opaque: true // Always over the content of its own window
     }
-    exit: Transition { // Back into the field
-        SSpring { property: "scale"; to: Theme.reduceMotion ? 1 : 0.94; response: 0.18; epsilon: 0.002 }
-        NumberAnimation { property: "opacity"; to: 0; duration: Theme.duration(110) }
-    }
-    background: SGlass { radius: Theme.radius.popup; backdrop: Theme.backdrop; live: root.visible; opaque: true } // Always over the content of its own window
 
-    contentItem: Item {
+    contentItem: Item { Item { // The drop is measured with the padding
+        x: -root.padding; y: -root.padding
+        width: root.width; height: root.height
+        opacity: morph.contentOpacity
+        transform: morph.contentTransform
+      Item {
+        x: root.padding; y: root.padding
+        width: parent.width - root.padding * 2; height: parent.height - root.padding * 2
         ListView {
             id: list
             property real limit: root.maxHeight
             width: parent.width
-            height: Math.min(limit, root.items.length ? root.items.reduce((h, i) => h + root.rowHeight(i), 0) : root.emptyText ? root.m.height * 1.4 : 0)
+            height: Math.min(limit, root.items.length ? root.heightOf(root.items) : root.emptyText ? root.m.height * 1.4 : 0)
             clip: contentHeight > height
             boundsBehavior: Flickable.StopAtBounds
             model: root.items
@@ -169,5 +183,6 @@ T.Popup {
             onExited: if (!pressed && leads) { root.current = -1; leads = false; }
             onReleased: e => { pick(e); root.choose(root.current); }
         }
-    }
+      }
+    } }
 }

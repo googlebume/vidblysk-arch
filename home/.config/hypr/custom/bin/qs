@@ -10,6 +10,9 @@ unset __QUICKSHELL_CRASH_INFO_FD __QUICKSHELL_CRASH_DUMP_PID __QUICKSHELL_CRASH_
       __QUICKSHELL_CRASH_DUMP_FD __QUICKSHELL_CRASH_LOG_FD
 # Avoid the KDE icon engine that segfaults when system tray icons are loaded.
 export QT_QPA_PLATFORMTHEME=qt6ct
+# Less memory: one heap instead of one per four CPU threads, freed memory goes back to the system in a second,
+# no 2 MB pages (the heap is sparse, they only bloat it). Launch.qml takes this away from the apps it starts.
+export MALLOC_CONF="${MALLOC_CONF:-background_thread:true,dirty_decay_ms:1000,muzzy_decay_ms:0,narenas:1,thp:never}"
 
 # Lag fix: the shell itself (`qs -c <config>`, not ipc calls or `qs -p`) runs in
 # its own systemd scope with a high CPU weight and memory protection. Otherwise

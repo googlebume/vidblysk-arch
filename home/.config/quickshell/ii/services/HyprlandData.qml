@@ -88,8 +88,25 @@ Singleton {
 
         function onRawEvent(event) {
             // console.log("Hyprland raw event:", event.name);
-            if (["openlayer", "closelayer", "screencast"].includes(event.name)) return;
-            updateAll()
+            if (["openlayer", "closelayer", "screencast", "activelayout"].includes(event.name)) return;
+            // Focus and titles change all the time (a spinner in the title of a terminal) and only concern windows and layers
+            if (!/^(activewindow|windowtitle)/.test(event.name)) updateTimer.everything = true;
+            updateTimer.start();
+        }
+    }
+
+    Timer { // One action gives several events in a row, and every update starts processes
+        id: updateTimer
+        property bool everything: false
+        interval: 20
+        onTriggered: {
+            if (everything) {
+                root.updateAll();
+            } else {
+                root.updateWindowList();
+                root.updateLayers();
+            }
+            everything = false;
         }
     }
 

@@ -163,7 +163,7 @@ Singleton {
     Process {
         id: subscriber
         running: true
-        command: ["nmcli", "monitor"]
+        command: ["setpriv", "--pdeathsig", "TERM", "nmcli", "monitor"] // Or it stays forever when the shell is killed
         stdout: SplitParser {
             onRead: root.update()
         }

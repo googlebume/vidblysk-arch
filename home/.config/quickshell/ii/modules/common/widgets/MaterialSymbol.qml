@@ -5,7 +5,10 @@ StyledText {
     id: root
     property real iconSize: Appearance?.font.pixelSize.small ?? 16
     property real fill: 0
-    property real truncatedFill: fill.toFixed(1) // Reduce memory consumption spikes from constant font remapping
+    // Every combination of axes is one more copy of the font in memory, about 1 MB. So the fill goes in steps, and the
+    // optical size stays within what the font has (20-48), in steps too small to see
+    property real truncatedFill: Math.round(fill * 5) / 5
+    readonly property int opticalSize: Math.max(20, Math.min(48, Math.round(iconSize / 4) * 4))
     renderType: Text.NativeRendering
     font {
         hintingPreference: Font.PreferNoHinting
@@ -16,7 +19,7 @@ StyledText {
             "FILL": truncatedFill,
             // "wght": font.weight,
             // "GRAD": 0,
-            "opsz": iconSize,
+            "opsz": opticalSize,
         }
     }
 

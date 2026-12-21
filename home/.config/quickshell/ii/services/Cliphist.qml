@@ -14,27 +14,26 @@ Singleton {
     property real pasteDelay: 0.05
     property string pressPasteCommand: "ydotool key -d 1 29:1 47:1 47:0 29:0"
     property bool sloppySearch: Config.options?.search.sloppy ?? false
-    property real scoreThreshold: 0.2
-    property list<string> entries: []
-    readonly property var preparedEntries: entries.map(a => ({
-        name: Fuzzy.prepare(`${a.replace(/^\s*\S+\s+/, "")}`),
-        entry: a
-    }))
+    property var entries: []
+    // Prepared at the first search, not after every copy: that left megabytes of garbage each time
+    readonly property var prepared: ({ source: null, entries: [] })
+    function preparedEntries(): var {
+        if (prepared.source !== entries) {
+            prepared.source = entries;
+            prepared.entries = entries.map(a => ({
+                name: Fuzzy.prepare(`${a.replace(/^\s*\S+\s+/, "")}`),
+                entry: a
+            }));
+        }
+        return prepared.entries;
+    }
     function fuzzyQuery(search: string): var {
         if (search.trim() === "") {
             return entries;
         }
-        if (root.sloppySearch) {
-            const results = entries.slice(0, 100).map(str => ({
-                entry: str,
-                score: Levendist.computeTextMatchScore(str.toLowerCase(), search.toLowerCase())
-            })).filter(item => item.score > root.scoreThreshold)
-                .sort((a, b) => b.score - a.score)
-            return results
-                .map(item => item.entry)
-        }
+        if (root.sloppySearch) return Levendist.search(entries, search, entry => entry.replace(/^\s*\S+\s+/, ""));
 
-        return Fuzzy.go(search, preparedEntries, {
+        return Fuzzy.go(search, preparedEntries(), {
             all: true,
             key: "name"
         }).map(r => {
@@ -47,7 +46,6 @@ Singleton {
     }
 
     function refresh() {
-        readProc.buffer = []
         readProc.running = true
     }
 
@@ -128,19 +126,13 @@ Singleton {
 
     Process {
         id: readProc
-        property list<string> buffer: []
-
         command: [root.cliphistBinary, "list"]
 
-        stdout: SplitParser {
-            onRead: (line) => {
-                readProc.buffer.push(line)
-            }
-        }
+        stdout: StdioCollector { id: listCollector }
 
         onExited: (exitCode, exitStatus) => {
             if (exitCode === 0) {
-                root.entries = readProc.buffer
+                root.entries = listCollector.text.split("\n").filter(line => line.length > 0)
             } else {
                 console.error("[Cliphist] Failed to refresh with code", exitCode, "and status", exitStatus)
             }

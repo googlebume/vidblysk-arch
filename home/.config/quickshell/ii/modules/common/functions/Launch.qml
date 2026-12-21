@@ -7,9 +7,9 @@ import Quickshell
  */
 Singleton {
     id: root
-    // null removes a variable: shell.qml sets these for itself, and KDE pages would lose their controls with them
+    // null removes a variable: shell.qml and the qs wrapper set these for the shell itself, and KDE pages would lose their controls with them
     readonly property var environment: ({
-        QT_QPA_PLATFORMTHEME: "kde", QT_QUICK_CONTROLS_STYLE: null, QT_QUICK_FLICKABLE_WHEEL_DECELERATION: null
+        QT_QPA_PLATFORMTHEME: "kde", MALLOC_CONF: null, QT_QUICK_CONTROLS_STYLE: null, QT_QUICK_FLICKABLE_WHEEL_DECELERATION: null
     })
 
     function command(args: var, workingDirectory: string): void {

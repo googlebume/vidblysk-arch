@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 170" role="img" aria-label="Як система потрапляє в репозиторій і назад">
+<rect x="1" y="1" width="240" height="168" rx="16" fill="#1c1c1e" stroke="#3a3a3c" stroke-width="1"/>
+<text x="121" y="40" font-family="-apple-system, 'SF Pro Text', Inter, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="17" font-weight="600" fill="#f5f5f7" text-anchor="middle">Ваш комп&#x27;ютер</text>
+<text x="121" y="74" font-family="-apple-system, 'SF Pro Text', Inter, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#a1a1a6" text-anchor="middle">~/.config і скрипти</text>
+<text x="121" y="100" font-family="-apple-system, 'SF Pro Text', Inter, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#a1a1a6" text-anchor="middle">файли /etc</text>
+<text x="121" y="126" font-family="-apple-system, 'SF Pro Text', Inter, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#a1a1a6" text-anchor="middle">список програм</text>
+<rect x="360" y="1" width="240" height="168" rx="16" fill="#1c1c1e" stroke="#4da3ff" stroke-width="1.5"/>
+<text x="480" y="40" font-family="-apple-system, 'SF Pro Text', Inter, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="17" font-weight="600" fill="#f5f5f7" text-anchor="middle">Репозиторій</text>
+<text x="480" y="74" font-family="-apple-system, 'SF Pro Text', Inter, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#a1a1a6" text-anchor="middle">без паролів і токенів:</text>
+<text x="480" y="100" font-family="-apple-system, 'SF Pro Text', Inter, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#a1a1a6" text-anchor="middle">sync.sh зупиниться,</text>
+<text x="480" y="126" font-family="-apple-system, 'SF Pro Text', Inter, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#a1a1a6" text-anchor="middle">якщо їх знайде</text>
+<rect x="719" y="1" width="240" height="168" rx="16" fill="#1c1c1e" stroke="#3a3a3c" stroke-width="1"/>
+<text x="839" y="40" font-family="-apple-system, 'SF Pro Text', Inter, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="17" font-weight="600" fill="#f5f5f7" text-anchor="middle">Новий комп&#x27;ютер</text>
+<text x="839" y="74" font-family="-apple-system, 'SF Pro Text', Inter, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#a1a1a6" text-anchor="middle">програми, /etc, служби,</text>
+<text x="839" y="100" font-family="-apple-system, 'SF Pro Text', Inter, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#a1a1a6" text-anchor="middle">домашня папка; старі</text>
+<text x="839" y="126" font-family="-apple-system, 'SF Pro Text', Inter, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#a1a1a6" text-anchor="middle">файли йдуть у резерв</text>
+<text x="299" y="72" font-family="ui-monospace, 'SF Mono', 'JetBrains Mono', Consolas, monospace" font-size="13" font-weight="600" fill="#da8fff" text-anchor="middle">sync.sh</text>
+<path d="M251 88 H349" fill="none" stroke="#da8fff" stroke-width="2" stroke-linecap="round"/><path d="M341 82 L349 88 L341 94" fill="none" stroke="#da8fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="658" y="72" font-family="ui-monospace, 'SF Mono', 'JetBrains Mono', Consolas, monospace" font-size="13" font-weight="600" fill="#5fd97c" text-anchor="middle">install.sh</text>
+<path d="M610 88 H708" fill="none" stroke="#5fd97c" stroke-width="2" stroke-linecap="round"/><path d="M700 82 L708 88 L700 94" fill="none" stroke="#5fd97c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

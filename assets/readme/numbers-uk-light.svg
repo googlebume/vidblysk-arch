@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 110" role="img" aria-label="Оболонка в числах">
+<rect x="1" y="1" width="232" height="108" rx="16" fill="#f5f5f7" stroke="#d2d2d7" stroke-width="1"/>
+<text x="117" y="56" font-family="-apple-system, 'SF Pro Text', Inter, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="40" font-weight="700" fill="#0066cc" text-anchor="middle">30</text>
+<text x="117" y="86" font-family="-apple-system, 'SF Pro Text', Inter, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#6e6e73" text-anchor="middle">сторінок налаштувань</text>
+<rect x="243" y="1" width="232" height="108" rx="16" fill="#f5f5f7" stroke="#d2d2d7" stroke-width="1"/>
+<text x="359" y="56" font-family="-apple-system, 'SF Pro Text', Inter, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="40" font-weight="700" fill="#8944ab" text-anchor="middle">169</text>
+<text x="359" y="86" font-family="-apple-system, 'SF Pro Text', Inter, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#6e6e73" text-anchor="middle">параметрів усього</text>
+<rect x="485" y="1" width="232" height="108" rx="16" fill="#f5f5f7" stroke="#d2d2d7" stroke-width="1"/>
+<text x="601" y="56" font-family="-apple-system, 'SF Pro Text', Inter, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="40" font-weight="700" fill="#248a3d" text-anchor="middle">16</text>
+<text x="601" y="86" font-family="-apple-system, 'SF Pro Text', Inter, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#6e6e73" text-anchor="middle">панелей зі своїм склом</text>
+<rect x="727" y="1" width="232" height="108" rx="16" fill="#f5f5f7" stroke="#d2d2d7" stroke-width="1"/>
+<text x="843" y="56" font-family="-apple-system, 'SF Pro Text', Inter, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="40" font-weight="700" fill="#0066cc" text-anchor="middle">2</text>
+<text x="843" y="86" font-family="-apple-system, 'SF Pro Text', Inter, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#6e6e73" text-anchor="middle">мови інтерфейсу</text>
+</svg>

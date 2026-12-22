@@ -19,7 +19,7 @@ BEGIN, END = "/* apple-mode begin */", "/* apple-mode end */"
 DOLPHIN_UI, DOLPHIN_STATE = DATA / "kxmlgui5/dolphin/dolphinui.rc", STATE.parents[3] / "dolphinstaterc"
 DOLPHIN_DONE = STATE.with_name("apple_dolphin")  # Not empty once the layout below was written
 # Like Finder: back and forward, the path, view modes, actions, search
-DOLPHIN_TOOLBAR = ["go_back", "go_forward", "-", "url_navigators", "-", "icons", "compact", "details", "-",
+DOLPHIN_TOOLBAR = ["go_back", "go_forward", "-", "url_navigators", "-", "icons", "compact", "details", "columns", "-",
                    "create_dir", "show_hidden_files", "split_view", "-", "toggle_search", "hamburger_menu"]
 # QMainWindow::saveState with Places on the left and the other panels hidden
 DOLPHIN_PANELS = "AAAA/wAAAAD9AAAAAwAAAAAAAAC0AAAEJ/wCAAAAAvsAAAAWAGYAbwBsAGQAZQByAHMARABvAGMAawAAAAAsAAACAAAAAEQA////+wAAABQAcABsAGEAYwBlAHMARABvAGMAawEAAAIzAAACIAAAAFAA////AAAAAQAAALQAAAQn/AIAAAAB+wAAABAAaQBuAGYAbwBEAG8AYwBrAAAAACwAAAQnAAABBQD///8AAAADAAAHdAAAACr8AQAAAAH7AAAAGAB0AGUAcgBtAGkAbgBhAGwARABvAGMAawAAAAAAAAAHdAAAAooAB///AAAF/gAABCcAAAAEAAAABAAAAAgAAAAI/AAAAAEAAAACAAAAAQAAABYAbQBhAGkAbgBUAG8AbwBsAEIAYQByAQAAAAD/////AAAAAAAAAAA="

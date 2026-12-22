@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import qs.modules.common.widgets
 
 /**
  * The neck of water between a pressed glass control and the glass next to it. There is one per pressed control:
@@ -70,6 +71,8 @@ ShaderEffect {
     function open(owner: Item, surface: Item, press: Item): void {
         close();
         if (!Appearance.liquidGlass) return;
+        // A button without a background of its own, as a tab, has nothing to flow with
+        if (press && !owner.toggled && (owner.colBackground?.a ?? surface.color?.a ?? 1) < 0.04) return;
         const top = rootOf(owner), a = surface.mapToItem(top, 0, 0, surface.width, surface.height), found = [];
         const holds = (outer, inner) => outer.x <= inner.x + 1 && outer.y <= inner.y + 1
             && outer.x + outer.width >= inner.x + inner.width - 1 && outer.y + outer.height >= inner.y + inner.height - 1;
@@ -78,8 +81,8 @@ ShaderEffect {
                 if (child === owner || child === surface || !child.visible || child.opacity < 0.05) continue;
                 const r = child.mapToItem(top, 0, 0, child.width, child.height), gap = gapOf(a, r);
                 if (gap > 60 && r.width > 0 && r.height > 0) continue;
-                // Knobs at rest and switches are not glass, nothing flows into them
-                if (child.trackLength !== undefined || child.inactiveColor !== undefined) continue;
+                // Nothing flows into knobs at rest, switches and the selection of a segmented control
+                if (child.trackLength !== undefined || child.inactiveColor !== undefined || child instanceof LiquidSelection) continue;
                 const solid = cornerOf(child) >= 5 && (child.color?.a ?? 0) > 0.04;
                 if (solid && gap > 0.5 && gap <= reach && r.width >= 14 && r.height >= 14 && r.width <= 420 && r.height <= 160
                         && (!clip || gapOf(clip, r) === 0)) {

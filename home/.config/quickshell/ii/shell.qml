@@ -62,7 +62,7 @@ ShellRoot {
         enabled: Config.ready
         function onAnimationsChanged() {
             hyprlandReloadTimer.restart();
-            appsThemeTimer.restart();
+            appsThemeTimer.start();
         }
         function onWindowAnimationsChanged() { hyprlandReloadTimer.restart(); }
         function onWindowSpeedChanged() { hyprlandReloadTimer.restart(); }
@@ -73,47 +73,60 @@ ShellRoot {
     // Qt and GTK apps follow the shell
     Connections {
         target: MaterialThemeLoader
-        function onApplied() { appsThemeTimer.restart(); }
+        function onApplied() { appsThemeTimer.start(); }
         function onModeSettled() { // Everything is written already
-            appsThemeTimer.stop();
-            appsThemeTimer.triggered();
+            appsProc.request();
         }
     }
     Connections {
         target: Config.options.appearance.apple
         enabled: Config.ready
-        function onFontChanged() { appsThemeTimer.restart(); }
-        function onGlassChanged() { appsThemeTimer.restart(); }
-        function onGlassLevelChanged() { if (Config.options.appearance.apple.glass === "custom") appsThemeTimer.restart(); }
-        function onSpecularChanged() { appsThemeTimer.restart(); }
-        function onRefractionChanged() { appsThemeTimer.restart(); }
-        function onIncreaseContrastChanged() { appsThemeTimer.restart(); }
-        function onReduceMotionChanged() { appsThemeTimer.restart(); }
+        function onFontChanged() { appsThemeTimer.start(); }
+        function onGlassChanged() { appsThemeTimer.start(); }
+        function onGlassLevelChanged() { if (Config.options.appearance.apple.glass === "custom") appsThemeTimer.start(); }
+        function onSpecularChanged() { appsThemeTimer.start(); }
+        function onRefractionChanged() { appsThemeTimer.start(); }
+        function onIncreaseContrastChanged() { appsThemeTimer.start(); }
+        function onReduceMotionChanged() { appsThemeTimer.start(); }
     }
     Connections {
         target: Config.options.appearance.apple.surfaces
         enabled: Config.ready
-        function onQtAppsChanged() { appsThemeTimer.restart(); }
+        function onQtAppsChanged() { appsThemeTimer.start(); }
     }
     Connections {
         target: Config.options.windows
         enabled: Config.ready
-        function onShowTitlebarChanged() { appsThemeTimer.restart(); }
+        function onShowTitlebarChanged() { appsThemeTimer.start(); }
     }
     Timer {
         id: appsThemeTimer
-        interval: 200 // Let matugen finish writing the GTK files
-        onTriggered: {
-            if (!Config.ready) return restart();
-            const options = Config.options.appearance.apple;
-            const palette = AppleDesign.palette(Appearance.m3colors.darkmode, JSON.parse(MaterialThemeLoader.lastContent).primary);
-            for (const role in palette) palette[role] = Qt.color(palette[role]).toString();
-            Quickshell.execDetached([Quickshell.shellPath("scripts/colors/apple_apps.py"), JSON.stringify({
-                dark: Appearance.m3colors.darkmode,
-                font: options.font, accent: options.accent, glass: 1 - Appearance.glass.qtApps.transparency, palette: palette,
+        interval: 40 // Several options may change together
+        onTriggered: appsProc.request()
+    }
+    LiveProcess { // Open apps follow a slider while it moves
+        id: appsProc
+        command: [Quickshell.shellPath("scripts/colors/apple_apps.py"), JSON.stringify(look)]
+        property var look: ({})
+        function request(): void {
+            if (!Config.ready || !MaterialThemeLoader.lastContent) return appsThemeTimer.restart();
+            if (running) {
+                again = true;
+                return;
+            }
+            const options = Config.options.appearance.apple, primary = JSON.parse(MaterialThemeLoader.lastContent).primary;
+            const paletteOf = dark => {
+                const palette = AppleDesign.palette(dark, primary);
+                for (const role in palette) palette[role] = Qt.color(palette[role]).toString();
+                return palette;
+            };
+            look = {
+                dark: Appearance.m3colors.darkmode, palette: paletteOf(Appearance.m3colors.darkmode), other: paletteOf(!Appearance.m3colors.darkmode),
+                font: options.font, accent: options.accent, glass: 1 - Appearance.glass.qtApps.transparency,
                 specular: options.specular, refraction: options.refraction, contrast: options.increaseContrast, motion: !Appearance.reduceMotion,
                 controls: Config.options.windows.showTitlebar
-            })]);
+            };
+            running = true;
         }
     }
     Connections {

@@ -2,8 +2,9 @@
 """Gives Qt/KDE and GTK apps the look of the shell. Run by shell.qml with one JSON argument:
 {"dark": bool, "font": str, "accent": str, "glass": opacity of windows 0..1, "specular": bool, "refraction": bool, "contrast": bool, "motion": bool,
 "controls": bool, window buttons,
-"palette": {m3 role: "#rrggbb"}}"""
-import configparser, fcntl, hashlib, json, os, re, select, subprocess, sys
+"palette": {m3 role: "#rrggbb"}, "other": the palette of the other theme}
+Open apps follow: Qt through qtstyle/appleglass.cpp, GTK 3 through the name of its theme, GTK 4 between light and dark."""
+import configparser, fcntl, hashlib, json, os, re, select, subprocess, sys, time
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -15,7 +16,6 @@ HOME = Path.home()
 CONFIG = Path(env("XDG_CONFIG_HOME") or HOME / ".config")
 DATA = Path(env("XDG_DATA_HOME") or HOME / ".local/share")
 STATE = Path(env("XDG_STATE_HOME") or HOME / ".local/state") / "quickshell/user/generated/apple_apps.json"
-GTK_FILES = [CONFIG / "gtk-3.0/gtk.css", CONFIG / "gtk-4.0/gtk.css"]
 BEGIN, END = "/* apple-mode begin */", "/* apple-mode end */"
 DOLPHIN_UI, DOLPHIN_STATE = DATA / "kxmlgui5/dolphin/dolphinui.rc", STATE.parents[3] / "dolphinstaterc"
 DOLPHIN_DONE = STATE.with_name("apple_dolphin")  # Not empty once the layout below was written
@@ -58,9 +58,9 @@ def set_ini(values):  # {(file, group, key): value or None to delete}
     for (file, group, key), value in values.items():
         if files[file].get(group, key, fallback=None) == value:
             continue  # Starting kwriteconfig6 for every key takes most of the time of a theme switch
-        if file == "qt6ct/qt6ct.conf":  # QSettings format, kwriteconfig would escape it differently
+        if file in ("qt6ct/qt6ct.conf", "Kvantum/kvantum.kvconfig"):  # QSettings format, kwriteconfig would escape it differently
             path = CONFIG / file
-            c = ini(path)
+            c = files[file]
             if not c.has_section(group):
                 c.add_section(group)
             if value is None:
@@ -165,7 +165,7 @@ def qt6ct_palette(p, dark):
     return f"[ColorScheme]\nactive_colors={line(roles)}\ndisabled_colors={line(off)}\ninactive_colors={line(roles)}\n"
 
 
-def gtk_css(p, dark, menu, gtk4):
+def gtk_colors(p, dark, menu, gtk4):
     view = "#1a1a1c" if dark else "#ffffff"
     colors = {
         "accent_color": p["primary"], "accent_bg_color": p["primary"], "accent_fg_color": p["onPrimary"],
@@ -195,7 +195,37 @@ def gtk_css(p, dark, menu, gtk4):
     if menu < 1:  # Otherwise the menus of the theme stay as they are
         css += f"{GTK4_MENUS if gtk4 else GTK3_MENUS} {{ background-color: alpha(@popover_bg_color, {menu}); }}\n"
         css += "popover listview.view { background: none; }\n" if gtk4 else ""  # Drop-down lists
-    return css + GTK_COMMON + (GTK4 if gtk4 else GTK3)
+    return css
+
+
+def gtk4_css(palettes, menu):
+    """Apps read this file once, but choose between the two halves whenever the theme changes."""
+    return "".join(f"@media (prefers-color-scheme: {'dark' if dark else 'light'}) {{\n{gtk_colors(p, dark, menu[dark], True)}}}\n"
+                   for dark, p in palettes.items()) + GTK_COMMON + GTK4
+
+
+def gtk3_theme(p, dark, menu):
+    """GTK 3 reads its own gtk.css once, but a theme again whenever its name changes. So the look is a theme with two names."""
+    parent = Path("/usr/share/themes") / ("adw-gtk3-dark" if dark else "adw-gtk3")
+    css = f'@import url("file://{parent}/gtk-3.0/gtk.css");\n{gtk_colors(p, dark, menu, False)}{GTK_COMMON}{GTK3}'
+    now = run("gsettings", "get", IFACE, "gtk-theme").strip("'")
+    current = DATA / "themes" / now / "gtk-3.0/gtk.css"
+    if now in GTK3_NAMES and current.exists() and current.read_text(encoding="utf-8") == css:
+        return now
+    name = GTK3_NAMES[now == GTK3_NAMES[0]]
+    theme = DATA / "themes" / name
+    for file in ("gtk.css", "gtk-dark.css"):
+        write(theme / "gtk-3.0" / file, css)
+    write(theme / "index.theme", f"[Desktop Entry]\nType=X-GNOME-Metatheme\nName={name}\n\n[X-GNOME-Metatheme]\nGtkTheme={name}\n")
+    link = theme / "gtk-4.0"  # For GTK 4 apps without libadwaita
+    if link.is_symlink():
+        link.unlink()
+    if not link.exists():
+        link.symlink_to(parent / "gtk-4.0")
+    return name
+
+
+GTK3_NAMES = ("Vidblysk", "Vidblysk-2")
 
 
 GTK3_MENUS = "menu, .menu, .context-menu, popover.background"
@@ -306,10 +336,6 @@ def apply(o, state):
         ("qt6ct/qt6ct.conf", "Appearance", "color_scheme_path"): str(CONFIG / "qt6ct/colors/apple.conf"),
         ("qt6ct/qt6ct.conf", "Appearance", "icon_theme"): icons,
         ("qt6ct/qt6ct.conf", "Fonts", "general"): f'"{kfont(10)}"',
-        # GTK 3 on X11 reads this file instead of gsettings
-        ("gtk-3.0/settings.ini", "Settings", "gtk-theme-name"): "adw-gtk3-dark" if dark else "adw-gtk3",
-        ("gtk-3.0/settings.ini", "Settings", "gtk-application-prefer-dark-theme"): "1" if dark else "0",
-        ("gtk-3.0/settings.ini", "Settings", "gtk-font-name"): f"{font} 10.5",
         **portal_colors(p, glass),
     }
     gsettings = {"font-name": f"{font} 10.5"}
@@ -317,37 +343,61 @@ def apply(o, state):
         gsettings["icon-theme"] = f"Tela-circle-{tela}"
 
     source = Path(__file__).read_text() + Path(apple_kvantum.__file__).read_text()
-    key = hashlib.sha1((json.dumps(o, sort_keys=True) + str(own) + source).encode()).hexdigest()
+    digest = lambda *what: hashlib.sha1((json.dumps(what, sort_keys=True) + str(own) + source).encode()).hexdigest()
+    key, colors = digest(o), digest(p, dark, font, o["accent"], o.get("contrast"))
     if state.get("applied") != key:
-        # plasma-apply-colorscheme ignores a scheme with the current name, so two names take turns
-        base = "AppleDark" if dark else "AppleLight"
-        name = base + "2" if ini(CONFIG / "kdeglobals").get("General", "ColorScheme", fallback="") == base else base
-        write(DATA / "color-schemes" / f"{name}.colors", kde_scheme(name, p, dark))
-        write(CONFIG / "qt6ct/colors/apple.conf", qt6ct_palette(p, dark))
+        # First what open Qt apps show, they take it as soon as STYLE changes
         kvantum = "AppleDark" if dark else "Apple"  # The names that the styles kvantum-dark and kvantum look for
         file_apps = kvantum.replace("Apple", "AppleGlass")
         for path, clear in ((f"Apple/{kvantum}", False), (f"{file_apps}/{file_apps}", True)):
             path = CONFIG / "Kvantum" / path
             write(path.with_suffix(".svg"), apple_kvantum.svg(p, dark, glass, menu, clear, own))
             write(path.with_suffix(".kvconfig"), apple_kvantum.kvconfig(p, dark, clear, menu < 1))
-        write(STYLE, json.dumps({
+        set_ini({k: v for k, v in values.items() if k[0].startswith("Kvantum/")})
+        write(CONFIG / "qt6ct/colors/apple.conf", qt6ct_palette(p, dark))
+        style = {
             "dark": dark, "specular": o.get("specular", True), "contrast": o.get("contrast", False), "motion": o.get("motion", True), "controls": o.get("controls", True),
             "accent": p["primary"], "onAccent": p["onPrimary"], "ink": p["onSurface"], "window": p["background"], "outline": p["outline"],
-        }))
-        set_ini(values)
-        run("plasma-apply-colorscheme", name)
-        # Open windows and the file dialog service load the other style. 2 is KGlobalSettings::StyleChanged
-        run("dbus-send", "--type=signal", "/KGlobalSettings", "org.kde.KGlobalSettings.notifyChange", "int32:2", "int32:0")
-        run("dbus-send", "--type=signal", "/KDEPlatformTheme", "org.kde.KDEPlatformTheme.refreshFonts")
-        for k, v in gsettings.items():
-            run("gsettings", "set", IFACE, k, v)
-        state["applied"] = key
-        write(STATE, json.dumps(state))
-    for path in GTK_FILES:  # Matugen rewrites these, so check every time
-        text = strip_gtk(path) + f"\n{BEGIN}\n{gtk_css(p, dark, menu, '4.0' in str(path)).strip()}\n{END}\n"
+            "theme": key,  # So the file changes with the Kvantum theme too
+        }
+        write(STYLE, json.dumps(style))
+    # The other theme gets its own density of menus
+    menus = {d: 1 if menu >= 1 else max(glass, .62 if d else .68) for d in (False, True)}
+    gtk3 = gtk3_theme(p, dark, menu)
+    gsettings["gtk-theme"] = gtk3
+    for path, text in ((CONFIG / "gtk-3.0/gtk.css", "/* The colors are in the theme Vidblysk, see scripts/colors/apple_apps.py of the shell */\n"),
+                       (CONFIG / "gtk-4.0/gtk.css", None)):  # Matugen rewrites these, so check every time
+        text = text or strip_gtk(path) + f"\n{BEGIN}\n{gtk4_css({dark: p, not dark: o.get('other') or p}, menus).strip()}\n{END}\n"
         if not path.exists() or path.read_text(encoding="utf-8") != text:
             write(path, text)
+    if state.get("gtk") != gsettings:
+        for k, v in gsettings.items():
+            run("gsettings", "set", IFACE, k, v)
+        state["gtk"] = gsettings
+    if state.get("applied") != key:
+        # GTK 3 on X11 reads this file instead of gsettings
+        values |= {("gtk-3.0/settings.ini", "Settings", "gtk-theme-name"): gtk3,
+                   ("gtk-3.0/settings.ini", "Settings", "gtk-application-prefer-dark-theme"): "1" if dark else "0",
+                   ("gtk-3.0/settings.ini", "Settings", "gtk-font-name"): f"{font} 10.5"}
+        set_ini(values)
+    if state.get("colors") != colors:  # Slow, and a slider of transparency doesn't need it
+        # plasma-apply-colorscheme ignores a scheme with the current name, so two names take turns
+        base = "AppleDark" if dark else "AppleLight"
+        name = base + "2" if ini(CONFIG / "kdeglobals").get("General", "ColorScheme", fallback="") == base else base
+        write(DATA / "color-schemes" / f"{name}.colors", kde_scheme(name, p, dark))
+        run("plasma-apply-colorscheme", name)
+        run("dbus-send", "--type=signal", "/KDEPlatformTheme", "org.kde.KDEPlatformTheme.refreshFonts")
+        if state.get("applied") != key:
+            time.sleep(.1)  # Open KDE apps have put the plain colors of the scheme over those of the style by now
+            write(STYLE, json.dumps(style | {"settled": True}))
+    if not own and state.get("applied") != key:
+        # Without our style Kvantum itself has to be loaded again. 2 is KGlobalSettings::StyleChanged
+        run("dbus-send", "--type=signal", "/KGlobalSettings", "org.kde.KGlobalSettings.notifyChange", "int32:2", "int32:0")
+    state |= {"applied": key, "colors": colors}
+    write(STATE, json.dumps(state))
 
 
 apply(json.loads(sys.argv[1]), json.loads(STATE.read_text()) if STATE.exists() else {})
-finder_layout()  # Last, because it can wait
+if os.fork() == 0:  # On its own, because it can wait for Dolphin, and the shell waits for this script
+    os.setsid()
+    finder_layout()

@@ -117,7 +117,7 @@ The glass blurs the content behind it. Its edges bend that content. To change th
 - When the knob stops, its play of light fades.
 - Liquid glass uses more of the graphics processor than blur. If you set “Liquid glass” to off, only the blur stays.
 - The “Increase contrast” setting stops the liquid glass.
-- After you change “Liquid glass”, start the open KDE and GTK apps again.
+- Open KDE and GTK apps change at once when you change the theme or a setting of the glass. Only the transparency of menus in GTK 4 apps changes after you start the app again.
 - Apps that draw their own menus do not get the glass. Examples are Chrome, VS Code and Telegram.
 
 ## GitHub accounts
@@ -165,7 +165,7 @@ The installer replaces `@HOME@` and `@USER@` in the files with your own values.
 | The edges of the glass do not bend the background | Run `~/.config/hypr/custom/glass/apply.sh` and read the message. After an update of Hyprland, sign out and sign in again. |
 | The shell does not respond | Press Ctrl+Super+R. |
 | The computer is slow or becomes hot | Set “Liquid glass” to off, or decrease “Blur strength”. |
-| The menus of KDE and GTK apps have the old style | Start these apps again. |
+| The menus of GTK 4 apps have the old transparency | Start these apps again. |
 
 ### Lenovo 82XF touchpad
 

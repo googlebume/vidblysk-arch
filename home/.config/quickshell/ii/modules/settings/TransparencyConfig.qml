@@ -215,7 +215,7 @@ ContentPage {
 
         Repeater {
             model: [
-                { key: "qtApps", icon: "folder", label: Translation.tr("KDE apps"), note: Translation.tr("Background of Dolphin and other KDE apps. Open windows may need a restart.") }
+                { key: "qtApps", icon: "folder", label: Translation.tr("KDE apps"), note: Translation.tr("Background of Dolphin and other KDE apps") }
             ]
             SurfaceRow {}
         }

@@ -418,7 +418,7 @@
   "Sidebar of this window": "Бічна панель цього вікна",
   "App windows": "Вікна програм",
   "KDE apps": "Програми KDE",
-  "Background of Dolphin and other KDE apps. Open windows may need a restart.": "Тло Dolphin та інших програм KDE. Уже відкриті вікна можуть потребувати перезапуску.",
+  "Background of Dolphin and other KDE apps": "Тло Dolphin та інших програм KDE",
   "Active window": "Активне вікно",
   "All apps, including their text. Full-screen windows stay opaque.": "Усі програми разом із текстом. Повноекранні лишаються непрозорими.",
   "Inactive windows": "Неактивні вікна",

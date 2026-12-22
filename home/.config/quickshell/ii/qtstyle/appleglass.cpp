@@ -72,11 +72,15 @@ struct Look { // Written by scripts/colors/apple_apps.py
     bool dark = false, specular = true, contrast = false, motion = true, controls = true;
     QColor accent{0, 122, 255}, onAccent{Qt::white}, ink{29, 29, 31}, window{242, 242, 245}, outline{91, 91, 97};
 
+    static QString path()
+    {
+        return QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation)
+            + QStringLiteral("/quickshell/user/generated/apple_style.json");
+    }
     static Look load()
     {
         Look l;
-        QFile file(QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation)
-                   + QStringLiteral("/quickshell/user/generated/apple_style.json"));
+        QFile file(path());
         if (!file.open(QIODevice::ReadOnly))
             return l;
         const QJsonObject o = QJsonDocument::fromJson(file.readAll()).object();
@@ -283,8 +287,16 @@ public:
     {
         widget->removeEventFilter(this);
         if (placed.contains(widget))
-            removeControls(widget);
+            removeControls(widget, true); // QApplication::setStyle goes through a list of widgets now, none may disappear
         QProxyStyle::unpolish(widget);
+    }
+    QList<QWidget *> leave() // Before another style comes. Returns the windows that had the buttons
+    {
+        const QList<QWidget *> windows = placed.keys();
+        for (auto window : windows)
+            removeControls(window);
+        placing = true; // No more of them
+        return windows;
     }
     bool eventFilter(QObject *object, QEvent *event) override
     {
@@ -579,14 +591,25 @@ private:
             connect(window, &QObject::destroyed, this, [this, window] { placed.remove(window); });
         placed.insert(window, now);
     }
-    void removeControls(QWidget *window)
+    void removeControls(QWidget *window, bool later = false)
     {
         Placed &old = placed[window];
         if (old.widget) {
             if (window->layout() && window->layout()->menuBar() == old.widget)
                 window->layout()->setMenuBar(nullptr);
-            delete old.action; // Together with its widget
-            delete old.widget;
+            if (later) {
+                if (auto bar = qobject_cast<QToolBar *>(old.host); bar && old.action)
+                    bar->removeAction(old.action);
+                for (QObject *gone : {static_cast<QObject *>(old.action), static_cast<QObject *>(old.widget)}) {
+                    if (gone)
+                        gone->deleteLater();
+                }
+                if (old.widget)
+                    old.widget->hide();
+            } else {
+                delete old.action; // Together with its widget
+                delete old.widget;
+            }
         }
         old = {};
     }
@@ -911,6 +934,56 @@ private:
     }
 };
 
+// Open windows follow the shell: when apple_apps.py has written a new look, the app gets a new style. It reads the look and
+// the Kvantum theme again. The file is replaced, not rewritten, so the folder is watched
+class Reloader : public QObject
+{
+    Q_OBJECT
+public:
+    static void start()
+    {
+        static QPointer<Reloader> only;
+        if (!only && qobject_cast<QApplication *>(QCoreApplication::instance()) && QThread::currentThread() == qApp->thread())
+            only = new Reloader(qApp);
+    }
+
+private:
+    QFileSystemWatcher watcher;
+    QTimer soon;
+    QByteArray seen = read();
+
+    explicit Reloader(QObject *parent) : QObject(parent)
+    {
+        watcher.addPath(QFileInfo(Look::path()).path());
+        soon.setSingleShot(true);
+        soon.setInterval(15);
+        connect(&watcher, &QFileSystemWatcher::directoryChanged, &soon, qOverload<>(&QTimer::start));
+        connect(&soon, &QTimer::timeout, this, &Reloader::reload);
+    }
+    static QByteArray read()
+    {
+        QFile file(Look::path());
+        return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    }
+    void reload()
+    {
+        const QByteArray now = read();
+        if (now.isEmpty() || now == seen)
+            return;
+        seen = now;
+        auto old = qobject_cast<AppleGlassStyle *>(QApplication::style());
+        QStyle *style = old ? QStyleFactory::create(QStringLiteral("AppleGlass")) : nullptr;
+        if (!style)
+            return;
+        // Without a frame in which the buttons of the window are missing
+        for (auto window : old->leave()) {
+            window->setUpdatesEnabled(false);
+            QTimer::singleShot(20, window, [window] { window->setUpdatesEnabled(true); });
+        }
+        QApplication::setStyle(style);
+    }
+};
+
 class AppleGlassPlugin : public QStylePlugin
 {
     Q_OBJECT
@@ -920,6 +993,7 @@ public:
     {
         if (key.compare(QLatin1String("AppleGlass"), Qt::CaseInsensitive) != 0)
             return nullptr;
+        Reloader::start();
         QStyle *base = QStyleFactory::create(Look::load().dark ? QStringLiteral("kvantum-dark") : QStringLiteral("kvantum"));
         return new AppleGlassStyle(base ? base : QStyleFactory::create(QStringLiteral("Fusion")));
     }

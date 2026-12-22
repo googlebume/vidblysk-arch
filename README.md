@@ -38,11 +38,24 @@ The player opens from the menu bar:
 
 <img src="assets/readme/player.webp" alt="Animation: the player with cover art, a progress bar and buttons" width="100%">
 
-| All apps | Control center (Super+N) |
-|---|---|
-| <img src="assets/readme/launchpad.webp" alt="Animation: the grid of all apps opens and changes pages"> | <img src="assets/readme/control-center.webp" alt="Control center with toggles and a calendar"> |
-| **Settings: design** | **Settings: transparency** |
-| <img src="assets/readme/page-design-en.webp" alt="Design page in the light theme"> | <img src="assets/readme/page-transparency-en.webp" alt="Transparency page with a level for each panel"> |
+<table>
+  <tr>
+    <th width="50%">All apps</th>
+    <th width="50%">Control center (Super+N)</th>
+  </tr>
+  <tr>
+    <td width="50%"><img width="100%" src="assets/readme/launchpad.webp" alt="Animation: the grid of all apps opens and changes pages"></td>
+    <td width="50%"><img width="100%" src="assets/readme/control-center.webp" alt="Control center with toggles and a calendar"></td>
+  </tr>
+  <tr>
+    <th width="50%">Settings: design</th>
+    <th width="50%">Settings: transparency</th>
+  </tr>
+  <tr>
+    <td width="50%"><img width="100%" src="assets/readme/page-design-en.webp" alt="Design page in the light theme"></td>
+    <td width="50%"><img width="100%" src="assets/readme/page-transparency-en.webp" alt="Transparency page with a level for each panel"></td>
+  </tr>
+</table>
 
 ## Install
 

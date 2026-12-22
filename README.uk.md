@@ -38,11 +38,24 @@ Vidblysk означає «відблиск».<br>
 
 <img src="assets/readme/player.webp" alt="Анімація: плеєр з обкладинкою, смугою треку та кнопками" width="100%">
 
-| Усі програми | Центр керування (Super+N) |
-|---|---|
-| <img src="assets/readme/launchpad.webp" alt="Анімація: сітка всіх програм відкривається й гортає сторінки"> | <img src="assets/readme/control-center.webp" alt="Центр керування з перемикачами й календарем"> |
-| **Налаштування: дизайн** | **Налаштування: прозорість** |
-| <img src="assets/readme/page-design-uk.webp" alt="Сторінка дизайну у світлій темі"> | <img src="assets/readme/page-transparency-uk.webp" alt="Сторінка прозорості з рівнем для кожної панелі"> |
+<table>
+  <tr>
+    <th width="50%">Усі програми</th>
+    <th width="50%">Центр керування (Super+N)</th>
+  </tr>
+  <tr>
+    <td width="50%"><img width="100%" src="assets/readme/launchpad.webp" alt="Анімація: сітка всіх програм відкривається й гортає сторінки"></td>
+    <td width="50%"><img width="100%" src="assets/readme/control-center.webp" alt="Центр керування з перемикачами й календарем"></td>
+  </tr>
+  <tr>
+    <th width="50%">Налаштування: дизайн</th>
+    <th width="50%">Налаштування: прозорість</th>
+  </tr>
+  <tr>
+    <td width="50%"><img width="100%" src="assets/readme/page-design-uk.webp" alt="Сторінка дизайну у світлій темі"></td>
+    <td width="50%"><img width="100%" src="assets/readme/page-transparency-uk.webp" alt="Сторінка прозорості з рівнем для кожної панелі"></td>
+  </tr>
+</table>
 
 ## Встановлення
 

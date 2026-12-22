@@ -32,6 +32,8 @@ GroupButton {
     property var mainAction: toggleModel?.mainAction ?? null
     altAction: toggleModel?.hasMenu ? (() => root.openMenu()) : (toggleModel?.altAction ?? null)
 
+    property bool bodyOpensMenu: true // Expanded: the body opens the menu and only the icon toggles
+
     // Edit mode state
     property bool editMode: false
 
@@ -76,7 +78,7 @@ GroupButton {
         expandedSize ? ((root.toggled) ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer3) : colText
 
     onClicked: {
-        if (root.expandedSize && root.altAction) root.altAction();
+        if (root.expandedSize && root.altAction && root.bodyOpensMenu) root.altAction();
         else root.mainAction();
     }
 

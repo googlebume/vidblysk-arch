@@ -48,6 +48,13 @@ ApplicationWindow {
             component: "modules/settings/VpnConfig.qml"
         },
         {
+            id: "github",
+            name: "GitHub",
+            icon: "switch_account",
+            tile: "graphite",
+            component: "modules/settings/GitHubConfig.qml"
+        },
+        {
             id: "sound",
             name: "Звук",
             icon: "volume_up",

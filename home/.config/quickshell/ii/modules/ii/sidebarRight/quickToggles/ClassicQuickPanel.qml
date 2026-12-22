@@ -35,5 +35,8 @@ AbstractQuickPanel {
         IdleInhibitor {}
         EasyEffectsToggle {}
         CloudflareWarp {}
+        GitHubAccount {
+            onOpenMenu: root.openGitHubDialog()
+        }
     }
 }

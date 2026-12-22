@@ -35,6 +35,7 @@ flatpak
 fzf
 gamescope
 git
+github-cli
 github-desktop-bin
 go
 google-chrome

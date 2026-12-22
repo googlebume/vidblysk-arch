@@ -41,7 +41,7 @@ for p in "${DCONF_PATHS[@]}"; do echo "# $p"; dconf dump "$p"; done > system/dco
 
 echo "Програми"
 pacman -Qqe | grep -v '^illogical-impulse-' > packages/packages.txt
-printf '%s\n' tela-circle-icon-theme-all bibata-cursor-theme noto-fonts-cjk jq rsync uv >> packages/packages.txt
+printf '%s\n' tela-circle-icon-theme-all bibata-cursor-theme noto-fonts-cjk jq rsync uv github-cli >> packages/packages.txt
 sort -u -o packages/packages.txt packages/packages.txt
 if command -v flatpak >/dev/null; then flatpak list --app --columns=application | sort -u > packages/flatpak.txt; fi
 if command -v code >/dev/null; then code --list-extensions 2>/dev/null | sort -u > packages/vscode.txt; fi

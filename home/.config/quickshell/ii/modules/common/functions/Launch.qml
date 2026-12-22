@@ -1,0 +1,29 @@
+pragma Singleton
+import Quickshell
+
+/**
+ * Starts apps from the shell. The shell itself runs with QT_QPA_PLATFORMTHEME=qt6ct (see ~/.config/hypr/custom/bin/qs),
+ * and apps that inherit it lose the KDE colors. Keybinds start apps with "kde", so the result is the same either way.
+ */
+Singleton {
+    id: root
+    // null removes a variable: shell.qml sets these for itself, and KDE pages would lose their controls with them
+    readonly property var environment: ({
+        QT_QPA_PLATFORMTHEME: "kde", QT_QUICK_CONTROLS_STYLE: null, QT_QUICK_FLICKABLE_WHEEL_DECELERATION: null
+    })
+
+    function command(args: var, workingDirectory: string): void {
+        const context = { command: args, environment: root.environment };
+        if (workingDirectory) context.workingDirectory = workingDirectory;
+        Quickshell.execDetached(context);
+    }
+    function shell(line: string): void {
+        root.command(["bash", "-c", line], "");
+    }
+    function open(url: string): void { // Instead of Qt.openUrlExternally, which passes the shell's own environment on
+        root.command(["xdg-open", url], "");
+    }
+    function entry(desktopEntry: var): void { // A desktop entry or one of its actions
+        if (desktopEntry) root.command(desktopEntry.command, desktopEntry.workingDirectory ?? "");
+    }
+}

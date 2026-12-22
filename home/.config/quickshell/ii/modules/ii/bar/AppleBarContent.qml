@@ -1,0 +1,397 @@
+pragma ComponentBehavior: Bound
+import qs
+import qs.services
+import qs.modules.common
+import qs.modules.common.functions
+import qs.modules.common.widgets
+import qs.modules.ii.bar.weather
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Hyprland
+import Quickshell.Services.Mpris
+import Quickshell.Wayland
+
+/**
+ * macOS menu bar: app name on the left, workspaces in the middle, status items and the clock on the right.
+ */
+Item {
+    id: root
+    readonly property var screen: root.QsWindow.window?.screen
+    readonly property bool compact: (screen?.width ?? 1920) <= Appearance.sizes.barShortenScreenWidthThreshold
+
+    component StatusIcon: MaterialSymbol {
+        Layout.alignment: Qt.AlignVCenter
+        iconSize: Appearance.font.pixelSize.larger
+        color: MenuBar.ink
+        style: MenuBar.textStyle
+        styleColor: MenuBar.textShadow
+    }
+
+    component BarText: StyledText {
+        Layout.alignment: Qt.AlignVCenter
+        color: MenuBar.ink
+        font.pixelSize: Appearance.font.pixelSize.small
+        style: MenuBar.textStyle
+        styleColor: MenuBar.textShadow
+        elide: Text.ElideRight
+    }
+
+    component MenuBarItem: RippleButton { // Highlighted while its panel is open
+        Layout.fillHeight: true
+        Layout.topMargin: 4
+        Layout.bottomMargin: 4
+        horizontalPadding: 8
+        verticalPadding: 0
+        implicitWidth: contentItem.implicitWidth + horizontalPadding * 2
+        buttonRadius: height / 2
+        colBackgroundHover: ColorUtils.transparentize(MenuBar.ink, 0.88)
+        colRipple: ColorUtils.transparentize(MenuBar.ink, 0.8)
+        colBackgroundToggled: ColorUtils.transparentize(MenuBar.ink, 0.82)
+        colBackgroundToggledHover: colBackgroundToggled
+        colRippleToggled: colBackgroundToggled
+    }
+
+    component ResourceValue: RowLayout {
+        id: resourceValue
+        required property string icon
+        required property real value
+        required property int threshold
+        readonly property bool warning: value * 100 >= threshold
+        property bool enabledInOptions: true
+        readonly property bool shown: enabledInOptions && (Appearance.appleOptions.menuBarResources || warning)
+        visible: shown
+        spacing: 2
+        StatusIcon {
+            text: resourceValue.warning ? "warning" : resourceValue.icon
+            fill: resourceValue.warning ? 1 : 0
+            iconSize: Appearance.font.pixelSize.normal
+            color: resourceValue.warning ? Appearance.colors.colError : MenuBar.ink
+        }
+        BarText {
+            Layout.preferredWidth: 20
+            text: Math.round(resourceValue.value * 100)
+            font.pixelSize: Appearance.font.pixelSize.smallie
+        }
+    }
+
+    Rectangle { // Background
+        width: parent.width
+        height: MenuBar.clear ? parent.height * 1.4 : parent.height // The shade fades out below the bar, without an edge
+        y: Config.options.bar.bottom ? parent.height - height : 0
+        color: MenuBar.style === "glass" ? Appearance.colors.colLayer0 : "transparent"
+        gradient: MenuBar.style === "glass" ? null : MenuBar.clear ? shade : scrim
+        visible: !MenuBar.clear || MenuBar.shade > 0
+        Gradient { // Keeps text readable over any wallpaper
+            id: scrim
+            GradientStop { position: 0; color: ColorUtils.applyAlpha(Appearance.colors.colLayer0Base, 0.62) }
+            GradientStop { position: 1; color: ColorUtils.applyAlpha(Appearance.colors.colLayer0Base, 0.36) }
+        }
+        Gradient {
+            id: shade
+            readonly property bool flipped: Config.options.bar.bottom
+            GradientStop { position: shade.flipped ? 1 : 0; color: ColorUtils.applyAlpha(MenuBar.shadeColor, MenuBar.shade) }
+            GradientStop { position: shade.flipped ? 0.42 : 0.58; color: ColorUtils.applyAlpha(MenuBar.shadeColor, MenuBar.shade) }
+            GradientStop { position: shade.flipped ? 0 : 1; color: ColorUtils.applyAlpha(MenuBar.shadeColor, 0) }
+        }
+    }
+
+    FocusedScrollMouseArea { // Left | scroll to change brightness
+        id: leftArea
+        anchors {
+            left: parent.left
+            top: parent.top
+            bottom: parent.bottom
+            right: workspaces.left
+        }
+        onScrollDown: Brightness.decreaseBrightness()
+        onScrollUp: Brightness.increaseBrightness()
+        onMovedAway: GlobalStates.osdBrightnessOpen = false
+        onPressed: GlobalStates.sidebarLeftOpen = !GlobalStates.sidebarLeftOpen
+
+        RowLayout {
+            anchors {
+                fill: parent
+                leftMargin: 12
+                rightMargin: 16
+            }
+            spacing: 10
+
+            LeftSidebarButton {
+                Layout.alignment: Qt.AlignVCenter
+                buttonPadding: 3
+                colIcon: MenuBar.ink
+            }
+            BarText {
+                readonly property string appId: ToplevelManager.activeToplevel?.activated ? ToplevelManager.activeToplevel.appId : ""
+                text: appId ? (DesktopEntries.heuristicLookup(appId)?.name ?? appId.split(".").pop()) : Translation.tr("Desktop")
+                font.variableAxes: ({ "wght": 700 })
+                Layout.maximumWidth: 220
+            }
+            BarText {
+                Layout.fillWidth: true
+                visible: !root.compact
+                text: ToplevelManager.activeToplevel?.activated ? ToplevelManager.activeToplevel.title : ""
+                color: MenuBar.subtleInk
+            }
+        }
+    }
+
+    AppleWorkspaces {
+        id: workspaces
+        anchors.verticalCenter: parent.verticalCenter
+        // Centered, but gives way when the status items need the room, so the clock never gets pushed off the screen
+        x: Math.round(Math.max(0, Math.min((parent.width - width) / 2, parent.width - statusRow.implicitWidth - 24 - width)))
+    }
+
+    FocusedScrollMouseArea { // Right | scroll to change volume
+        id: rightArea
+        anchors {
+            left: workspaces.right
+            right: parent.right
+            top: parent.top
+            bottom: parent.bottom
+        }
+        onScrollDown: Audio.decrementVolume()
+        onScrollUp: Audio.incrementVolume()
+        onMovedAway: GlobalStates.osdVolumeOpen = false
+        onPressed: GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen
+
+        RowLayout {
+            id: statusRow
+            anchors {
+                right: parent.right
+                top: parent.top
+                bottom: parent.bottom
+                rightMargin: 8
+            }
+            spacing: 8
+
+            MenuBarItem { // Now playing. Middle click: play/pause, right click: next
+                id: media
+                readonly property MprisPlayer player: MprisController.activePlayer
+                visible: !root.compact && (player?.trackTitle ?? "").length > 0
+                Layout.maximumWidth: 140
+                Layout.minimumWidth: 60
+                toggled: GlobalStates.mediaControlsOpen
+                // Only the focused screen's bar reports, the player opens there
+                readonly property bool reports: visible && Hyprland.focusedMonitor?.name === root.screen?.name
+                readonly property real center: rightArea.x + statusRow.x + x + width / 2
+                onCenterChanged: if (reports) GlobalStates.mediaControlsCenter = center
+                onReportsChanged: GlobalStates.mediaControlsCenter = reports ? center : -1
+                Component.onDestruction: GlobalStates.mediaControlsCenter = -1
+                downAction: () => GlobalStates.mediaControlsOpen = !GlobalStates.mediaControlsOpen
+                middleClickAction: () => player?.togglePlaying()
+                altAction: () => player?.next()
+                contentItem: RowLayout {
+                    spacing: 4
+                    StatusIcon {
+                        text: media.player?.isPlaying ? "music_note" : "pause"
+                        iconSize: Appearance.font.pixelSize.normal
+                    }
+                    BarText {
+                        Layout.fillWidth: true
+                        text: StringUtils.cleanMusicTitle(media.player?.trackTitle) ?? ""
+                        font.pixelSize: Appearance.font.pixelSize.smallie
+                    }
+                }
+            }
+
+            Loader {
+                Layout.alignment: Qt.AlignVCenter
+                active: Config.options.bar.weather.enable
+                visible: active
+                sourceComponent: WeatherBar {
+                    colText: MenuBar.subtleInk
+                }
+            }
+
+            MenuBarItem { // System monitor
+                id: monitorButton
+                readonly property bool containsMouse: hovered
+                visible: Appearance.appleOptions.menuBarMonitor
+                Accessible.name: "Моніторинг системи"
+                onClicked: Launch.shell(Config.options.apps.taskManager)
+                contentItem: StatusIcon {
+                    text: "monitoring"
+                }
+                ResourcesPopup {
+                    hoverTarget: monitorButton
+                }
+            }
+
+            MouseArea {
+                id: resources
+                visible: !root.compact && (memoryValue.shown || swapValue.shown || cpuValue.shown)
+                Layout.fillHeight: true
+                implicitWidth: resourceRow.implicitWidth
+                hoverEnabled: !Config.options.bar.tooltips.clickToShow
+                acceptedButtons: Config.options.bar.tooltips.clickToShow ? Qt.LeftButton : Qt.NoButton
+                RowLayout {
+                    id: resourceRow
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 4
+                    ResourceValue {
+                        id: memoryValue
+                        icon: "memory"
+                        value: ResourceUsage.memoryUsedPercentage
+                        threshold: Config.options.bar.resources.memoryWarningThreshold
+                    }
+                    ResourceValue {
+                        id: swapValue
+                        enabledInOptions: Config.options.bar.resources.alwaysShowSwap && value > 0
+                        icon: "swap_horiz"
+                        value: ResourceUsage.swapUsedPercentage
+                        threshold: Config.options.bar.resources.swapWarningThreshold
+                    }
+                    ResourceValue {
+                        id: cpuValue
+                        enabledInOptions: Config.options.bar.resources.alwaysShowCpu
+                        icon: "speed"
+                        value: ResourceUsage.cpuUsage
+                        threshold: Config.options.bar.resources.cpuWarningThreshold
+                    }
+                }
+                ResourcesPopup {
+                    hoverTarget: resources
+                }
+            }
+
+            SysTray {
+                readonly property bool inBar: Appearance.appleOptions.menuBarTray
+                readonly property int maxInBar: 5 // The rest goes behind the arrow
+                // The menu bar has its own network and Bluetooth icons
+                readonly property list<var> apps: [...TrayService.pinnedItems, ...TrayService.unpinnedItems].filter(i => !["nm-applet", "blueman"].includes(i.id))
+                visible: !root.compact && apps.length > 0
+                Layout.fillHeight: true
+                showSeparator: false
+                colTint: ColorUtils.transparentize(MenuBar.ink, MenuBar.clear ? 0.45 : 0.9)
+                colIcon: MenuBar.clear ? MenuBar.ink : Appearance.colors.colOnLayer2
+                pinnedItems: inBar ? apps.slice(0, maxInBar) : []
+                unpinnedItems: inBar ? apps.slice(maxInBar) : apps
+                invertSide: Config.options.bar.bottom
+            }
+
+            UtilButtons {
+                colIcon: MenuBar.clear ? MenuBar.ink : Appearance.colors.colOnLayer2
+                visible: Appearance.appleOptions.menuBarTools && Config.options.bar.verbose && !root.compact
+                Layout.alignment: Qt.AlignVCenter
+            }
+
+            MouseArea { // Battery
+                id: battery
+                visible: Battery.available
+                Layout.fillHeight: true
+                implicitWidth: batteryRow.implicitWidth
+                hoverEnabled: !Config.options.bar.tooltips.clickToShow
+                acceptedButtons: Config.options.bar.tooltips.clickToShow ? Qt.LeftButton : Qt.NoButton
+                readonly property bool low: Battery.percentage <= Config.options.battery.low / 100 && !Battery.isCharging
+                readonly property color fillColor: low ? Appearance.colors.colError : Battery.isCharging ? Appearance.m3colors.m3success : MenuBar.ink
+                RowLayout {
+                    id: batteryRow
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 4
+                    BarText {
+                        text: `${Math.round(Battery.percentage * 100)}%`
+                        font.pixelSize: Appearance.font.pixelSize.smallie
+                    }
+                    Item {
+                        Layout.alignment: Qt.AlignVCenter
+                        implicitWidth: 27
+                        implicitHeight: 13
+                        Rectangle {
+                            id: batteryBody
+                            width: 24
+                            height: parent.height
+                            radius: 4
+                            color: "transparent"
+                            border.width: 1
+                            border.color: ColorUtils.transparentize(MenuBar.ink, 0.45)
+                            Rectangle {
+                                x: 2
+                                y: 2
+                                width: Math.max(2, (parent.width - 4) * Battery.percentage)
+                                height: parent.height - 4
+                                radius: 2
+                                color: battery.fillColor
+                            }
+                        }
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            x: 25
+                            width: 2
+                            height: 5
+                            radius: 1
+                            color: batteryBody.border.color
+                        }
+                        MaterialSymbol {
+                            visible: Battery.isCharging
+                            anchors.centerIn: batteryBody
+                            text: "bolt"
+                            fill: 1
+                            iconSize: 14
+                            style: Text.Outline
+                            styleColor: MenuBar.clear ? MenuBar.shadeColor : Appearance.colors.colLayer0Base
+                            color: MenuBar.ink
+                        }
+                    }
+                }
+                BatteryPopup {
+                    hoverTarget: battery
+                }
+            }
+
+            MenuBarItem { // Control Center
+                toggled: GlobalStates.sidebarRightOpen
+                downAction: () => GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen
+                contentItem: RowLayout {
+                    spacing: 10
+                    StatusIcon {
+                        visible: Audio.sink?.audio?.muted ?? false
+                        text: "volume_off"
+                    }
+                    StatusIcon {
+                        visible: Audio.source?.audio?.muted ?? false
+                        text: "mic_off"
+                    }
+                    HyprlandXkbIndicator {
+                        Layout.alignment: Qt.AlignVCenter
+                        color: MenuBar.ink
+                    }
+                    StatusIcon {
+                        text: Network.materialSymbol
+                    }
+                    StatusIcon {
+                        visible: BluetoothStatus.enabled
+                        text: BluetoothStatus.connected ? "bluetooth_connected" : "bluetooth"
+                    }
+                    StatusIcon {
+                        visible: Notifications.silent || Notifications.unread > 0
+                        text: Notifications.silent ? "notifications_paused" : "notifications_unread"
+                    }
+                    StatusIcon {
+                        text: "toggle_on"
+                    }
+                }
+            }
+
+            MouseArea { // Clock
+                id: clock
+                Layout.fillHeight: true
+                Layout.rightMargin: 8
+                implicitWidth: clockText.implicitWidth
+                hoverEnabled: !Config.options.bar.tooltips.clickToShow
+                onPressed: GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen
+                BarText {
+                    id: clockText
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: Config.options.bar.verbose ? `${DateTime.longDate}  ${DateTime.time}` : DateTime.time
+                    font.variableAxes: ({ "wght": 550 })
+                }
+                ClockWidgetPopup {
+                    hoverTarget: clock
+                }
+            }
+        }
+    }
+}

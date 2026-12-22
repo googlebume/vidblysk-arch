@@ -1,0 +1,13 @@
+[Unit]
+Description=Reconnect the 06CB:CEFE touchpad if it is missing
+# After=*.target of sleep means "after resume"; one unit covers boot and wake-up.
+After=multi-user.target suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/touchpad-recover.sh
+# generous: a kill between unbind and bind would leave the controller detached
+TimeoutStartSec=180
+
+[Install]
+WantedBy=multi-user.target suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target

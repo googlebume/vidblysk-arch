@@ -108,8 +108,8 @@ def bars(points, w, color, alpha=1):  # Separate paths, otherwise evenodd cuts a
     return [(line([a, b], w), color, alpha) for a, b in zip(points, points[1:])]
 
 
-def svg(p, dark, window_alpha, clear=False):
-    """clear: for file windows, where text fields are glass too."""
+def svg(p, dark, window_alpha, clear=False, own_buttons=False):
+    """clear: for file windows, where text fields are glass too. own_buttons: qtstyle/ draws tool buttons itself."""
     s, ink = Svg(), "#ffffff" if dark else "#000000"
     text, accent, on = p["onSurface"], p["primary"], p["onPrimary"]
     raised = p["surfaceContainerHigh"] if dark else "#ffffff"
@@ -119,7 +119,9 @@ def svg(p, dark, window_alpha, clear=False):
     # Buttons and combo boxes: glass capsules with a rim
     glass = lambda d, l: ("#ffffff", d if dark else l)
     rim = dict(border=tint(.1, .1), line=.4, shine=.4 if dark else .95)
-    for name in ("button", "tbutton", "combo"):
+    if own_buttons:
+        s.frame(" ".join(f"tbutton-{state}" for state in ("normal", "focused", "pressed", "toggled", "toggled-inactive")), 8)
+    for name in ("button", "combo") if own_buttons else ("button", "tbutton", "combo"):
         s.frame(f"{name}-normal", 8, glass(.1, .6), **rim)
         s.frame(f"{name}-focused", 8, glass(.17, .95), **rim)
         s.frame(f"{name}-pressed", 8, tint(.27, .18), **rim)

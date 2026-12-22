@@ -82,6 +82,9 @@ install_files() {
         done
     else problems+=("шрифти й теми GTK: увійдіть у сеанс і запустіть ./install.sh --files ще раз"); fi
 
+    # Кнопки й повзунки Qt-програм. Без цього модуля їх малює Kvantum
+    if command -v cmake >/dev/null; then bash ~/.config/quickshell/ii/qtstyle/build.sh || problems+=("стиль Qt-програм"); fi
+
     local venv=$HOME/.local/state/quickshell/.venv
     if command -v uv >/dev/null && [ ! -d "$venv" ]; then
         { uv venv --prompt .venv "$venv" -p 3.12 && VIRTUAL_ENV=$venv uv pip install -r packages/python-requirements.txt; } || problems+=("Python-середовище оболонки")

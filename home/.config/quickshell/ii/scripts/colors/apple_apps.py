@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Gives Qt/KDE and GTK apps the look of the shell. Run by shell.qml with one JSON argument:
-{"dark": bool, "font": str, "accent": str, "glass": str, "palette": {m3 role: "#rrggbb"}}"""
+{"dark": bool, "font": str, "accent": str, "glass": str, "specular": bool, "contrast": bool, "motion": bool,
+"palette": {m3 role: "#rrggbb"}}"""
 import configparser, fcntl, hashlib, json, os, re, select, subprocess, sys
 from pathlib import Path
 
@@ -24,6 +25,9 @@ DOLPHIN_TOOLBAR = ["go_back", "go_forward", "-", "url_navigators", "-", "icons",
 DOLPHIN_PANELS = "AAAA/wAAAAD9AAAAAwAAAAAAAAC0AAAEJ/wCAAAAAvsAAAAWAGYAbwBsAGQAZQByAHMARABvAGMAawAAAAAsAAACAAAAAEQA////+wAAABQAcABsAGEAYwBlAHMARABvAGMAawEAAAIzAAACIAAAAFAA////AAAAAQAAALQAAAQn/AIAAAAB+wAAABAAaQBuAGYAbwBEAG8AYwBrAAAAACwAAAQnAAABBQD///8AAAADAAAHdAAAACr8AQAAAAH7AAAAGAB0AGUAcgBtAGkAbgBhAGwARABvAGMAawAAAAAAAAAHdAAAAooAB///AAAF/gAABCcAAAAEAAAABAAAAAgAAAAI/AAAAAEAAAACAAAAAQAAABYAbQBhAGkAbgBUAG8AbwBsAEIAYQByAQAAAAD/////AAAAAAAAAAA="
 IFACE = "org.gnome.desktop.interface"
 
+
+STYLE = STATE.with_name("apple_style.json")  # Read by qtstyle/appleglass.cpp
+PLUGINS = HOME / ".local/lib/qt6/plugins"  # Where qtstyle/build.sh installs it
 
 GLASS_APPS = "dolphin,kdialog,xdg-desktop-portal-kde"  # Their lists are glass as well
 
@@ -269,11 +273,13 @@ def apply(o, state):
     icons = "breeze-plus-dark" if dark else "breeze-plus"
     glass = {"solid": 1, "clear": .6}.get(o["glass"], .78)
     tela = {"wallpaper": "grey", "graphite": "grey", "red": "pink", "orange": "yellow"}.get(o["accent"], o["accent"])
+    # Apps load the style only if they know where it is. This script and they get the environment from the same place
+    own = (PLUGINS / "styles/appleglass.so").exists() and str(PLUGINS) in env("QT_PLUGIN_PATH", "").split(":")
     values = {
         ("kdeglobals", "General", "font"): kfont(10), ("kdeglobals", "General", "menuFont"): kfont(10),
         ("kdeglobals", "General", "toolBarFont"): kfont(10), ("kdeglobals", "General", "smallestReadableFont"): kfont(9),
         ("kdeglobals", "WM", "activeFont"): kfont(10, 600),
-        ("kdeglobals", "Icons", "Theme"): icons, ("kdeglobals", "KDE", "widgetStyle"): "kvantum-dark" if dark else "kvantum",
+        ("kdeglobals", "Icons", "Theme"): icons, ("kdeglobals", "KDE", "widgetStyle"): "AppleGlass" if own else "kvantum-dark" if dark else "kvantum",
         ("kdeglobals", "KFileDialog Settings", "Places Icons Auto-resize"): "false",
         ("kdeglobals", "KFileDialog Settings", "Places Icons Static Size"): "22",
         ("Kvantum/kvantum.kvconfig", "General", "theme"): "Apple",
@@ -299,7 +305,7 @@ def apply(o, state):
         gsettings["icon-theme"] = f"Tela-circle-{tela}"
 
     source = Path(__file__).read_text() + Path(apple_kvantum.__file__).read_text()
-    key = hashlib.sha1((json.dumps(o, sort_keys=True) + source).encode()).hexdigest()
+    key = hashlib.sha1((json.dumps(o, sort_keys=True) + str(own) + source).encode()).hexdigest()
     if state.get("applied") != key:
         # plasma-apply-colorscheme ignores a scheme with the current name, so two names take turns
         base = "AppleDark" if dark else "AppleLight"
@@ -310,8 +316,12 @@ def apply(o, state):
         file_apps = kvantum.replace("Apple", "AppleGlass")
         for path, clear in ((f"Apple/{kvantum}", False), (f"{file_apps}/{file_apps}", True)):
             path = CONFIG / "Kvantum" / path
-            write(path.with_suffix(".svg"), apple_kvantum.svg(p, dark, glass, clear))
+            write(path.with_suffix(".svg"), apple_kvantum.svg(p, dark, glass, clear, own))
             write(path.with_suffix(".kvconfig"), apple_kvantum.kvconfig(p, dark, clear))
+        write(STYLE, json.dumps({
+            "dark": dark, "specular": o.get("specular", True), "contrast": o.get("contrast", False), "motion": o.get("motion", True),
+            "accent": p["primary"], "onAccent": p["onPrimary"], "ink": p["onSurface"], "window": p["background"], "outline": p["outline"],
+        }))
         set_ini(values)
         run("plasma-apply-colorscheme", name)
         # Open windows and the file dialog service load the other style. 2 is KGlobalSettings::StyleChanged

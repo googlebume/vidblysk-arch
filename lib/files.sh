@@ -1,7 +1,7 @@
 # Що входить до репозиторію. Шляхи відносно $HOME. Лише явний список: у ~/.config є токени (spotify, gh, браузери).
 HOME_FILES=(
   # Оболонка, Hyprland, швидкі дії, розкладка клавіатури, змінні оточення
-  .config/hypr .config/quickshell/ii .config/illogical-impulse .config/uwsm .config/matugen
+  .config/hypr .config/quickshell/ii .config/illogical-impulse .config/uwsm .config/environment.d .config/matugen
   .config/xdg-desktop-portal .config/xdg-terminals.list .config/systemd/user
   # Вигляд програм
   .config/Kvantum .config/qt5ct .config/qt6ct .config/gtk-3.0 .config/gtk-4.0 .config/fontconfig .config/kdeglobals

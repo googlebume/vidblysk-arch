@@ -45,7 +45,8 @@ git add -A && git commit -m "Оновлення налаштувань" && git p
 |---|---|
 | Розкладка клавіатури, миша, жести | `home/.config/hypr/custom/general.lua` |
 | Швидкі дії | `home/.config/hypr/custom/keybinds.lua`, `home/.config/hypr/hyprland/keybinds.lua` |
-| Змінні оточення | `home/.config/hypr/custom/env.lua`, `home/.config/hypr/hyprland/env.lua`, `home/.config/uwsm/` |
+| Змінні оточення | `home/.config/hypr/custom/env.lua`, `home/.config/hypr/hyprland/env.lua`, `home/.config/uwsm/`, `home/.config/environment.d/` |
+| Кнопки й повзунки Qt-програм | `home/.config/quickshell/ii/qtstyle/` (після змін запустити `build.sh`) |
 | Автозапуск | `home/.config/hypr/custom/execs.lua` |
 | Скло, тіні, рух | `home/.config/hypr/custom/apple.lua` |
 | Оболонка | `home/.config/quickshell/ii/` |

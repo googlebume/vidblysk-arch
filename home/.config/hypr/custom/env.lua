@@ -8,3 +8,6 @@ if os.getenv("QS_WRAPPER_IN_PATH") == nil then
     hl.env("PATH", HOME .. "/.config/hypr/custom/bin:" .. (os.getenv("PATH") or ""))
     hl.env("QS_WRAPPER_IN_PATH", "1")
 end
+
+-- Стиль кнопок і повзунків Qt-програм: ~/.config/quickshell/ii/qtstyle
+hl.env("QT_PLUGIN_PATH", os.getenv("HOME") .. "/.local/lib/qt6/plugins")

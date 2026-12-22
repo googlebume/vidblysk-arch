@@ -52,6 +52,9 @@ ShellRoot {
         enabled: Config.ready
         function onFontChanged() { appsThemeTimer.restart(); }
         function onGlassChanged() { appsThemeTimer.restart(); }
+        function onSpecularChanged() { appsThemeTimer.restart(); }
+        function onIncreaseContrastChanged() { appsThemeTimer.restart(); }
+        function onReduceMotionChanged() { appsThemeTimer.restart(); }
     }
     Timer {
         id: appsThemeTimer
@@ -63,7 +66,8 @@ ShellRoot {
             for (const role in palette) palette[role] = Qt.color(palette[role]).toString();
             Quickshell.execDetached([Quickshell.shellPath("scripts/colors/apple_apps.py"), JSON.stringify({
                 dark: Appearance.m3colors.darkmode,
-                font: options.font, accent: options.accent, glass: options.glass, palette: palette
+                font: options.font, accent: options.accent, glass: options.glass, palette: palette,
+                specular: options.specular, contrast: options.increaseContrast, motion: !options.reduceMotion
             })]);
         }
     }

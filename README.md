@@ -22,13 +22,17 @@ One command installs the full system on a new computer.
 - The same style in KDE and GTK apps.
 - An interface in English and in Ukrainian.
 
-The icons of the Dock grow below the pointer:
+The icons of the Dock grow below the pointer, and light follows it along the edge of the glass:
 
 <img src="assets/readme/dock.webp" alt="Animation: the Dock icons grow and move apart below the pointer" width="100%">
 
-When you hold a switch or a slider, its knob becomes a glass lens:
+When you hold a switch or a slider, its knob becomes a lens. The lens bends the text and the icons near it:
 
 <img src="assets/readme/controls.webp" alt="Animation: a switch and a slider with a liquid glass knob" width="100%">
+
+When you press a button, it flows into the buttons near it, like water:
+
+<img src="assets/readme/buttons.webp" alt="Animation: a slider bends the microphone icon, a pressed button joins its neighbours" width="100%">
 
 The player opens from the menu bar:
 
@@ -97,6 +101,7 @@ To install only one part, add an option:
 
 The glass blurs the content behind it. Its edges bend that content. To change the glass, press Super+I and open the “Transparency” page.
 
+- When the knob stops, its play of light fades.
 - Liquid glass uses more of the graphics processor than blur. If you set “Liquid glass” to off, only the blur stays.
 - The “Increase contrast” setting stops the liquid glass.
 - After you change “Liquid glass”, start the open KDE and GTK apps again.

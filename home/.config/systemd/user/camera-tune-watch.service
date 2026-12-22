@@ -1,0 +1,10 @@
+[Unit]
+Description=Повертає налаштування вебкамери після того, як Chrome їх скидає
+
+[Service]
+ExecStart=%h/.local/bin/camera-tune-watch
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

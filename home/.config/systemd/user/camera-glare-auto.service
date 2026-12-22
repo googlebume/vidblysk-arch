@@ -1,0 +1,11 @@
+[Unit]
+Description=Авто-режим захисту від засвітів для вебкамери (підбирає силу під час дзвінка)
+After=pipewire.service wireplumber.service
+
+[Service]
+ExecStart=%h/.local/bin/camera-glare-auto
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

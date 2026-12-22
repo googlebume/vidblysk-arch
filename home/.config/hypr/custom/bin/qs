@@ -1,0 +1,27 @@
+#!/bin/sh
+# Workaround for a Quickshell crash-restart bug.
+# After a crash Quickshell relaunches itself (via /usr/bin/quickshell) with
+# __QUICKSHELL_CRASH_* variables but never unsets them, so every `qs ...`
+# spawned from the shell (e.g. the bar's screenshot button running
+# `qs -p ... ipc call region screenshot`) "restores" the crash and starts
+# a duplicate shell instance (extra bars) instead of making the IPC call.
+# Crash relaunch itself does not go through PATH, so it is not affected.
+unset __QUICKSHELL_CRASH_INFO_FD __QUICKSHELL_CRASH_DUMP_PID __QUICKSHELL_CRASH_SIGNAL \
+      __QUICKSHELL_CRASH_DUMP_FD __QUICKSHELL_CRASH_LOG_FD
+# Avoid the KDE icon engine that segfaults when system tray icons are loaded.
+export QT_QPA_PLATFORMTHEME=qt6ct
+
+# Lag fix: the shell itself (`qs -c <config>`, not ipc calls or `qs -p`) runs in
+# its own systemd scope with a high CPU weight and memory protection. Otherwise
+# it shares one cgroup with Chrome, VS Code and Telegram started from Hyprland
+# binds and gets an equal slice of CPU when the system is busy or just booting,
+# so the bar stutters. QS_PRIORITY_SCOPE guards against nesting.
+if [ "$1" = "-c" ] && [ $# -eq 2 ] && [ -z "$QS_PRIORITY_SCOPE" ] \
+   && command -v systemd-run >/dev/null 2>&1; then
+    export QS_PRIORITY_SCOPE=1
+    exec systemd-run --user --scope --quiet --collect \
+        --slice=session.slice --unit="quickshell-$2-$$" \
+        -p CPUWeight=1000 -p MemoryLow=1G \
+        /usr/bin/qs "$@"
+fi
+exec /usr/bin/qs "$@"

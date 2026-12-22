@@ -25,6 +25,9 @@ DOLPHIN_PANELS = "AAAA/wAAAAD9AAAAAwAAAAAAAAC0AAAEJ/wCAAAAAvsAAAAWAGYAbwBsAGQAZQ
 IFACE = "org.gnome.desktop.interface"
 
 
+GLASS_APPS = "dolphin,kdialog,xdg-desktop-portal-kde"  # Their lists are glass as well
+
+
 def run(*cmd):
     return subprocess.run(cmd, capture_output=True, text=True).stdout.strip()
 
@@ -274,6 +277,9 @@ def apply(o, state):
         ("kdeglobals", "KFileDialog Settings", "Places Icons Auto-resize"): "false",
         ("kdeglobals", "KFileDialog Settings", "Places Icons Static Size"): "22",
         ("Kvantum/kvantum.kvconfig", "General", "theme"): "Apple",
+        # Unlike the main theme, here Kvantum doesn't pick the dark variant itself
+        ("Kvantum/kvantum.kvconfig", "Applications", "AppleGlass"): GLASS_APPS if glass < 1 and not dark else None,
+        ("Kvantum/kvantum.kvconfig", "Applications", "AppleGlassDark"): GLASS_APPS if glass < 1 and dark else None,
         ("dolphinrc", "General", "ShowStatusBar"): "Small",
         ("darklyrc", "Common", "CornerRadius"): "8",
         ("darklyrc", "Style", "TabDrawHighlight"): "false",
@@ -301,8 +307,11 @@ def apply(o, state):
         write(DATA / "color-schemes" / f"{name}.colors", kde_scheme(name, p, dark))
         write(CONFIG / "qt6ct/colors/apple.conf", qt6ct_palette(p, dark))
         kvantum = "AppleDark" if dark else "Apple"  # The names that the styles kvantum-dark and kvantum look for
-        write(CONFIG / f"Kvantum/Apple/{kvantum}.svg", apple_kvantum.svg(p, dark, glass))
-        write(CONFIG / f"Kvantum/Apple/{kvantum}.kvconfig", apple_kvantum.kvconfig(p, dark))
+        file_apps = kvantum.replace("Apple", "AppleGlass")
+        for path, clear in ((f"Apple/{kvantum}", False), (f"{file_apps}/{file_apps}", True)):
+            path = CONFIG / "Kvantum" / path
+            write(path.with_suffix(".svg"), apple_kvantum.svg(p, dark, glass, clear))
+            write(path.with_suffix(".kvconfig"), apple_kvantum.kvconfig(p, dark, clear))
         set_ini(values)
         run("plasma-apply-colorscheme", name)
         # Open windows and the file dialog service load the other style. 2 is KGlobalSettings::StyleChanged

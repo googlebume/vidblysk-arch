@@ -1,6 +1,7 @@
 """Draws the Kvantum theme of the Apple mode: the shell's controls for Qt apps.
 Kvantum stretches the pieces of a capsule 2-3 times, so its rim is drawn that much thinner."""
 
+SHINE = {"topleft": 1, "top": .95, "topright": .7, "left": .6, "right": .35, "bottomleft": .4, "bottom": .5, "bottomright": .5}
 SIDES = ("topleft", "top", "topright", "left", "", "right", "bottomleft", "bottom", "bottomright")
 
 
@@ -15,7 +16,7 @@ class Svg:
         self.parts.append(f'<g id="{name}" transform="translate({x},0)"><path d="M0 0H{width}V{height}H0Z" fill="#000" '
                           f'fill-opacity="0"/>{paths}</g>')
 
-    def frame(self, names, size, fill=None, border=None, inset=0, line=1, interior=True):
+    def frame(self, names, size, fill=None, border=None, inset=0, line=1, interior=True, shine=0):
         """Nine pieces of a rounded rectangle. size: the frame.* value, which is also the radius plus the inset."""
         def shape(i, full, r):
             """Rounded rectangle cut to the piece at column cx, row cy."""
@@ -41,6 +42,7 @@ class Svg:
                     outer, inner = corner(inset, r, fx, fy), corner(inset + line, max(r - line, .01), fx, fy)
                     w = h = size
                     edge = outer + inner
+                    light = inner + corner(inset + line * 2.2, max(r - line * 2.2, .01), fx, fy)
                 elif side in ("top", "bottom", "left", "right"):
                     a, b, c = inset, inset + line, size
                     if side in ("bottom", "right"):
@@ -48,9 +50,11 @@ class Svg:
                     if side in ("top", "bottom"):
                         w, h = 10, size
                         outer, inner, edge = f"M0 {a}H10V{c}H0Z", f"M0 {b}H10V{c}H0Z", f"M0 {a}H10V{b}H0Z"
+                        light = f"M0 {b}H10V{b + (b - a) * 1.2}H0Z"
                     else:
                         w, h = size, 10
                         outer, inner, edge = f"M{a} 0H{c}V10H{a}Z", f"M{b} 0H{c}V10H{b}Z", f"M{a} 0H{b}V10H{a}Z"
+                        light = f"M{b} 0H{b + (b - a) * 1.2}V10H{b}Z"
                 else:
                     w = h = 10
                     outer = inner = "M0 0H10V10H0Z"
@@ -59,6 +63,8 @@ class Svg:
                     body.append((inner if border else outer, *fill))
                 if border and edge:
                     body.append((edge, *border))
+                if shine and edge:  # Lit from the top left, as in glassRim.frag
+                    body.append((light, "#ffffff", round(shine * SHINE[side], 3)))
                 self.add(f"{name}-{side}" if side else name, w, h, body)
 
     def icon(self, names, body, size=16):
@@ -102,7 +108,8 @@ def bars(points, w, color, alpha=1):  # Separate paths, otherwise evenodd cuts a
     return [(line([a, b], w), color, alpha) for a, b in zip(points, points[1:])]
 
 
-def svg(p, dark, window_alpha):
+def svg(p, dark, window_alpha, clear=False):
+    """clear: for file windows, where text fields are glass too."""
     s, ink = Svg(), "#ffffff" if dark else "#000000"
     text, accent, on = p["onSurface"], p["primary"], p["onPrimary"]
     raised = p["surfaceContainerHigh"] if dark else "#ffffff"
@@ -111,7 +118,7 @@ def svg(p, dark, window_alpha):
 
     # Buttons and combo boxes: glass capsules with a rim
     glass = lambda d, l: ("#ffffff", d if dark else l)
-    rim = dict(border=tint(.16, .13), line=.4)
+    rim = dict(border=tint(.1, .1), line=.4, shine=.4 if dark else .95)
     for name in ("button", "tbutton", "combo"):
         s.frame(f"{name}-normal", 8, glass(.1, .6), **rim)
         s.frame(f"{name}-focused", 8, glass(.17, .95), **rim)
@@ -129,7 +136,7 @@ def svg(p, dark, window_alpha):
 
     # Text fields
     for name in ("lineedit", "tlineedit"):
-        s.frame(f"{name}-normal", 7, tint(.07, 0) if dark else ("#ffffff", 1), hairline)
+        s.frame(f"{name}-normal", 7, tint(.07, 0) if dark else ("#ffffff", .55 if clear else 1), hairline, shine=(.25 if dark else .9) * clear)
         s.frame(f"{name}-focused", 7, tint(.07, 0) if dark else ("#ffffff", 1), (accent, .75), line=2)
 
     # Tabs: segmented control
@@ -211,13 +218,14 @@ def svg(p, dark, window_alpha):
     return s.text()
 
 
-def kvconfig(p, dark):
+def kvconfig(p, dark, clear=False):
     text, dim, accent, on = p["onSurface"], p["outline"], p["primary"], p["onPrimary"]
     raised = p["surfaceContainerHigh"] if dark else "#ffffff"
     view = "#1a1a1c" if dark else "#ffffff"
+    base, alt = (view + ("59" if dark else "73"), "#ffffff0a" if dark else "#0000000a") if clear else (view, "#202022" if dark else "#f6f6f7")
     colors = {
-        "window": p["background"], "inactive.window": p["background"], "base": view, "inactive.base": view,
-        "alt.base": "#202022" if dark else "#f6f6f7", "button": raised, "light": p["surfaceContainerHighest"],
+        "window": p["background"], "inactive.window": p["background"], "base": base, "inactive.base": base,
+        "alt.base": alt, "button": raised, "light": p["surfaceContainerHighest"],
         "mid.light": p["surfaceContainerHighest"], "dark": "#101011" if dark else "#c8c8cc", "mid": p["surfaceContainer"],
         "highlight": mix(accent, view, .45 if dark else .28), "inactive.highlight": p["surfaceContainerHighest"], "tooltip.base": raised,
         "text": text, "window.text": text, "button.text": text, "tooltip.text": text, "disabled.text": dim,
@@ -275,7 +283,7 @@ blurring=false
 popup_blurring=false
 opaque=vlc,smplayer,kdenlive,digikam,VirtualBox,VirtualBoxVM,obs,krita,cmake-gui,designer6,assistant6,linguist6,qdbusviewer6,qv4l2,qvidcap
 inline_spin_indicators=true
-combo_as_lineedit=false
+combo_as_lineedit=true
 combo_menu=true
 remove_extra_frames=true
 layout_spacing=6

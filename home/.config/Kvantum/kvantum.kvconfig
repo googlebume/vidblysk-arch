@@ -1,2 +1,5 @@
+[Applications]
+AppleGlass=dolphin,kdialog,xdg-desktop-portal-kde
+
 [General]
 theme=Apple

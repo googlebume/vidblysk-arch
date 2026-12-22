@@ -18,7 +18,7 @@ ColumnLayout {
     Layout.fillWidth: true
     Layout.leftMargin: 8
     Layout.rightMargin: 8
-    spacing: 8
+    spacing: 0
 
     RowLayout {
         spacing: 10
@@ -62,7 +62,8 @@ ColumnLayout {
     }
     ColumnLayout {
         id: belowColumn
-        visible: visibleChildren.length > 0
+        // Not hidden while empty: children of a hidden item never count as visible, so it would stay hidden
+        Layout.topMargin: implicitHeight > 0 ? 8 : 0
         Layout.fillWidth: true
         Layout.leftMargin: 38
         spacing: 8

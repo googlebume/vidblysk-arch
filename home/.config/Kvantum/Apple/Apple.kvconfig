@@ -107,12 +107,13 @@ min.height=+0.4font
 
 [PanelButtonTool]
 inherits=PanelButtonCommand
-
-[ToolbarButton]
-inherits=PanelButtonCommand
 frame.element=tbutton
 interior.element=tbutton
 indicator.element=tarrow
+text.toggle.color=#1d1d1f
+
+[ToolbarButton]
+inherits=PanelButtonTool
 text.margin.top=3
 text.margin.bottom=3
 text.margin.left=3

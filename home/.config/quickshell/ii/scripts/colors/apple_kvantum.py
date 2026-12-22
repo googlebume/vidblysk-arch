@@ -1,5 +1,5 @@
 """Draws the Kvantum theme of the Apple mode: the shell's controls for Qt apps.
-No strokes and no borders on capsules, because Kvantum stretches the corner pieces of a frame."""
+Kvantum stretches the pieces of a capsule 2-3 times, so its rim is drawn that much thinner."""
 
 SIDES = ("topleft", "top", "topright", "left", "", "right", "bottomleft", "bottom", "bottomright")
 
@@ -109,13 +109,16 @@ def svg(p, dark, window_alpha):
     tint = lambda d, l: (ink, d if dark else l)
     hairline = tint(.14, .12)
 
-    # Buttons and combo boxes: capsules
+    # Buttons and combo boxes: glass capsules with a rim
+    glass = lambda d, l: ("#ffffff", d if dark else l)
+    rim = dict(border=tint(.16, .13), line=.4)
     for name in ("button", "tbutton", "combo"):
-        s.frame(f"{name}-normal", 8, tint(.12, .07))
-        s.frame(f"{name}-focused", 8, tint(.18, .11))
-        s.frame(f"{name}-pressed", 8, tint(.27, .18))
-        s.frame(f"{name}-toggled", 8, (accent, 1))
-        s.frame(f"{name}-toggled-inactive", 8, tint(.27, .18))
+        s.frame(f"{name}-normal", 8, glass(.1, .6), **rim)
+        s.frame(f"{name}-focused", 8, glass(.17, .95), **rim)
+        s.frame(f"{name}-pressed", 8, tint(.27, .18), **rim)
+        # Toolbar buttons share one capsule, where a solid blue segment would have square corners
+        s.frame(f"{name}-toggled", 8, (accent, 1 if name != "tbutton" else .5 if dark else .28), **rim)
+        s.frame(f"{name}-toggled-inactive", 8, tint(.27, .18), **rim)
     # Kvantum writes on a default button with the normal text color, so solid blue only fits white text
     s.frame("button-default", 8, (accent, 1 if dark and on == "#ffffff" else .3))
     for state in ("normal", "toggled"):
@@ -154,7 +157,7 @@ def svg(p, dark, window_alpha):
 
     # Windows
     s.add("window-normal", 10, 10, [("M0 0H10V10H0Z", p["background"], window_alpha)])
-    s.add("dialog-normal", 10, 10, [("M0 0H10V10H0Z", p["background"], 1)])
+    s.add("dialog-normal", 10, 10, [("M0 0H10V10H0Z", p["background"], window_alpha)])
     s.frame("menubar-normal dock-normal dock-focused", 1, None)
 
     # Sliders, progress and scroll bars
@@ -299,8 +302,8 @@ middle_click_scroll=false
                 indicator_element="arrow", indicator_size=12, margin=(2, 2, 6, 6), text_iconspacing=5, text_shadow=0,
                 text_normal_color=text, text_focus_color=text, text_press_color=text, text_toggle_color=on,
                 text_toggle_inactive_color=text, min_width="+0.3font", min_height="+0.4font"),
-        section("PanelButtonTool"),
-        section("ToolbarButton", element="tbutton", indicator_element="tarrow", margin=(3, 3, 3, 3)),
+        section("PanelButtonTool", element="tbutton", indicator_element="tarrow", text_toggle_color=text),
+        section("ToolbarButton", "PanelButtonTool", margin=(3, 3, 3, 3)),
         section("ComboBox", element="combo", indicator_element="carrow"),
         section("DropDownButton", indicator_element="arrow-down"),
         section("IndicatorSpinBox", indicator_element="arrow", indicator_size=10),

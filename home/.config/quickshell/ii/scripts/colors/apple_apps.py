@@ -124,6 +124,20 @@ IntensityEffect=0
     ])
 
 
+def portal_colors(p, glass):
+    """The "Open with" window of the KDE portal is QML, Kvantum doesn't draw its background, only its colors do."""
+    window, clear = p["background"], glass < 1
+    # The window adds this color to what is behind without multiplying it by its alpha
+    tinted = ",".join(str(round(int(window[i:i + 2], 16) * glass)) for i in (1, 3, 5)) + f",{round(glass * 255)}"
+    return {
+        ("xdg-desktop-portal-kderc", "Colors:Window", "BackgroundNormal"): tinted if clear else None,
+        ("xdg-desktop-portal-kderc", "Colors:Header", "BackgroundNormal"): rgb(window) + ",0" if clear else None,
+        ("xdg-desktop-portal-kderc", "Colors:View", "BackgroundNormal"): rgb(window) + ",0" if clear else None,
+        # The selected row is a light tint of the accent, as in Kvantum
+        ("xdg-desktop-portal-kderc", "Colors:Selection", "ForegroundNormal"): rgb(p["onSurface"]),
+    }
+
+
 def qt6ct_palette(p, dark):
     text, window, accent = p["onSurface"], p["background"], p["primary"]
     view = "#1a1a1c" if dark else p["surfaceContainerLow"]
@@ -272,6 +286,7 @@ def apply(o, state):
         ("gtk-3.0/settings.ini", "Settings", "gtk-theme-name"): "adw-gtk3-dark" if dark else "adw-gtk3",
         ("gtk-3.0/settings.ini", "Settings", "gtk-application-prefer-dark-theme"): "1" if dark else "0",
         ("gtk-3.0/settings.ini", "Settings", "gtk-font-name"): f"{font} 10.5",
+        **portal_colors(p, glass),
     }
     gsettings = {"font-name": f"{font} 10.5"}
     if (DATA / "icons" / f"Tela-circle-{tela}").is_dir():

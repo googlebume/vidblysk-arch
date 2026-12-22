@@ -62,7 +62,7 @@ do
 
     -- Скляні вікна Qt-програм (прозорість задає apple_kvantum.py), розмиття шпалер готове
     if option("glass") ~= "solid" then
-        hl.window_rule({ match = { class = "^(org\\.kde\\..*|kcm_.*|systemsettings|kvantummanager|pavucontrol-qt)$" }, no_blur = false, xray = true })
+        hl.window_rule({ match = { class = "^(org\\.freedesktop\\.impl\\.portal\\.desktop\\.kde|org\\.kde\\..*|kcm_.*|systemsettings|kvantummanager|pavucontrol-qt)$" }, no_blur = false, xray = true })
     end
 
     -- Вікно налаштувань: скляна лише бічна панель, сторінка непрозора

@@ -1,0 +1,5 @@
+*.bak
+*.pkg.tar.zst
+.zsh_history
+.zcompdump*
+__pycache__/

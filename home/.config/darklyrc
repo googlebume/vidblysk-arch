@@ -1,0 +1,7 @@
+[Common]
+CornerRadius=8
+
+[Style]
+TabDrawHighlight=false
+WidgetDrawShadow=false
+WindowDragMode=1

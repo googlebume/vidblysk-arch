@@ -1,0 +1,29 @@
+[Added Associations]
+application/pdf=google-chrome.desktop;
+application/schema+json=code.desktop;
+image/jpeg=satty.desktop;swappy.desktop;
+text/plain=com.microsoft.VSCode.desktop;code.desktop;
+text/vnd.trolltech.linguist=code.desktop;
+x-scheme-handler/tg=org.telegram.desktop.desktop;
+x-scheme-handler/tonsite=org.telegram.desktop.desktop;
+x-scheme-handler/ton=org.telegram.desktop.desktop;
+
+[Default Applications]
+application/pdf=google-chrome.desktop;
+application/schema+json=code.desktop;
+image/jpeg=satty.desktop;
+inode/directory=org.kde.dolphin.desktop
+text/html=google-chrome.desktop
+text/plain=com.microsoft.VSCode.desktop;
+text/vnd.trolltech.linguist=code.desktop;
+x-scheme-handler/about=google-chrome.desktop
+x-scheme-handler/claude=com.anthropic.Claude.desktop
+x-scheme-handler/codex=chatgpt.desktop
+x-scheme-handler/http=google-chrome.desktop
+x-scheme-handler/https=google-chrome.desktop
+x-scheme-handler/insomnia=insomnia.desktop
+x-scheme-handler/unknown=google-chrome.desktop
+x-scheme-handler/viber=viber.desktop
+x-scheme-handler/tg=org.telegram.desktop.desktop
+x-scheme-handler/tonsite=org.telegram.desktop.desktop
+x-scheme-handler/ton=org.telegram.desktop.desktop

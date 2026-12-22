@@ -1,0 +1,41 @@
+#!/bin/sh
+# Застосовує збережені налаштування вбудованої камери з ~/.config/camera-tune.conf
+# (рядки name=value; їх пише сторінка «Камера» в Settings оболонки, Super+I).
+#   camera-tune [/dev/videoN]  — застосувати збережене
+#   camera-tune reset          — заводські значення + видалити конфіг
+CONF="$(dirname "$(readlink -f "$0")")/../../.config/camera-tune.conf"
+
+mode=apply
+[ "$1" = reset ] && { mode=reset; shift; }
+
+defaults() {
+    v4l2-ctl -d "$1" --list-ctrls | awk '/default=/ && !/read-only/ {
+        for (i = 1; i <= NF; i++) if ($i ~ /^default=/) { sub("default=", "", $i); print $1 "=" $i }
+    }'
+    # У ROI немає default= — заводське значення це весь кадр
+    if v4l2-ctl -d "$1" --get-ctrl=region_of_interest_rectangle >/dev/null 2>&1; then
+        size=$(v4l2-ctl -d "$1" --list-formats-ext | awk '/Size/ { print $3; exit }')
+        echo "region_of_interest_rectangle=(0,0)/$size"
+    fi
+}
+
+# По одному контролу: неактивні (напр. температура при автобалансі) просто не застосуються
+apply() {
+    while IFS= read -r kv; do
+        [ -n "$kv" ] && v4l2-ctl -d "$1" --set-ctrl="$kv" >/dev/null 2>&1
+    done
+}
+
+for dev in ${1:-/dev/video*}; do
+    # IR-камера і metadata-вузли не мають brightness — пропускаємо їх
+    v4l2-ctl -d "$dev" --get-ctrl=brightness >/dev/null 2>&1 || continue
+    if [ "$mode" = reset ]; then
+        # Навпаки: спершу залежні (температура, витримка), потім вмикаємо авторежими
+        defaults "$dev" | tac | apply "$dev"
+    elif [ -f "$CONF" ]; then
+        apply "$dev" < "$CONF"
+    fi
+done
+
+[ "$mode" = reset ] && rm -f "$CONF"
+exit 0

@@ -1,0 +1,50 @@
+{
+  "window.autoDetectColorScheme": false,
+  "material-code.primaryColor": "#7f562f",
+  "explorer.confirmDragAndDrop": false,
+  "explorer.confirmDelete": false,
+
+  "typescript.tsserver.maxTsServerMemory": 2048,
+  "typescript.tsserver.experimental.enableProjectDiagnostics": false,
+
+  "files.watcherExclude": {
+    "**/.git/objects/**": true,
+    "**/.git/subtree-cache/**": true,
+    "**/node_modules/**": true,
+    "**/.hg/store/**": true,
+    "**/dist/**": true,
+    "**/.next/**": true,
+    "**/target/**": true,
+    "**/__pycache__/**": true,
+    "**/.venv/**": true,
+    "**/.steam/**": true,
+    "**/.local/share/Steam/**": true
+  },
+  "files.exclude": {
+    "**/.steam": true,
+    "**/.local/share/Steam": true
+  },
+  "search.followSymlinks": false,
+  "search.exclude": {
+    "**/node_modules": true,
+    "**/dist": true,
+    "**/.next": true,
+    "**/target": true,
+    "**/.steam": true,
+    "**/.local/share/Steam": true
+  },
+
+  "extensions.autoUpdate": false,
+  "extensions.autoCheckUpdates": false,
+
+  "telemetry.telemetryLevel": "off",
+  "workbench.enableExperiments": false,
+  "workbench.settings.enableNaturalLanguageSearch": false,
+
+  "editor.minimap.enabled": false,
+  "editor.renderWhitespace": "none",
+
+  "git.autoRepositoryDetection": false,
+
+  "cursor.cpp.disabledLanguages": []
+}

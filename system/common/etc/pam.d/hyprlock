@@ -1,0 +1,6 @@
+# PAM configuration file for hyprlock
+# the 'login' configuration file (see /etc/pam.d/login)
+
+auth        include     login
+# Розблоковує gnome-keyring паролем, введеним у hyprlock (бо SDDM входить автоматично без пароля)
+-auth       optional    pam_gnome_keyring.so

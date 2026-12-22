@@ -330,7 +330,7 @@
         "timeout": 1000
     },
     "osk": {
-        "layout": "Ukrainian",
+        "layout": "English",
         "pinnedOnStartup": false
     },
     "overlay": {
@@ -475,6 +475,10 @@
                     {
                         "size": 1,
                         "type": "powerProfile"
+                    },
+                    {
+                        "size": 2,
+                        "type": "github"
                     }
                 ]
             },

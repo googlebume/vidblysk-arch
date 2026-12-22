@@ -65,6 +65,7 @@ Singleton {
         return room.map(gap => Math.max(0, gap - 1));
     }
 
+    readonly property LiquidBridge knobBridge: LiquidBridge {} // Of a held slider or switch, see LiquidKnob.qml
     Slot { id: first }
     Slot { id: second }
 
@@ -90,11 +91,14 @@ Singleton {
             }
             room = root.roomAround(target);
             origin = pointer = Qt.point(x, y);
+            light.wave = 0;
             held = true;
+            bridge.open(target, surface, light);
             clock.running = true;
         }
         function detach(): void {
             clock.running = false;
+            bridge.close();
             if (item) item.transform = [];
             light.parent = null;
             item = null;
@@ -112,8 +116,13 @@ Singleton {
             shift.x = (out[1] - out[0]) / 2;
             shift.y = (out[3] - out[2]) / 2;
             light.amount = Math.max(0, now[4]);
+            if (item && bridge.bodies.length > 0) {
+                bridge.update(surface.mapToItem(bridge.ground, 0, 0, surface.width, surface.height), bridge.cornerOf(surface),
+                    surface.color ?? "transparent", item.mapToItem(bridge.ground, pointer.x, pointer.y), now[4]);
+            }
         }
 
+        readonly property LiquidBridge bridge: LiquidBridge {}
         readonly property Connections gone: Connections {
             target: slot.item
             function onVisibleChanged() { if (!slot.item.visible) slot.detach(); }
@@ -128,6 +137,15 @@ Singleton {
             readonly property vector4d corners: Qt.vector4d(slot.surface?.topLeftRadius ?? radius, slot.surface?.topRightRadius ?? radius,
                 slot.surface?.bottomRightRadius ?? radius, slot.surface?.bottomLeftRadius ?? radius)
             property real amount: 0
+            property real wave: 0
+            property real joints: 0 // Set by LiquidBridge while a pressed neighbour flows into this one
+            property matrix4x4 boxesA
+            property matrix4x4 boxesB
+            property matrix4x4 boxesC
+            property matrix4x4 infosA
+            property matrix4x4 infosB
+            property matrix4x4 infosC
+            readonly property real flow: Appearance.liquidGlass ? 1 : 0
             property real dark: Appearance.m3colors.darkmode ? 1 : 0
             readonly property size size: Qt.size(width, height)
             readonly property bool inset: slot.surface !== slot.item && slot.surface !== null
@@ -166,6 +184,10 @@ Singleton {
                         now[i] += speed[i] * dt;
                     }
                     if (Math.abs(goal[i] - now[i]) > (light ? 0.004 : 0.03) || Math.abs(speed[i]) > (light ? 0.05 : 0.5)) moving = true;
+                }
+                if (light.flow > 0 && light.wave < 400) {
+                    light.wave += total * 260;
+                    if (slot.held) moving = true;
                 }
                 slot.now = now;
                 slot.speed = speed;

@@ -19,6 +19,9 @@ Singleton {
     readonly property var appleOptions: Config.options.appearance.apple
     readonly property bool apple: true // The only design. Material branches are kept as they came from upstream
     readonly property bool animationsEnabled: appleOptions.motion.animations
+    // The full liquid glass: light and fill flow. Without it the glass is still, as with the simpler effects
+    readonly property bool liquidGlass: apple && !reduceMotion && appleOptions.refraction && appleOptions.motion.liquidPress
+        && appleOptions.glass !== "solid" && !appleOptions.increaseContrast
     readonly property bool reduceMotion: apple && (appleOptions.reduceMotion || !animationsEnabled)
     readonly property real motionSpeed: Math.max(0.1, appleOptions.motion.shellSpeed / 100)
     function duration(ms: real): real { // Of any animation that happens once

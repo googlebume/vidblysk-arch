@@ -253,6 +253,11 @@ Slider {
         sourceComponent: Appearance.apple ? appleTrack : materialTrack
     }
 
+    PointHandler {
+        id: finger
+        enabled: Appearance.liquidGlass
+    }
+
     handle: Rectangle {
         id: handle
 
@@ -271,6 +276,13 @@ Slider {
                 height: handle.height
                 held: root.pressed
                 trackHeight: root.trackWidth
+                place: handle.x
+                trackLength: root.width
+                pull: { // Past the end of the track, after the pointer
+                    if (!finger.active) return 0;
+                    const first = root.leftPadding + root.handleWidth / 2, at = finger.point.position.x;
+                    return rubber(Math.min(0, at - first) + Math.max(0, at - first - root.handleTravel));
+                }
                 fillX: root.tall ? width / 2 : 0
                 fillColor: root.highlightColor
                 trackColor: root.trackColor

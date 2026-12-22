@@ -31,6 +31,7 @@ Switch {
         property real startX
         property real startY
         property real knob // 0 is off, 1 is on
+        property real beyond: 0 // px, dragged past the end
         anchors.fill: parent
         cursorShape: Qt.PointingHandCursor
         onPressed: event => {
@@ -39,6 +40,7 @@ Switch {
             startChecked = root.checked;
             knob = startChecked ? 1 : 0;
             dragged = preventStealing = false;
+            beyond = 0;
             if (root.focusPolicy & Qt.ClickFocus) root.forceActiveFocus(Qt.MouseFocusReason);
         }
         onPositionChanged: event => {
@@ -47,7 +49,10 @@ Switch {
                 dragged = true;
                 preventStealing = Math.abs(dx) > Math.abs(dy); // Otherwise the page may scroll, which cancels
             }
-            if (dragged) knob = Math.max(0, Math.min(1, (startChecked ? 1 : 0) + dx / root.appleKnobTravel));
+            const wanted = (startChecked ? 1 : 0) + dx / root.appleKnobTravel;
+            if (!dragged) return;
+            knob = Math.max(0, Math.min(1, wanted));
+            beyond = (wanted - knob) * root.appleKnobTravel;
         }
         onReleased: {
             const on = dragged ? knob > 0.5 : !startChecked;
@@ -57,10 +62,13 @@ Switch {
 
     // Custom track styling
     background: Rectangle {
+        id: track
         width: parent.width
         height: parent.height
         radius: Appearance?.rounding.full ?? 9999
-        color: root.checked ? root.activeColor : root.inactiveColor
+        // The color follows the knob while it is dragged through the liquid glass
+        color: lens.flows && grip.pressed && grip.dragged ? ColorUtils.mix(root.activeColor, root.inactiveColor, grip.knob)
+            : root.checked ? root.activeColor : root.inactiveColor
         border.width: !Appearance.apple ? 2 * root.scale : Appearance.appleOptions.increaseContrast ? 1 : 0
         border.color: root.checked ? root.activeColor : Appearance.m3colors.m3outline
 
@@ -78,6 +86,7 @@ Switch {
     }
 
     LiquidKnob {
+        id: lens
         z: 1
         visible: Appearance.apple
         width: root.appleKnobWidth
@@ -88,7 +97,10 @@ Switch {
         // While dragged, stays under the pointer
         targetX: root.appleKnobMargin + (grip.pressed ? grip.knob : root.checked ? 1 : 0) * root.appleKnobTravel
         trackHeight: root.height
-        fillColor: root.checked ? root.activeColor : root.inactiveColor
+        trackLength: root.width
+        // At either end the lens hangs over the edge of the track, so the rest of the track stays in sight
+        pull: ((grip.pressed ? grip.knob : root.checked ? 1 : 0) * 2 - 1) * 7 * root.scale + rubber(grip.beyond)
+        fillColor: flows ? track.color : root.checked ? root.activeColor : root.inactiveColor
         growX: 26 * root.scale
         growY: 14 * root.scale
     }

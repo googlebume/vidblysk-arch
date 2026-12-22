@@ -5,13 +5,13 @@
 #if USE_BLUR && USE_RGBA && !USE_MOTION_BLUR
 const float STRENGTH      = 1.0;  // apply.sh puts the sliders of the settings here: blur strength
 const float COLOR         = 1.0;  // and color vibrancy
-const float EDGE_WIDTH    = 26.0; // px, curved band along the edge of a panel
-const float EDGE_BEND     = 70.0 * STRENGTH; // px, how far the background moves at the very edge
-const float CONTROL_WIDTH = 11.0; // px, the same for buttons and cards on the panel
-const float CONTROL_BEND  = 26.0 * STRENGTH;
-const float DISPERSION    = 0.28; // Colors bend differently: the fringe of thick glass
+const float EDGE_WIDTH    = 36.0; // px, curved band along the edge of a panel
+const float EDGE_BEND     = 104.0 * STRENGTH; // px, how far the background moves at the very edge
+const float CONTROL_WIDTH = 13.0; // px, the same for buttons and cards on the panel
+const float CONTROL_BEND  = 38.0 * STRENGTH;
+const float DISPERSION    = 0.36; // Colors bend differently: the fringe of thick glass
 const float LIGHT         = 0.38 * sqrt(STRENGTH); // Lit from the top left, darker on the other side
-const float IRIDESCENCE   = 0.22 * COLOR; // Colors that play along the edge
+const float IRIDESCENCE   = 0.30 * COLOR; // Colors that play along the edge
 const int   RAYS          = 16;
 
 float glassAlpha(vec2 uv) {
@@ -92,6 +92,11 @@ vec4 glassBackdrop(vec2 uv, float alphaHere) {
     vec4 color = texture(blurredBG, uv + shift);
     color.r    = texture(blurredBG, uv + shift * (1.0 - DISPERSION)).r;
     color.b    = texture(blurredBG, uv + shift * (1.0 + DISPERSION)).b;
+
+    // Thick glass also mirrors the inside of the panel in its edge
+    float depth  = length(edge);
+    vec3  mirror = texture(blurredBG, uv - edge * EDGE_BEND * 2.6 * px * uvSize).rgb;
+    color.rgb    = mix(color.rgb, max(color.rgb, mirror), 0.55 * smoothstep(0.30, 0.95, depth));
 
     vec2  screen = gl_FragCoord.xy / vec2(textureSize(blurredBG, 0));
     float phase  = atan(relief.y, relief.x) + (screen.x - screen.y) * 5.0;

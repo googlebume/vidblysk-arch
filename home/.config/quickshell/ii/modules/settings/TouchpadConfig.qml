@@ -54,7 +54,7 @@ ContentPage {
         }
     }
 
-    property bool recovers: false // See "Тачпад Lenovo 82XF" in README.md
+    property bool recovers: false // See "Lenovo 82XF touchpad" in README.md
     Process {
         running: true
         command: ["systemctl", "is-enabled", "--quiet", "touchpad-recover"]

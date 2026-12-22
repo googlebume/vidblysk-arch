@@ -2,41 +2,53 @@
 
 # Vidblysk
 
-Vidblysk означає «відблиск».<br>
-Це оболонка робочого столу з рідким склом для Arch Linux і Hyprland.<br>
-Одна команда встановлює всю систему на новий комп'ютер.
+Vidblysk (відблиск) is Ukrainian for *glint*.<br>
+It is a desktop shell with liquid glass for Arch Linux and Hyprland.<br>
+One command installs the full system on a new computer.
 
-**Українська** · [English](README.en.md)
+**English** · [Українська](README.uk.md)
 
-<img src="assets/readme/home-uk.webp" alt="Робочий стіл зі смугою меню, годинником і Dock" width="100%">
+<img src="assets/readme/home-en.webp" alt="Desktop with the menu bar, a clock and the Dock" width="100%">
 
-[Встановлення](#встановлення) · [Рідке скло](#рідке-скло) · [Проблеми](#проблеми-та-рішення) · [Ліцензія](#походження-та-ліцензія)
+[Install](#install) · [Liquid glass](#liquid-glass) · [Problems](#problems-and-solutions) · [License](#origin-and-license)
 
 </div>
 
-## Можливості
+## Features
 
-- Смуга меню, Dock, центр керування, пошук програм і екран блокування в стилі macOS. Їх малює [Quickshell](https://quickshell.org).
-- Рідке скло, що заломлює світло на краях панелей, кнопок і меню.
-- Одне вікно налаштувань для оболонки та пристроїв.
-- Такий самий вигляд у програмах KDE і GTK.
-- Інтерфейс українською та англійською.
+- A menu bar, a Dock, a control center, app search and a lock screen in the macOS style. [Quickshell](https://quickshell.org) draws them.
+- Liquid glass that bends the light at the edges of panels, buttons and menus.
+- One settings window for the shell and for the devices.
+- The same style in KDE and GTK apps.
+- An interface in English and in Ukrainian.
 
-| Пошук програм (Super) | Центр керування (Super+N) |
+The icons of the Dock grow below the pointer:
+
+<img src="assets/readme/dock.webp" alt="Animation: the Dock icons grow and move apart below the pointer" width="100%">
+
+When you hold a switch or a slider, its knob becomes a glass lens:
+
+<img src="assets/readme/controls.webp" alt="Animation: a switch and a slider with a liquid glass knob" width="100%">
+
+The player opens from the menu bar:
+
+<img src="assets/readme/player.webp" alt="Animation: the player with cover art, a progress bar and buttons" width="100%">
+
+| All apps | Control center (Super+N) |
 |---|---|
-| <img src="assets/readme/search-uk.webp" alt="Пошук програм"> | <img src="assets/readme/control-center.webp" alt="Центр керування з перемикачами й календарем"> |
-| **Налаштування: дизайн** | **Налаштування: прозорість** |
-| <img src="assets/readme/page-design-uk.webp" alt="Сторінка дизайну у світлій темі"> | <img src="assets/readme/page-transparency-uk.webp" alt="Сторінка прозорості з рівнем для кожної панелі"> |
+| <img src="assets/readme/launchpad.webp" alt="Animation: the grid of all apps opens and changes pages"> | <img src="assets/readme/control-center.webp" alt="Control center with toggles and a calendar"> |
+| **Settings: design** | **Settings: transparency** |
+| <img src="assets/readme/page-design-en.webp" alt="Design page in the light theme"> | <img src="assets/readme/page-transparency-en.webp" alt="Transparency page with a level for each panel"> |
 
-## Встановлення
+## Install
 
-Потрібні нова система Arch Linux, звичайний користувач із правом `sudo` та інтернет.
+You need a new Arch Linux system, a standard user with `sudo` permission and an internet connection.
 
-**Увага:** встановлювач замінює файли в домашній папці та в `/etc`. Копії він зберігає в `~/.dotfiles-backup/<дата>` і `/var/backups/dotfiles/<дата>`.
+**Caution:** the installer replaces files in your home folder and in `/etc`. It keeps copies in `~/.dotfiles-backup/<date>` and `/var/backups/dotfiles/<date>`.
 
-**Увага:** після встановлення SDDM входить у систему без пароля, а `hyprlock` одразу блокує сеанс. Щоб вимкнути автоматичний вхід, до встановлення приберіть розділ `[Autologin]` у `system/common/etc/sddm.conf.d/the_hyde_project.conf`.
+**Caution:** after the installation, SDDM signs in without a password, and `hyprlock` immediately locks the session. To prevent the automatic sign-in, remove the `[Autologin]` section from `system/common/etc/sddm.conf.d/the_hyde_project.conf` before you install.
 
-1. Завантажте репозиторій:
+1. Download the repository:
 
    ```bash
    sudo pacman -S --needed git
@@ -44,112 +56,112 @@ Vidblysk означає «відблиск».<br>
    cd ~/Projects/vidblysk-arch
    ```
 
-2. Перегляньте, які файли домашньої папки зміняться. Ця команда нічого не змінює:
+2. Look at the files in the home folder that will change. This command changes nothing:
 
    ```bash
    ./install.sh --files --dry-run
    ```
 
-3. Запустіть встановлювач:
+3. Start the installer:
 
    ```bash
    ./install.sh
    ```
 
-4. Прочитайте список помилок. Якщо вони є, виправте їх і повторіть крок 3.
-5. Перезавантажте комп'ютер.
-6. Якщо крок 3 ви робили в текстовій консолі, увійдіть у графічний сеанс і запустіть `./install.sh --files`. Лише так зберігаються теми й шрифти GTK.
+4. Read the list of errors. If there are errors, correct them and do step 3 again.
+5. Restart the computer.
+6. If you did step 3 in a text console, sign in to the graphical session and run `./install.sh --files`. GTK saves themes and fonts only in a graphical session.
 
-Щоб встановити лише одну частину, додайте параметр:
+To install only one part, add an option:
 
-| Параметр | Що встановлює |
+| Option | What it installs |
 |---|---|
-| `--packages` | програми: pacman, AUR, Flatpak, розширення VS Code |
-| `--files` | налаштування домашньої папки |
-| `--system` | `/etc`, служби, групи й часовий пояс |
+| `--packages` | packages: pacman, AUR, Flatpak, VS Code extensions |
+| `--files` | settings in the home folder |
+| `--system` | `/etc`, services, groups and the time zone |
 
-## Клавіші
+## Shortcuts
 
-| Клавіші | Дія |
+| Keys | Action |
 |---|---|
-| Super | Відкрити пошук програм |
-| Super+I | Відкрити налаштування |
-| Super+N | Відкрити центр керування |
-| Super+A | Відкрити ліву панель |
-| Super+Tab | Показати робочі простори |
-| Super+V | Показати історію буфера обміну |
-| Super+Shift+S | Зробити знімок частини екрана |
-| Super+/ | Показати всі комбінації клавіш |
+| Super | Open the app search |
+| Super+I | Open the settings |
+| Super+N | Open the control center |
+| Super+A | Open the left sidebar |
+| Super+Tab | Show the workspaces |
+| Super+V | Show the clipboard history |
+| Super+Shift+S | Take a picture of a part of the screen |
+| Super+/ | Show all shortcuts |
 
-## Рідке скло
+## Liquid glass
 
-Скло розмиває те, що під ним. Його краї викривляють це зображення. Щоб змінити скло, натисніть Super+I і відкрийте сторінку «Прозорість».
+The glass blurs the content behind it. Its edges bend that content. To change the glass, press Super+I and open the “Transparency” page.
 
-- Рідке скло навантажує відеокарту більше, ніж розмиття. Якщо вимкнути «Рідке скло», лишиться тільки розмиття.
-- Параметр «Підвищити контраст» вимикає рідке скло.
-- Після зміни параметра «Рідке скло» перезапустіть відкриті програми KDE і GTK.
-- Програми, що самі малюють свої меню, скла не отримують. Це, наприклад, Chrome, VS Code і Telegram.
+- Liquid glass uses more of the graphics processor than blur. If you set “Liquid glass” to off, only the blur stays.
+- The “Increase contrast” setting stops the liquid glass.
+- After you change “Liquid glass”, start the open KDE and GTK apps again.
+- Apps that draw their own menus do not get the glass. Examples are Chrome, VS Code and Telegram.
 
-## Акаунти GitHub
+## GitHub accounts
 
-Плитка GitHub у центрі керування перемикає вхід у `gh`, ім'я та пошту Git і ключ SSH. Щоб побачити список акаунтів, натисніть плитку правою кнопкою. Щоб додати акаунт, відкрийте сторінку «GitHub» у налаштуваннях.
+The GitHub tile in the control center changes the `gh` sign-in, the Git name and email, and the SSH key. To see the list of accounts, right-click the tile. To add an account, open the “GitHub” page of the settings.
 
-## Оновлення репозиторію
+## Update the repository
 
-1. Запустіть `./sync.sh`. Скрипт копіює зміни із системи в репозиторій. Він зупиняється, якщо знаходить щось схоже на пароль або токен.
-2. Перегляньте зміни командою `git diff`.
-3. Збережіть зміни й надішліть їх:
+1. Run `./sync.sh`. The script copies the changes from the system into the repository. It stops if it finds text that looks like a password or a token.
+2. Examine the changes with `git diff`.
+3. Save the changes and send them:
 
    ```bash
-   git add -A && git commit -m "Оновлення налаштувань" && git push
+   git add -A && git commit -m "Update settings" && git push
    ```
 
-## Де що лежить
+## Where things are
 
-| Що | Файл |
+| What | File |
 |---|---|
-| Оболонка та її переклади | `home/.config/quickshell/ii/`, `translations/` у ній |
-| Налаштування оболонки | `home/.config/illogical-impulse/config.json` |
-| Ваші налаштування Hyprland: клавіші, скло, автозапуск | `home/.config/hypr/custom/` |
-| Значення з вікна налаштувань | `home/.config/hypr/custom/settings.lua` (має перевагу над `general.lua`) |
-| Монітори | `home/.config/hypr/monitors.lua` |
-| Стиль Qt-програм | `home/.config/quickshell/ii/qtstyle/` (після змін запустіть `build.sh`) |
-| Вигляд програм KDE і GTK | `home/.config/quickshell/ii/scripts/colors/apple_apps.py` |
-| Системні файли | `system/` |
-| Програми | `packages/` |
-| Список файлів для `sync.sh` | `lib/files.sh` |
+| Shell and its translations | `home/.config/quickshell/ii/`, `translations/` in it |
+| Shell settings | `home/.config/illogical-impulse/config.json` |
+| Your Hyprland settings: shortcuts, glass, autostart | `home/.config/hypr/custom/` |
+| Values from the settings window | `home/.config/hypr/custom/settings.lua` (overrides `general.lua`) |
+| Monitors | `home/.config/hypr/monitors.lua` |
+| Style of Qt apps | `home/.config/quickshell/ii/qtstyle/` (run `build.sh` after changes) |
+| Look of KDE and GTK apps | `home/.config/quickshell/ii/scripts/colors/apple_apps.py` |
+| System files | `system/` |
+| Packages | `packages/` |
+| List of files for `sync.sh` | `lib/files.sh` |
 
-Встановлювач замінює `@HOME@` і `@USER@` у файлах на ваші значення.
+The installer replaces `@HOME@` and `@USER@` in the files with your own values.
 
-## Чого немає в репозиторії
+## What is not in the repository
 
-- Паролів, токенів, ключів SSH і GPG. Увійдіть у свої програми заново.
-- Імені та пошти Git. Задайте їх командою `git config --global`.
-- Мереж Wi‑Fi та VPN.
-- Розмітки диска, завантажувача й файлу підкачки. На початковій системі є `/swapfile` на 16 ГБ і параметр ядра `zswap.enabled=0`, бо пам'ять стискає zram.
+- Passwords, tokens, SSH keys and GPG keys. Sign in to your apps again.
+- The Git name and email. Set them with `git config --global`.
+- Wi‑Fi and VPN networks.
+- Disk partitions, the boot loader and the swap file. The original system has a 16 GB `/swapfile`. It also has the kernel parameter `zswap.enabled=0`, because zram compresses the memory.
 
-## Проблеми та рішення
+## Problems and solutions
 
-| Проблема | Рішення |
+| Problem | Solution |
 |---|---|
-| Краї скла не заломлюють фон | Запустіть `~/.config/hypr/custom/glass/apply.sh` і прочитайте повідомлення. Після оновлення Hyprland вийдіть із системи та увійдіть знову. |
-| Оболонка не відповідає | Натисніть Ctrl+Super+R. |
-| Комп'ютер працює повільно або гріється | Вимкніть «Рідке скло» або зменште «Силу розмиття». |
-| Меню програм KDE і GTK мають старий вигляд | Перезапустіть ці програми. |
+| The edges of the glass do not bend the background | Run `~/.config/hypr/custom/glass/apply.sh` and read the message. After an update of Hyprland, sign out and sign in again. |
+| The shell does not respond | Press Ctrl+Super+R. |
+| The computer is slow or becomes hot | Set “Liquid glass” to off, or decrease “Blur strength”. |
+| The menus of KDE and GTK apps have the old style | Start these apps again. |
 
-### Тачпад Lenovo 82XF
+### Lenovo 82XF touchpad
 
-На цій моделі тачпад іноді зникає після ввімкнення або сну. Служба `touchpad-recover` підключає його знову. `install.sh` ставить службу лише на цій моделі.
+On this model, the touchpad sometimes stops after power-on or sleep. The `touchpad-recover` service connects it again. `install.sh` installs the service only on this model.
 
-- Щоб прочитати журнал, запустіть `journalctl -u touchpad-recover`.
-- Якщо служба не допомагає, запустіть `sudo system/touchpad-recover/install.sh --initramfs`. Ця команда заново збирає образ завантаження.
-- Щоб прибрати службу, запустіть `sudo system/touchpad-recover/install.sh --undo`.
+- To read the log, run `journalctl -u touchpad-recover`.
+- If the service does not help, run `sudo system/touchpad-recover/install.sh --initramfs`. This command builds the boot image again.
+- To remove the service, run `sudo system/touchpad-recover/install.sh --undo`.
 
-## Походження та ліцензія
+## Origin and license
 
-Оболонка є зміненою версією [end-4/dots-hyprland](https://github.com/end-4/dots-hyprland) (illogical-impulse).
+The shell is a modified version of [end-4/dots-hyprland](https://github.com/end-4/dots-hyprland) (illogical-impulse).
 
-- © 2026 googlebume: зміни й доповнення
-- © end-4 та учасники dots-hyprland: початковий код
+- © 2026 googlebume: changes and additions
+- © end-4 and the dots-hyprland contributors: original code
 
-Проєкт поширюється за ліцензією [GPL-3.0](LICENSE), як і оригінал. Гарантій немає. Частини інших авторів мають власні ліцензії: дивіться [NOTICE.md](NOTICE.md) і теку [licenses](licenses).
+The project has the [GPL-3.0](LICENSE) license, like the original. There is no warranty. Parts by other authors have their own licenses: see [NOTICE.md](NOTICE.md) and the [licenses](licenses) folder.

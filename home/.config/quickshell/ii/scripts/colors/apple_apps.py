@@ -1,0 +1,307 @@
+#!/usr/bin/env python3
+"""Gives Qt/KDE and GTK apps the look of the shell. Run by shell.qml with one JSON argument:
+{"dark": bool, "font": str, "accent": str, "glass": str, "palette": {m3 role: "#rrggbb"}}"""
+import configparser, fcntl, hashlib, json, os, re, select, subprocess, sys
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+import apple_kvantum
+from apple_kvantum import mix
+
+env = os.environ.get
+HOME = Path.home()
+CONFIG = Path(env("XDG_CONFIG_HOME") or HOME / ".config")
+DATA = Path(env("XDG_DATA_HOME") or HOME / ".local/share")
+STATE = Path(env("XDG_STATE_HOME") or HOME / ".local/state") / "quickshell/user/generated/apple_apps.json"
+GTK_FILES = [CONFIG / "gtk-3.0/gtk.css", CONFIG / "gtk-4.0/gtk.css"]
+BEGIN, END = "/* apple-mode begin */", "/* apple-mode end */"
+DOLPHIN_UI, DOLPHIN_STATE = DATA / "kxmlgui5/dolphin/dolphinui.rc", STATE.parents[3] / "dolphinstaterc"
+DOLPHIN_DONE = STATE.with_name("apple_dolphin")  # Not empty once the layout below was written
+# Like Finder: back and forward, the path, view modes, actions, search
+DOLPHIN_TOOLBAR = ["go_back", "go_forward", "-", "url_navigators", "-", "icons", "compact", "details", "-",
+                   "create_dir", "show_hidden_files", "split_view", "-", "toggle_search", "hamburger_menu"]
+# QMainWindow::saveState with Places on the left and the other panels hidden
+DOLPHIN_PANELS = "AAAA/wAAAAD9AAAAAwAAAAAAAAC0AAAEJ/wCAAAAAvsAAAAWAGYAbwBsAGQAZQByAHMARABvAGMAawAAAAAsAAACAAAAAEQA////+wAAABQAcABsAGEAYwBlAHMARABvAGMAawEAAAIzAAACIAAAAFAA////AAAAAQAAALQAAAQn/AIAAAAB+wAAABAAaQBuAGYAbwBEAG8AYwBrAAAAACwAAAQnAAABBQD///8AAAADAAAHdAAAACr8AQAAAAH7AAAAGAB0AGUAcgBtAGkAbgBhAGwARABvAGMAawAAAAAAAAAHdAAAAooAB///AAAF/gAABCcAAAAEAAAABAAAAAgAAAAI/AAAAAEAAAACAAAAAQAAABYAbQBhAGkAbgBUAG8AbwBsAEIAYQByAQAAAAD/////AAAAAAAAAAA="
+IFACE = "org.gnome.desktop.interface"
+
+
+def run(*cmd):
+    return subprocess.run(cmd, capture_output=True, text=True).stdout.strip()
+
+
+def ini(path):
+    c = configparser.RawConfigParser(strict=False, delimiters=("=",), comment_prefixes=("#",))
+    c.optionxform = str
+    if path.exists():
+        c.read(path, encoding="utf-8")
+    return c
+
+
+def write(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path = path.resolve()  # Keep symlinks
+    tmp = path.with_name(path.name + ".apple-tmp")
+    tmp.write_text(text, encoding="utf-8")
+    tmp.replace(path)
+
+
+def set_ini(values):  # {(file, group, key): value or None to delete}
+    for (file, group, key), value in values.items():
+        if file == "qt6ct/qt6ct.conf":  # QSettings format, kwriteconfig would escape it differently
+            path = CONFIG / file
+            c = ini(path)
+            if not c.has_section(group):
+                c.add_section(group)
+            if value is None:
+                c.remove_option(group, key)
+            else:
+                c.set(group, key, value)
+            lines = []
+            for section in c.sections():
+                lines += [f"[{section}]", *(f"{k}={v}" for k, v in c.items(section)), ""]
+            write(path, "\n".join(lines))
+        else:
+            tail = ["--delete", ""] if value is None else ["--", value]
+            run("kwriteconfig6", "--file", str(CONFIG / file), "--group", group, "--key", key, *tail)
+
+
+def strip_gtk(path):
+    text = path.read_text(encoding="utf-8") if path.exists() else ""
+    return re.sub(re.escape(BEGIN) + ".*?" + re.escape(END) + r"\n?", "", text, flags=re.S).rstrip() + "\n"
+
+
+def rgb(color):
+    return ",".join(str(int(color[i:i + 2], 16)) for i in (1, 3, 5))
+
+
+def kde_scheme(name, p, dark):
+    text, dim, accent = p["onSurface"], p["outline"], p["primary"]
+    window, view = p["background"], p["surfaceContainerLow"] if not dark else "#1a1a1c"
+    button = p["surfaceContainerHigh"] if dark else "#ffffff"
+
+    def group(title, bg, alt, fg=text, inactive=dim, link=accent):
+        return f"""[Colors:{title}]
+BackgroundNormal={rgb(bg)}
+BackgroundAlternate={rgb(alt)}
+DecorationFocus={rgb(accent)}
+DecorationHover={rgb(accent)}
+ForegroundActive={rgb(link)}
+ForegroundInactive={rgb(inactive)}
+ForegroundLink={rgb(link)}
+ForegroundNegative={rgb(p['error'])}
+ForegroundNeutral={rgb('#ff9f0a' if dark else '#b25000')}
+ForegroundNormal={rgb(fg)}
+ForegroundPositive={rgb(p['success'])}
+ForegroundVisited={rgb('#bf5af2' if dark else '#8944ab')}
+"""
+    on = p["onPrimary"]
+    return "\n".join([
+        """[ColorEffects:Disabled]
+ColorEffect=0
+ContrastAmount=0.65
+ContrastEffect=1
+IntensityAmount=0.1
+IntensityEffect=2
+
+[ColorEffects:Inactive]
+ChangeSelectionColor=false
+ColorEffect=0
+ContrastEffect=0
+Enable=false
+IntensityEffect=0
+""",
+        group("Window", window, p["surfaceContainer"]),
+        group("View", view, mix(text, view, 0.04)),
+        group("Button", button, p["secondaryContainer"]),
+        group("Header", window, window),
+        group("Complementary", window, p["surfaceContainer"]),
+        group("Tooltip", p["surfaceContainerHigh"], p["surfaceContainer"]),
+        group("Selection", accent, accent, on, mix(on, accent, 0.8), on),
+        f"[General]\nColorScheme={name}\nName={name}\n",
+        "[KDE]\ncontrast=4\n",
+        f"[WM]\nactiveBackground={rgb(window)}\nactiveBlend={rgb(text)}\nactiveForeground={rgb(text)}\n"
+        f"inactiveBackground={rgb(window)}\ninactiveBlend={rgb(dim)}\ninactiveForeground={rgb(dim)}\n",
+    ])
+
+
+def qt6ct_palette(p, dark):
+    text, window, accent = p["onSurface"], p["background"], p["primary"]
+    view = "#1a1a1c" if dark else p["surfaceContainerLow"]
+    button = p["surfaceContainerHigh"] if dark else "#ffffff"
+    # WindowText Button Light Midlight Dark Mid Text BrightText ButtonText Base Window Shadow Highlight
+    # HighlightedText Link LinkVisited AlternateBase NoRole ToolTipBase ToolTipText PlaceholderText Accent
+    roles = [text, button, mix("#ffffff", button, .2), mix("#ffffff", button, .1), mix("#000000", button, .4),
+             mix("#000000", button, .2), text, "#ffffff", text, view, window, "#000000", accent, p["onPrimary"], accent,
+             "#bf5af2" if dark else "#8944ab", mix(text, view, .04), window, p["surfaceContainerHigh"], text, p["outline"], accent]
+    off = list(roles)
+    for i in (0, 6, 8, 13):
+        off[i] = mix(text, window, .4)
+    line = lambda colors: ", ".join("#ff" + c[1:] for c in colors)
+    return f"[ColorScheme]\nactive_colors={line(roles)}\ndisabled_colors={line(off)}\ninactive_colors={line(roles)}\n"
+
+
+def gtk_css(p, dark, gtk4):
+    view = "#1a1a1c" if dark else "#ffffff"
+    colors = {
+        "accent_color": p["primary"], "accent_bg_color": p["primary"], "accent_fg_color": p["onPrimary"],
+        "destructive_color": p["error"], "destructive_bg_color": p["error"], "destructive_fg_color": "#ffffff",
+        "success_color": p["success"], "success_bg_color": p["success"], "success_fg_color": "#ffffff",
+        "window_bg_color": p["background"], "headerbar_bg_color": p["background"], "headerbar_backdrop_color": p["background"],
+        "card_bg_color": p["surfaceContainerLow"], "sidebar_bg_color": p["surfaceContainerLow"],
+        "secondary_sidebar_bg_color": p["background"], "view_bg_color": view, "overview_bg_color": view,
+        "popover_bg_color": p["surfaceContainer"], "dialog_bg_color": p["surfaceContainer"],
+        "sidebar_border_color": p["outlineVariant"],
+    }
+    for name in ("window", "headerbar", "card", "sidebar", "secondary_sidebar", "view", "overview", "popover", "dialog"):
+        colors[name + "_fg_color"] = p["onSurface"]
+    if gtk4:
+        hover = lambda a: "rgba(%s, %s)" % (rgb(p["primary"]), a)
+        colors |= {
+            "accent_hover_color": hover(.1), "accent_vibrant_hover_color": hover(.18), "accent_active_color": hover(.16),
+            "accent_vibrant_active_color": hover(.26), "sidebar_row_active_bg_color": p["primary"],
+            "sidebar_row_active_fg_color": p["onPrimary"], "secondary_sidebar_backdrop_color": p["background"],
+            "thumbnail_bg_color": p["surfaceContainer"], "thumbnail_fg_color": p["onSurface"],
+            "surface_container_highest": p["surfaceContainerHighest"], "surface_container_high": p["surfaceContainerHigh"],
+            "on_surface_variant": p["onSurfaceVariant"], "surface_variant": p["surfaceVariant"], "outline": p["outline"],
+        }
+    css = "\n".join(f"@define-color {k} {v};" for k, v in colors.items()) + "\n"
+    if gtk4:  # Apps without libadwaita read only the variables
+        css += ":root {\n" + "".join(f"  --{k.replace('_', '-')}: {v};\n" for k, v in colors.items()) + "}\n"
+    return css + GTK_COMMON + (GTK4 if gtk4 else GTK3)
+
+
+# Same controls as in apple_kvantum.py. GTK 3 and 4 share the selectors unless noted
+GTK_COMMON = """\
+button.text-button, button.image-button, combobox button, menubutton > button { border-radius: 99px; }
+button, combobox, dropdown { font-weight: 500; }
+treeview header button { border-radius: 0; }
+entry, spinbutton { border-radius: 8px; }
+.linked > entry:not(:first-child) { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.linked > entry:not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+spinbutton button.image-button { border-radius: 0; }
+spinbutton button.image-button:last-child { border-radius: 0 8px 8px 0; }
+.linked:not(.vertical) > button:not(:first-child) { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.linked:not(.vertical) > button:not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.linked.vertical > button { border-radius: 8px; }
+.linked.vertical > button:not(:first-child) { border-top-left-radius: 0; border-top-right-radius: 0; }
+.linked.vertical > button:not(:last-child) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+button.text-button.toggle:checked, button.image-button.toggle:checked:not(.popup) {
+  background-color: @accent_bg_color;
+  color: @accent_fg_color;
+}
+notebook > header.top > tabs > tab, notebook > header.bottom > tabs > tab {
+  min-height: 24px;
+  margin: 5px 1px;
+  border-radius: 99px;
+}
+notebook > header.top > tabs > tab:not(.reorderable-page),
+notebook > header.bottom > tabs > tab:not(.reorderable-page) { box-shadow: none; }
+notebook > header > tabs > tab:checked { background-color: alpha(currentColor, 0.14); }
+"""
+GTK3 = """
+scale.horizontal > contents > trough > slider { min-width: 22px; min-height: 14px; margin: -6px; border-radius: 99px; }
+treeview.view:selected, treeview.view:selected:focus, list row:selected {
+  background-color: alpha(@accent_bg_color, 0.3);
+  color: @window_fg_color;
+}
+"""
+GTK4 = """
+scale.horizontal > trough > slider { min-width: 24px; min-height: 16px; margin: -6px; border-radius: 99px; transform: none; }
+dropdown > button { border-radius: 99px; }
+switch, switch:checked { border: none; padding: 2px; }
+switch { background: alpha(currentColor, 0.2); }
+switch:checked { background: var(--accent-bg-color); }
+switch > slider, switch:checked > slider { min-width: 20px; min-height: 16px; margin: 0; background: #ffffff; outline: none; }
+"""
+
+
+def finder_layout():
+    """Once: only the Places sidebar and a Finder toolbar. Later changes made in Dolphin itself stay."""
+    if not DOLPHIN_UI.exists():
+        return
+    done = open(DOLPHIN_DONE, "a+")
+    try:
+        fcntl.flock(done, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return  # An earlier run is already waiting for Dolphin to close
+    if done.tell():
+        return
+    while pids := run("pgrep", "-u", str(os.getuid()), "-x", "dolphin").split():
+        try:  # A running Dolphin would overwrite its files on exit. This sleeps until it does
+            select.select([os.pidfd_open(int(pids[0]))], [], [])
+        except ProcessLookupError:
+            pass
+    ui = DOLPHIN_UI.read_text(encoding="utf-8")
+    layout = DOLPHIN_STATE.read_text(encoding="utf-8") if DOLPHIN_STATE.exists() else ""
+    items = "".join("  <Separator/>\n" if name == "-" else f'  <Action name="{name}"/>\n' for name in DOLPHIN_TOOLBAR)
+    write(DOLPHIN_UI, re.sub(r'(<ToolBar[^>]*name="mainToolBar"[^>]*>\n).*?( </ToolBar>)',
+                             lambda m: m[1] + items + '  <text context="@title:menu" translationDomain="dolphin">Main Toolbar</text>\n' + m[2],
+                             ui, flags=re.S))
+
+    if re.search(r"(?m)^State=", layout):
+        layout = re.sub(r"(?m)^State=.*$", lambda _: "State=" + DOLPHIN_PANELS, layout)
+    else:
+        layout += f"\n[State]\nState={DOLPHIN_PANELS}\n"
+    write(DOLPHIN_STATE, layout)
+    done.write("1")
+
+
+def apply(o, state):
+    p, dark, font = o["palette"], o["dark"], o["font"]
+    kfont = lambda size, weight=400: f"{font},{size},-1,5,{weight},0,0,0,0,0,0,0,0,0,0,1"
+    icons = "breeze-plus-dark" if dark else "breeze-plus"
+    glass = {"solid": 1, "clear": .6}.get(o["glass"], .78)
+    tela = {"wallpaper": "grey", "graphite": "grey", "red": "pink", "orange": "yellow"}.get(o["accent"], o["accent"])
+    values = {
+        ("kdeglobals", "General", "font"): kfont(10), ("kdeglobals", "General", "menuFont"): kfont(10),
+        ("kdeglobals", "General", "toolBarFont"): kfont(10), ("kdeglobals", "General", "smallestReadableFont"): kfont(9),
+        ("kdeglobals", "WM", "activeFont"): kfont(10, 600),
+        ("kdeglobals", "Icons", "Theme"): icons, ("kdeglobals", "KDE", "widgetStyle"): "kvantum-dark" if dark else "kvantum",
+        ("kdeglobals", "KFileDialog Settings", "Places Icons Auto-resize"): "false",
+        ("kdeglobals", "KFileDialog Settings", "Places Icons Static Size"): "22",
+        ("Kvantum/kvantum.kvconfig", "General", "theme"): "Apple",
+        ("dolphinrc", "General", "ShowStatusBar"): "Small",
+        ("darklyrc", "Common", "CornerRadius"): "8",
+        ("darklyrc", "Style", "TabDrawHighlight"): "false",
+        ("qt6ct/qt6ct.conf", "Appearance", "style"): "Darkly",
+        ("qt6ct/qt6ct.conf", "Appearance", "custom_palette"): "true",
+        ("qt6ct/qt6ct.conf", "Appearance", "color_scheme_path"): str(CONFIG / "qt6ct/colors/apple.conf"),
+        ("qt6ct/qt6ct.conf", "Appearance", "icon_theme"): icons,
+        ("qt6ct/qt6ct.conf", "Fonts", "general"): f'"{kfont(10)}"',
+        # GTK 3 on X11 reads this file instead of gsettings
+        ("gtk-3.0/settings.ini", "Settings", "gtk-theme-name"): "adw-gtk3-dark" if dark else "adw-gtk3",
+        ("gtk-3.0/settings.ini", "Settings", "gtk-application-prefer-dark-theme"): "1" if dark else "0",
+        ("gtk-3.0/settings.ini", "Settings", "gtk-font-name"): f"{font} 10.5",
+    }
+    gsettings = {"font-name": f"{font} 10.5"}
+    if (DATA / "icons" / f"Tela-circle-{tela}").is_dir():
+        gsettings["icon-theme"] = f"Tela-circle-{tela}"
+
+    source = Path(__file__).read_text() + Path(apple_kvantum.__file__).read_text()
+    key = hashlib.sha1((json.dumps(o, sort_keys=True) + source).encode()).hexdigest()
+    if state.get("applied") != key:
+        # plasma-apply-colorscheme ignores a scheme with the current name, so two names take turns
+        base = "AppleDark" if dark else "AppleLight"
+        name = base + "2" if ini(CONFIG / "kdeglobals").get("General", "ColorScheme", fallback="") == base else base
+        write(DATA / "color-schemes" / f"{name}.colors", kde_scheme(name, p, dark))
+        write(CONFIG / "qt6ct/colors/apple.conf", qt6ct_palette(p, dark))
+        kvantum = "AppleDark" if dark else "Apple"  # The names that the styles kvantum-dark and kvantum look for
+        write(CONFIG / f"Kvantum/Apple/{kvantum}.svg", apple_kvantum.svg(p, dark, glass))
+        write(CONFIG / f"Kvantum/Apple/{kvantum}.kvconfig", apple_kvantum.kvconfig(p, dark))
+        set_ini(values)
+        run("plasma-apply-colorscheme", name)
+        # Open windows and the file dialog service load the other style. 2 is KGlobalSettings::StyleChanged
+        run("dbus-send", "--type=signal", "/KGlobalSettings", "org.kde.KGlobalSettings.notifyChange", "int32:2", "int32:0")
+        run("dbus-send", "--type=signal", "/KDEPlatformTheme", "org.kde.KDEPlatformTheme.refreshFonts")
+        for k, v in gsettings.items():
+            run("gsettings", "set", IFACE, k, v)
+        state["applied"] = key
+        write(STATE, json.dumps(state))
+    for path in GTK_FILES:  # Matugen rewrites these, so check every time
+        text = strip_gtk(path) + f"\n{BEGIN}\n{gtk_css(p, dark, '4.0' in str(path)).strip()}\n{END}\n"
+        if not path.exists() or path.read_text(encoding="utf-8") != text:
+            write(path, text)
+
+
+apply(json.loads(sys.argv[1]), json.loads(STATE.read_text()) if STATE.exists() else {})
+finder_layout()  # Last, because it can wait

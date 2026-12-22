@@ -1,0 +1,903 @@
+#!/usr/bin/env python3
+# xmas — новорічна сцена для терміналу (truecolor + напівблоки ▀).
+# Клавіші: q / Esc — вихід, f — феєрверк, пробіл — пауза.
+import colorsys, math, os, random, select, signal, sys, termios, time, tty
+
+FPS = 30
+LIGHT_PAL = [(255, 50, 40), (255, 170, 30), (60, 230, 90), (60, 140, 255), (220, 70, 255), (255, 230, 120)]
+ORN_PAL = [(210, 20, 30), (230, 170, 40), (30, 80, 220), (200, 200, 215), (170, 30, 160), (20, 160, 150)]
+FW_PAL = [(255, 60, 60), (255, 200, 60), (80, 180, 255), (180, 90, 255), (60, 255, 140), (255, 120, 200), (255, 255, 255)]
+
+
+def mix(a, b, t):
+    return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t)
+
+
+def clamp01(v):
+    return 0.0 if v < 0 else (1.0 if v > 1 else v)
+
+
+def _h(ix, iy, seed):
+    n = (ix * 374761393 + iy * 668265263 + seed * 982451653) & 0xffffffff
+    n = ((n ^ (n >> 13)) * 1274126177) & 0xffffffff
+    return ((n ^ (n >> 16)) & 0xffff) / 65535.0
+
+
+def noise(x, y, seed=0):
+    ix, iy = math.floor(x), math.floor(y)
+    fx, fy = x - ix, y - iy
+    fx, fy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
+    a, b = _h(ix, iy, seed), _h(ix + 1, iy, seed)
+    c, d = _h(ix, iy + 1, seed), _h(ix + 1, iy + 1, seed)
+    return a + (b - a) * fx + (c - a + (a - b + d - c) * fx) * fy
+
+
+def fbm(x, y, seed=0, octaves=4):
+    s = tot = 0.0
+    amp = 1.0
+    for o in range(octaves):
+        s += noise(x, y, seed + o * 17) * amp
+        tot += amp
+        x, y, amp = x * 2.03, y * 2.03, amp * 0.5
+    return s / tot
+
+
+def kernel(radius, sigma):
+    r = int(math.ceil(radius))
+    return [(dx, dy, math.exp(-(dx * dx + dy * dy) / (2 * sigma * sigma)))
+            for dy in range(-r, r + 1) for dx in range(-r, r + 1) if dx * dx + dy * dy <= radius * radius]
+
+
+class Scene:
+    def __init__(self, cols, rows):
+        self.cols, self.rows = cols, rows
+        self.W, self.H = cols, rows * 2
+        self.prev = None
+        self.rnd = random.Random()
+        self.build()
+
+    # ------------------------------------------------------------ static scene
+    def build(self):
+        W, H = self.W, self.H
+        N = W * H
+        rnd = random.Random(2027)
+        R, G, B = [0.0] * N, [0.0] * N, [0.0] * N
+        fg = bytearray(N)   # 1 — тверде (гори, земля, ялинка), 2 — місяць/цифри
+        tm = bytearray(N)   # маска ялинки
+
+        def put(i, c):
+            R[i], G[i], B[i] = c
+
+        def add(i, c, k):
+            R[i] += c[0] * k
+            G[i] += c[1] * k
+            B[i] += c[2] * k
+
+        # небо
+        for y in range(H):
+            t = y / H
+            c = mix((2, 3, 14), (12, 16, 48), t / 0.45) if t < 0.45 else \
+                mix((12, 16, 48), (58, 36, 96), clamp01((t - 0.45) / 0.35))
+            for x in range(W):
+                put(y * W + x, c)
+
+        # Чумацький Шлях
+        ax, ay = W * 0.02, H * 0.70
+        lx, ly = W * 1.0 - ax, -H * 0.12 - ay
+        ln = math.hypot(lx, ly)
+        nx, ny = -ly / ln, lx / ln
+        bw = H * 0.13
+        for y in range(int(H * 0.64)):
+            for x in range(W):
+                d = ((x - ax) * nx + (y - ay) * ny) / bw
+                if abs(d) > 2.2:
+                    continue
+                i = y * W + x
+                g = math.exp(-d * d)
+                n1 = fbm(x * 0.06, y * 0.09, 11)
+                dust = clamp01((fbm(x * 0.1, y * 0.14, 23) - 0.42) * 3) * math.exp(-(d + 0.15) ** 2 * 5)
+                k = g * (0.3 + 0.9 * n1) * (1 - 0.85 * dust)
+                add(i, mix((48, 36, 92), (100, 104, 138), n1), k * 0.6)
+                if rnd.random() < 0.12 * g * n1:
+                    add(i, (190, 195, 235), rnd.uniform(0.2, 0.75))
+
+        # місяць
+        mx, my = W * 0.10, H * 0.15
+        mR = max(2.6, min(W, H) * 0.065)
+        craters = [(rnd.uniform(-.55, .55) * mR, rnd.uniform(-.55, .55) * mR, rnd.uniform(.12, .3) * mR) for _ in range(6)]
+        for y in range(max(0, int(my - mR * 7)), min(H, int(my + mR * 7) + 1)):
+            for x in range(max(0, int(mx - mR * 7)), min(W, int(mx + mR * 7) + 1)):
+                dx, dy = x + 0.5 - mx, y + 0.5 - my
+                d = math.hypot(dx, dy)
+                i = y * W + x
+                if d > mR - 0.5:
+                    add(i, (70, 80, 125), math.exp(-(d - mR) / (mR * 0.9)) * 0.85)
+                cov = clamp01(mR - d + 0.5)
+                if cov > 0:
+                    k = 0.8 + 0.2 * math.sqrt(max(0, 1 - (d / mR) ** 2))
+                    for cx, cy, cr in craters:
+                        if math.hypot(dx - cx, dy - cy) < cr:
+                            k *= 0.87
+                    put(i, mix((R[i], G[i], B[i]), (252 * k, 246 * k, 224 * k), cov))
+                    if cov > 0.5:
+                        fg[i] = 2
+
+        # гори
+        def ridge(x, base, amp, ph):
+            u = x / W * 10
+            return H * base + H * amp * (math.sin(u * 1.1 + ph) * 0.6 + math.sin(u * 2.9 + ph * 2) * 0.3 + math.sin(u * 6.3 + ph * 3) * 0.14)
+
+        self.sky_bottom = [0] * W
+        far = [ridge(x, 0.60, 0.09, 1.3) for x in range(W + 1)]
+        near = [ridge(x, 0.71, 0.04, 4.1) for x in range(W + 1)]
+        for x in range(W):
+            rf = far[x]
+            self.sky_bottom[x] = int(rf)
+            lit = 1.3 if far[x + 1] < rf else 0.8
+            for y in range(max(0, int(rf)), H):
+                i = y * W + x
+                cov = clamp01(y + 1 - rf)
+                depth = y - rf
+                cap = max(0.0, (H * 0.6 - rf) * 0.55) * (0.5 + fbm(x * 0.15, 0.5, 7))
+                tex = 0.78 + 0.44 * fbm(x * 0.12, y * 0.22, 5)
+                if depth < cap and noise(x * 0.55, y * 0.09, 9) < 0.66:
+                    c = mix((150, 158, 210), (34, 36, 80), (max(0.0, depth) / cap) ** 1.5 if cap else 1)
+                    c = (c[0] * lit * tex, c[1] * lit * tex, c[2] * lit * tex)
+                else:
+                    c = (32 * lit * 0.9 * tex, 34 * lit * 0.9 * tex, 76 * lit * 0.9 * tex)
+                put(i, mix((R[i], G[i], B[i]), c, cov))
+                fg[i] = 1
+        # ближні пагорби з лісом
+        trees = []
+        x = rnd.randint(0, 4)
+        while x < W:
+            trees.append((x, rnd.uniform(H * 0.025, H * 0.06)))
+            x += rnd.randint(2, 6)
+        for x in range(W):
+            rn = near[x]
+            for y in range(max(0, int(rn)), H):
+                i = y * W + x
+                k = 0.82 + 0.36 * fbm(x * 0.2, y * 0.3, 13)
+                put(i, mix((R[i], G[i], B[i]), (18 * k, 20 * k, 48 * k), clamp01(y + 1 - rn)))
+                fg[i] = 1
+        for tx, th in trees:
+            base = near[min(tx, W)]
+            for y in range(max(0, int(base - th)), int(base) + 1):
+                hw = (y - (base - th)) / th * th * 0.32
+                for x in range(int(tx - hw), int(tx + hw) + 1):
+                    if 0 <= x < W and 0 <= y < H:
+                        i = y * W + x
+                        put(i, (11, 20, 34))
+                        fg[i] = 1
+
+        # село з вікнами, що світяться
+        self.chimneys = []
+        for fx in (0.03, 0.09, 0.145, 0.86, 0.925, 0.975):
+            hs = max(4, int(H * rnd.uniform(0.04, 0.055)))
+            hx = int(W * fx)
+            if hx + hs >= W:
+                continue
+            base = int(min(near[hx], near[hx + hs])) + 1
+            bh, rh = max(2, int(hs * 0.6)), max(2, hs // 2)
+            for y in range(base - bh - rh, base + 1):
+                for x in range(hx - 1, hx + hs + 1):
+                    if not (0 <= x < W and 0 <= y < H):
+                        continue
+                    i = y * W + x
+                    if y >= base - bh:
+                        if hx <= x < hx + hs:
+                            put(i, (34, 26, 32) if (y - base) % 2 else (28, 21, 27))
+                            fg[i] = 1
+                    else:
+                        q = (y - (base - bh - rh)) / rh
+                        if abs(x + 0.5 - (hx + hs / 2)) <= (hs / 2 + 1) * q + 0.5:
+                            put(i, mix((215, 222, 250), (130, 135, 175), q))
+                            fg[i] = 1
+            wy = base - bh // 2 - 1 if bh > 2 else base - 1
+            for wx in ([hx + 1, hx + hs - 2] if hs >= 5 else [hx + hs // 2]):
+                if rnd.random() < 0.85:
+                    for dx, dy, w in kernel(2.6, 1.1):
+                        x, y = wx + dx, wy + dy
+                        if 0 <= x < W and 0 <= y < H:
+                            add(y * W + x, (120, 70, 20), w * 0.45)
+                    put(wy * W + wx, (255, 196, 96))
+            cx = hx + hs - 2
+            self.chimneys.append((cx + 0.5, base - bh - rh * 0.6 - 2))
+            for y in range(int(base - bh - rh * 0.6 - 1), base - bh - rh // 3):
+                if 0 <= y < H:
+                    put(y * W + cx, (40, 30, 34))
+        self.puffs = []
+
+        # земля
+        def yg(x):
+            u = x / W
+            return H * 0.81 + H * 0.022 * math.sin(u * 9 + 0.5) + H * 0.012 * math.sin(u * 23)
+
+        self.yg = [yg(x) for x in range(W)]
+        sparkles = []
+        for x in range(W):
+            g = self.yg[x]
+            slope = yg(x + 1) - g
+            lit = 1.0 - slope * 0.6
+            for y in range(max(0, int(g)), H):
+                i = y * W + x
+                t = clamp01((y - g) / (H * 0.2))
+                c = mix((210, 220, 248), (88, 98, 160), t ** 0.8)
+                k = lit * rnd.uniform(0.95, 1.03) * (0.88 + 0.22 * fbm(x * 0.045, y * 0.35, 31))
+                put(i, mix((R[i], G[i], B[i]), (c[0] * k, c[1] * k, c[2] * k), clamp01(y + 1 - g)))
+                fg[i] = 1
+                if rnd.random() < 0.012:
+                    sparkles.append((i, rnd.uniform(0, 6.28), rnd.uniform(0.7, 2.2)))
+        self.sparkles = sparkles
+
+        # ялинка
+        x0 = W * 0.42
+        g0 = self.yg[int(x0)]
+        yt = H * 0.13
+        yb = g0 - max(2, H * 0.035)
+        Ht = yb - yt
+        halfw = min(Ht * 0.40, W * 0.24)
+        self.x0, self.yt, self.Ht, self.halfw = x0, yt, Ht, halfw
+        tops, bots = [0, .2, .4, .6], [.33, .55, .78, 1.0]
+        wbs, w0s = [.42, .62, .82, 1.0], [0, .18, .26, .34]
+        tiers = [(yt + Ht * tops[i], yt + Ht * bots[i], halfw * wbs[i], halfw * w0s[i], i) for i in range(4)]
+
+        def droop(dx, wb, i):
+            return (abs(dx) / wb) ** 2 * Ht * 0.04 - abs(math.sin(dx * 0.55 + i)) * Ht * 0.014
+
+        def tier_w(tier, y):
+            a, b, wb, w0, _ = tier
+            u = clamp01((y - a) / (b - a))
+            return w0 + (wb - w0) * u ** 0.85
+
+        self.tree_w = [0.0] * H
+        for y in range(H):
+            yc = y + 0.5
+            self.tree_w[y] = max([tier_w(t, yc) for t in tiers if t[0] <= yc <= t[1]] or [0])
+
+        ymax = int(yb + Ht * 0.05) + 1
+        for y in range(max(0, int(yt)), min(H, ymax)):
+            yc = y + 0.5
+            for x in range(max(0, int(x0 - halfw - 2)), min(W, int(x0 + halfw + 3))):
+                dx = x + 0.5 - x0
+                hit = None
+                for tier in tiers:
+                    a, b, wb, w0, i = tier
+                    if yc < a or abs(dx) > wb + 1:
+                        continue
+                    w = tier_w(tier, yc)
+                    edge = b + droop(dx, wb, i)
+                    if yc <= edge + 0.5 and abs(dx) <= w + 0.5:
+                        hit = (tier, w, edge)
+                        break
+                if not hit:
+                    continue
+                (a, b, wb, w0, ti), w, edge = hit
+                idx = y * W + x
+                side = dx / max(w, 1)
+                u = clamp01((yc - a) / (b - a))
+                light = 0.55 - 0.32 * side + 0.30 * u
+                strand = 0.80 + 0.20 * math.sin(((yc - a) * 1.1 - abs(dx) * 0.7) * 1.9)
+                k = light * strand * rnd.uniform(0.85, 1.12) * (0.75 + 0.5 * fbm(x * 0.45, y * 0.6, 51))
+                if ti > 0:
+                    pa, pb, pwb, _, pi = tiers[ti - 1]
+                    if abs(dx) <= pwb:
+                        d = yc - (pb + droop(dx, pwb, pi))
+                        if 0 <= d < 4:
+                            k *= 0.4 + 0.6 * d / 4
+                c = mix((5, 34, 20), (50, 148, 74), clamp01(k / 1.3))
+                if side < -0.8:
+                    c = (c[0] + 25, c[1] + 40, c[2] + 55)
+                if (yc >= edge - 1.2 and rnd.random() < 0.55) or rnd.random() < 0.02:
+                    s = 0.75 + 0.25 * clamp01(light)
+                    c = (226 * s, 234 * s, 255 * s)
+                cov = min(clamp01(w + 0.5 - abs(dx)), clamp01(edge + 0.5 - y))
+                put(idx, mix((R[idx], G[idx], B[idx]), c, max(cov, 0.35)))
+                fg[idx] = 1
+                tm[idx] = 1
+        # стовбур
+        tw = max(1.0, halfw * 0.09)
+        for y in range(int(yb - Ht * 0.06), min(H, int(g0) + 2)):
+            for x in range(int(x0 - tw), int(x0 + tw) + 1):
+                i = y * W + x
+                if 0 <= x < W and not tm[i]:
+                    k = (0.95 - 0.4 * (x + 0.5 - x0) / tw) * rnd.uniform(0.85, 1.1)
+                    put(i, (82 * k, 48 * k, 26 * k))
+                    fg[i] = 1
+        # тінь і теплий відблиск гірлянди на снігу
+        for y in range(int(g0 - H * 0.04), H):
+            for x in range(W):
+                i = y * W + x
+                if tm[i] or y < self.yg[x]:
+                    continue
+                ex = (x - (x0 + halfw * 0.9)) / (halfw * 1.3)
+                ey = (y - (g0 + 1)) / (H * 0.035)
+                e = ex * ex + ey * ey
+                if e < 1:
+                    s = 1 - 0.38 * (1 - e) ** 0.7
+                    R[i] *= s; G[i] *= s; B[i] *= s
+                d = math.hypot((x - x0) / (halfw * 1.4), (y - g0) / (H * 0.08))
+                if d < 1.5:
+                    add(i, (90, 45, 15), (1 - d / 1.5) ** 2 * 0.7)
+
+        # хлопець у чорному: стоїть спиною, дивиться на небо
+        P = H * 0.34
+        px = W * 0.735
+        feet = self.yg[min(W - 1, int(px))] + H * 0.055
+        ptop = feet - P
+        self.person = (px, ptop, P)
+
+        # слід на снігу
+        y, n = feet + 1.5, 0
+        while y < H:
+            q = (y - feet) / max(1.0, H - feet)
+            fx = px + q * W * 0.09 + (1 if n % 2 else -1) * P * 0.05 * (1 + q)
+            for dx in range(int(1 + q * 2.5)):
+                x = int(fx) + dx
+                if 0 <= x < W:
+                    i = int(y) * W + x
+                    R[i] *= 0.7; G[i] *= 0.72; B[i] *= 0.82
+            y += P * 0.055 * (1 + q * 1.6)
+            n += 1
+        # тінь
+        for y in range(int(feet - P * 0.06), min(H, int(feet + P * 0.08))):
+            for x in range(int(px - P * 0.2), min(W, int(px + P * 0.9))):
+                ex, ey = (x + 0.5 - (px + P * 0.36)) / (P * 0.48), (y + 0.5 - feet) / max(1.2, P * 0.045)
+                e = ex * ex + ey * ey
+                if e < 1 and y >= self.yg[x]:
+                    i = y * W + x
+                    sh = 1 - 0.5 * (1 - e) ** 0.6
+                    R[i] *= sh; G[i] *= sh; B[i] *= sh * 1.05
+
+        def seg(u, v, ax, ay, bx, by, r0, r1):
+            dx, dy = bx - ax, by - ay
+            q = clamp01(((u - ax) * dx + (v - ay) * dy) / (dx * dx + dy * dy))
+            return math.hypot(u - ax - dx * q, v - ay - dy * q) <= r0 + (r1 - r0) * q
+
+        def part(u, v):
+            if v < 0 or v > 1:
+                return 0
+            if (u / 0.07) ** 2 + ((v - 0.088) / 0.076) ** 2 <= 1:
+                return 1                                   # голова
+            if (u / 0.085) ** 2 + ((v - 0.195) / 0.038) ** 2 <= 1 or (0.15 <= v < 0.2 and abs(u) < 0.036):
+                return 2                                   # капюшон і шия
+            au = abs(u)
+            if seg(au, v, 0.128, 0.215, 0.152, 0.5, 0.036, 0.029) or (au - 0.153) ** 2 + (v - 0.522) ** 2 <= 0.028 ** 2:
+                return 3                                   # руки
+            if 0.175 <= v < 0.565:
+                w = 0.06 + 0.075 * math.sqrt(clamp01((v - 0.175) / 0.045))
+                if v > 0.24:
+                    w = 0.108 - 0.014 * clamp01((v - 0.24) / 0.2) + 0.008 * clamp01((v - 0.44) / 0.12)
+                return 3 if au <= w else 0                 # куртка
+            q = (v - 0.565) / 0.435
+            c = 0.046 + 0.02 * q
+            lw = 0.049 - 0.012 * q + (0.012 if v > 0.958 else 0)
+            if v < 0.59 and au < 0.098:
+                return 4
+            if abs(au - c) <= lw:
+                return 5 if v > 0.958 else 4               # штани / черевики
+            return 0
+
+        x1, x2 = max(0, int(px - P * 0.2)), min(W, int(px + P * 0.2) + 1)
+        y1, y2 = max(0, int(ptop) - 1), min(H, int(feet) + 1)
+        cov = {}
+        for y in range(y1, y2):
+            for x in range(x1, x2):
+                hits, pc = 0, 0
+                for sy in range(3):
+                    for sx in range(3):
+                        pt = part((x + (sx + 0.5) / 3 - px) / P, (y + (sy + 0.5) / 3 - ptop) / P)
+                        if pt:
+                            hits += 1
+                            pc = pc or pt
+                if hits:
+                    cov[(x, y)] = (hits / 9, part((x + 0.5 - px) / P, (y + 0.5 - ptop) / P) or pc)
+        base_col = {1: (11, 10, 12), 2: (16, 16, 22), 3: (12, 12, 17), 4: (9, 9, 13), 5: (22, 20, 20)}
+
+        def solid(x, y):
+            return cov.get((x, y), (0, 0))[0] > 0.5
+
+        for (x, y), (cv, pt) in cov.items():
+            u, v = (x + 0.5 - px) / P, (y + 0.5 - ptop) / P
+            k = 0.8 + 0.4 * fbm(x * 0.5, y * 0.35, 41)
+            if pt == 3 and 0.25 < v < 0.5 and abs(abs(u) - (0.104 + 0.012 * (v - 0.25) / 0.25)) * P < 0.6:
+                k *= 0.45                                  # складка між рукою і тулубом
+            if pt == 3 and (0.56 - v) * P < 0.9:
+                k *= 0.65                                  # низ куртки
+            if pt == 1:
+                k *= 0.8 + 0.4 * noise(x * 1.7, y * 0.9, 61)
+            c = base_col[pt]
+            c = (c[0] * k, c[1] * k, c[2] * k)
+            dl = next((d for d in (1, 2, 3) if not solid(x - d, y)), 4)
+            dr = next((d for d in (1, 2, 3) if not solid(x + d, y)), 4)
+            rl, rr = max(0, (4 - dl) / 3), max(0, (4 - dr) / 3)
+            rl, rr = rl ** 2, rr ** 2
+            c = (c[0] + rl * 48 + rr * 10, c[1] + rl * 32 + rr * 20, c[2] + rl * 26 + rr * 34)
+            if not solid(x, y - 1):
+                if pt == 1:
+                    c = (c[0] + 30, c[1] + 36, c[2] + 62)
+                elif pt == 3 and rnd.random() < 0.7:
+                    c = (150, 158, 192)                    # сніг на плечах
+            i = y * W + x
+            put(i, mix((R[i], G[i], B[i]), c, cv))
+            if cv > 0.5:
+                fg[i] = 1
+                tm[i] = 1
+
+        # зірки на небі
+        stars = []
+        for _ in range(int(W * H / 80)):
+            x, y = rnd.randrange(W), rnd.randrange(int(H * 0.62))
+            i = y * W + x
+            if not fg[i]:
+                b = rnd.uniform(0.25, 1.0) ** 2 * 230
+                tint = rnd.choice(((0.85, 0.9, 1.0), (0.7, 0.82, 1.0), (1.0, 0.88, 0.7), (1.0, 0.95, 0.9)))
+                stars.append((i, b, rnd.uniform(0, 6.28), rnd.uniform(0.5, 3.5), tint))
+                if b > 150 and rnd.random() < 0.5:
+                    for ln in range(1, 4):
+                        for dx, dy in ((ln, 0), (-ln, 0), (0, ln), (0, -ln)):
+                            if 0 <= x + dx < W and 0 <= y + dy < H:
+                                j = (y + dy) * W + x + dx
+                                if not fg[j]:
+                                    add(j, tint, b * 0.45 / ln ** 1.5)
+        self.stars = stars
+
+        # верхівкова зірка
+        Rs = max(2.4, Ht * 0.075)
+        sx, sy = x0, yt + Rs * 0.1
+        poly = []
+        for k in range(10):
+            a = -math.pi / 2 + k * math.pi / 5
+            r = Rs if k % 2 == 0 else Rs * 0.45
+            poly.append((sx + r * math.cos(a), sy + r * math.sin(a)))
+
+        def inside(px, py):
+            c = False
+            j = len(poly) - 1
+            for k in range(len(poly)):
+                xi, yi = poly[k]
+                xj, yj = poly[j]
+                if (yi > py) != (yj > py) and px < (xj - xi) * (py - yi) / (yj - yi) + xi:
+                    c = not c
+                j = k
+            return c
+
+        for y in range(max(0, int(sy - Rs - 1)), min(H, int(sy + Rs + 2))):
+            for x in range(max(0, int(sx - Rs - 1)), min(W, int(sx + Rs + 2))):
+                cov = sum(inside(x + (a + 0.5) / 3, y + (b + 0.5) / 3) for a in range(3) for b in range(3)) / 9
+                if cov:
+                    i = y * W + x
+                    d = math.hypot(x + 0.5 - sx, y + 0.5 - sy) / Rs
+                    put(i, mix((R[i], G[i], B[i]), mix((255, 252, 215), (255, 178, 40), d), cov))
+        self.star_c, self.Rs = (sx, sy), Rs
+        self.star_glow = []
+        for dx, dy, w in kernel(Rs * 3.5, Rs * 1.2):
+            x, y = int(sx + dx), int(sy + dy)
+            if 0 <= x < W and 0 <= y < H:
+                self.star_glow.append((y * W + x, w))
+
+        # кулі (3D: висота, кут, радіус)
+        self.ornaments = []
+        for _ in range(max(10, min(70, int(Ht * halfw / 16)))):
+            rad = max(0.6, Ht * 0.02 * rnd.uniform(0.75, 1.35))
+            pts = []
+            r = int(math.ceil(rad))
+            for dy in range(-r, r + 1):
+                for dx in range(-r, r + 1):
+                    d2 = (dx * dx + dy * dy) / (rad * rad)
+                    if d2 <= 1.05 or (dx == 0 and dy == 0):
+                        nz = math.sqrt(max(0.0, 1 - d2))
+                        lam = clamp01(0.3 + 0.5 * nz + (-dx * 0.5 - dy * 0.6) / rad * 0.45)
+                        spec = max(0.0, 1 - math.hypot(dx + 0.4 * rad, dy + 0.45 * rad) / (0.35 * rad + 0.6)) ** 2
+                        pts.append((dx, dy, lam, spec))
+            self.ornaments.append((rnd.uniform(0.14, 0.97), rnd.uniform(0, 6.283), rnd.uniform(0.6, 0.9),
+                                   rnd.choice(ORN_PAL), pts))
+        # гірлянда
+        L = max(16, min(80, int(Ht * 0.75)))
+        self.lights = [((k + 0.5) / L, rnd.uniform(0, 6.28), rnd.uniform(1.5, 5)) for k in range(L)]
+        self.glow_k = kernel(4.5, 1.7)
+
+        # сніг
+        self.flakes = [self.new_flake(rnd.uniform(0, H)) for _ in range(int(W * H / 95))]
+        self.fw, self.rockets, self.flashes = [], [], []
+        self.next_fw, self.meteor, self.next_meteor = 1.5, None, 4.0
+        self.flash_k = kernel(max(6, H * 0.11), max(3, H * 0.05))
+
+        self.base = (R, G, B)
+        self.fg, self.tm = fg, tm
+
+    def new_flake(self, y=None):
+        r = self.rnd
+        z = r.random() ** 0.8
+        return [r.uniform(0, self.W), -1.0 if y is None else y, z, r.uniform(0, 6.28), r.uniform(0.5, 1.6)]
+
+    def launch(self):
+        r = self.rnd
+        W, H = self.W, self.H
+        x = r.uniform(W * 0.05, W * 0.95)
+        target = r.uniform(H * 0.07, H * 0.33)
+        start = self.sky_bottom[int(x)]
+        g = H * 0.35
+        self.rockets.append([x, float(start), r.uniform(-3, 3), -math.sqrt(2 * g * max(5, start - target)), g])
+
+    def explode(self, x, y):
+        r = self.rnd
+        H = self.H
+        kind = r.choice(["peony", "peony", "ring", "willow", "twotone", "crackle"])
+        c1, c2 = r.choice(FW_PAL), r.choice(FW_PAL)
+        v0 = H * r.uniform(0.34, 0.48)
+        n = r.randint(90, 150)
+        tilt = r.uniform(0.35, 1.0)
+        rot = r.uniform(0, 6.28)
+        for _ in range(n):
+            a = r.uniform(0, 6.283)
+            if kind == "ring":
+                v = v0 * r.uniform(0.96, 1.04)
+                vx, vy = v * math.cos(a), v * math.sin(a) * tilt
+                vx, vy = vx * math.cos(rot) - vy * math.sin(rot), vx * math.sin(rot) + vy * math.cos(rot)
+            else:
+                u = r.uniform(-1, 1)
+                v = v0 * math.sqrt(1 - u * u) * r.uniform(0.9, 1.05)
+                vx, vy = v * math.cos(a), v * math.sin(a)
+            c, drag, life = c1, 1.5, r.uniform(1.4, 2.3)
+            if kind == "willow":
+                c, drag, life = (255, 185, 90), 2.6, r.uniform(2.5, 3.5)
+            elif kind == "twotone" and math.hypot(vx, vy) < v0 * 0.6:
+                c = c2
+            self.fw.append([x, y, vx, vy, life, life, c, drag, kind == "crackle"])
+        self.flashes.append([x, y, c1, 0.0])
+
+    # ------------------------------------------------------------ frame
+    def render(self, t, dt):
+        W, H = self.W, self.H
+        R, G, B = self.base[0][:], self.base[1][:], self.base[2][:]
+        fg, tm = self.fg, self.tm
+        rnd = self.rnd
+        sin, cos = math.sin, math.cos
+
+        # північне сяйво
+        Lc = H * 0.09
+        top = int(3 * Lc) + 1
+        prof = []
+        for d in range(-4, top + 1):
+            if d >= 0:
+                p = math.exp(-d / Lc) * (1 - math.exp(-(d + 1) * 0.8))
+                c = mix((30, 255, 140), (40, 200, 230), d / Lc) if d < Lc else mix((40, 200, 230), (150, 60, 235), min(1, (d - Lc) / (1.5 * Lc)))
+            else:
+                p = math.exp(d * 0.9)
+                c = (30, 255, 140)
+            prof.append((c[0] * p * 0.95, c[1] * p * 0.95, c[2] * p * 0.95))
+        for x in range(W):
+            I = (0.55 + 0.45 * sin(x * 0.045 + t * 0.25)) * (0.6 + 0.4 * sin(x * 0.011 - t * 0.11 + 2))
+            I = I * I * (0.6 + 0.4 * sin(x * 0.8 + 3 * sin(x * 0.05 + t * 0.6)))
+            if I < 0.02:
+                continue
+            ya = H * 0.30 + H * 0.05 * sin(x * 0.03 + t * 0.35) + H * 0.025 * sin(x * 0.083 - t * 0.6)
+            for y in range(max(0, int(ya - top + 1)), min(self.sky_bottom[x], int(ya + 4))):
+                i = y * W + x
+                if fg[i] == 1:
+                    continue
+                c = prof[int(ya - y) + 4]
+                R[i] += c[0] * I; G[i] += c[1] * I; B[i] += c[2] * I
+
+        # зірки
+        for i, b, ph, sp, tn in self.stars:
+            k = b * (0.55 + 0.45 * sin(t * sp + ph))
+            R[i] += k * tn[0]; G[i] += k * tn[1]; B[i] += k * tn[2]
+
+        # метеор
+        if self.meteor is None and t > self.next_meteor:
+            a = rnd.uniform(0.25, 0.6) * (1 if rnd.random() < 0.5 else -1)
+            self.meteor = [rnd.uniform(W * 0.2, W * 0.8), rnd.uniform(0, H * 0.2), a, 0.0]
+        if self.meteor:
+            mx, my, a, age = self.meteor
+            sp = H * 1.4
+            hx, hy = mx + sin(a) * sp * age * 2, my + cos(abs(a)) * sp * age * 0.6
+            fade = sin(math.pi * min(1, age / 0.9))
+            for k in range(int(H * 0.15)):
+                px, py = hx - sin(a) * k * 0.9, hy - cos(abs(a)) * k * 0.3
+                xi, yi = int(px), int(py)
+                if 0 <= xi < W and 0 <= yi < H:
+                    i = yi * W + xi
+                    if not fg[i]:
+                        w = (1 - k / (H * 0.15)) ** 2 * fade * 230
+                        R[i] += w; G[i] += w; B[i] += w * 1.1
+            self.meteor[3] += dt
+            if self.meteor[3] > 0.9:
+                self.meteor = None
+                self.next_meteor = t + rnd.uniform(5, 12)
+
+        # феєрверки
+        if t > self.next_fw:
+            self.launch()
+            self.next_fw = t + rnd.uniform(1.8, 5.0)
+        for rk in self.rockets[:]:
+            rk[3] += rk[4] * dt
+            rk[0] += rk[2] * dt
+            rk[1] += rk[3] * dt
+            self.fw.append([rk[0], rk[1], rnd.uniform(-2, 2), rnd.uniform(1, 4), 0.5, 0.5, (255, 170, 80), 1.0, False])
+            if rk[3] > -H * 0.04:
+                self.rockets.remove(rk)
+                self.explode(rk[0], rk[1])
+        for fl in self.flashes[:]:
+            fl[3] += dt
+            k = max(0, 1 - fl[3] / 0.35) ** 2
+            if k <= 0:
+                self.flashes.remove(fl)
+                continue
+            cx, cy, c = int(fl[0]), int(fl[1]), fl[2]
+            for dx, dy, w in self.flash_k:
+                x, y = cx + dx, cy + dy
+                if 0 <= x < W and 0 <= y < H:
+                    i = y * W + x
+                    if fg[i] != 1:
+                        w *= k * 0.55
+                        R[i] += (c[0] + 120) * w; G[i] += (c[1] + 120) * w; B[i] += (c[2] + 120) * w
+        grav = H * 0.13
+        alive = []
+        for p in self.fw:
+            p[4] -= dt
+            if p[4] <= 0:
+                continue
+            drag = math.exp(-p[7] * dt)
+            p[2] *= drag
+            p[3] = p[3] * drag + grav * dt
+            p[0] += p[2] * dt
+            p[1] += p[3] * dt
+            alive.append(p)
+            b = (p[4] / p[5]) ** 1.3
+            c = p[6]
+            if p[8] and p[4] < p[5] * 0.45:
+                if rnd.random() < 0.45:
+                    c, b = (255, 255, 230), 1.0
+                else:
+                    b *= 0.2
+            for k, w in ((0, 1.6), (0.04, 0.8), (0.08, 0.45), (0.13, 0.25), (0.2, 0.1)):
+                x, y = int(p[0] - p[2] * k), int(p[1] - p[3] * k)
+                if 0 <= x < W and 0 <= y < H:
+                    i = y * W + x
+                    if fg[i] != 1:
+                        w *= b
+                        R[i] += c[0] * w + 60 * w * (k == 0); G[i] += c[1] * w + 60 * w * (k == 0); B[i] += c[2] * w + 60 * w * (k == 0)
+        self.fw = alive
+
+        # сніг — дальні пластівці за ялинкою
+        wind = W * 0.02 * sin(t * 0.13) + W * 0.012 * sin(t * 0.47)
+        for f in self.flakes:
+            x, y, z, ph, sp = f
+            f[1] = y = y + (5 + 24 * z) * dt * (H / 60)
+            f[0] = x = (x + (wind * z + sin(t * sp + ph) * 3 * z) * dt) % W
+            floor = self.yg[int(x)] - (1 - z) * H * 0.16
+            if y > floor:
+                f[:] = self.new_flake()
+                continue
+            if z >= 0.45 or y < 0:
+                continue
+            i = int(y) * W + int(x)
+            if not tm[i]:
+                k = (0.12 + 0.5 * z) * 255
+                R[i] += k * 0.85; G[i] += k * 0.9; B[i] += k
+
+        # блиски на снігу
+        for i, ph, sp in self.sparkles:
+            s = sin(t * sp + ph)
+            if s > 0.9:
+                k = ((s - 0.9) * 10) ** 2 * 255
+                R[i] += k; G[i] += k; B[i] += k
+
+        # 3D-обертання: кулі, мішура, гірлянда
+        x0, yt, Ht, tw = self.x0, self.yt, self.Ht, self.tree_w
+        rot = t * 0.45
+        for s, th, rr, col, pts in self.ornaments:
+            a = th + rot
+            c = cos(a)
+            if c < 0.1:
+                continue
+            y = int(yt + Ht * s)
+            x = int(x0 + tw[y] * rr * sin(a))
+            b = 0.35 + 0.65 * c
+            gl = max(0.0, cos(a + 0.6)) ** 24
+            for dx, dy, lam, spec in pts:
+                xx, yy = x + dx, y + dy
+                if 0 <= xx < W and 0 <= yy < H:
+                    i = yy * W + xx
+                    if tm[i]:
+                        kk = b * (0.25 + 0.95 * lam)
+                        hl = (spec * 0.8 * b + gl * spec * 1.5) * 255
+                        R[i] = col[0] * kk + hl
+                        G[i] = col[1] * kk + hl
+                        B[i] = col[2] * kk + hl
+        turns = 4.5
+        nl = len(self.lights)
+        for k in range(nl * 4):
+            s = (k + 0.5) / (nl * 4)
+            a = s * turns * 6.283 + rot + 0.35
+            c = cos(a)
+            if c < 0.1:
+                continue
+            y = int(yt + Ht * (0.06 + 0.92 * s))
+            x = int(x0 + tw[y] * 0.97 * sin(a))
+            if 0 <= x < W:
+                i = y * W + x
+                w = c * (0.45 + 0.35 * sin(s * 90 - t * 4))
+                R[i] = R[i] * 0.4 + 230 * w; G[i] = G[i] * 0.4 + 190 * w; B[i] = B[i] * 0.4 + 90 * w
+        gk = self.glow_k
+        for s, ph, sp in self.lights:
+            a = s * turns * 6.283 + rot
+            c = cos(a)
+            if c < -0.15:
+                continue
+            vis = (c + 0.15) / 1.15
+            y = int(yt + Ht * (0.06 + 0.92 * s))
+            x = int(x0 + tw[y] * 0.98 * sin(a))
+            k = int(s * 97)
+            m = int(t / 8.0 - s * 1.3) % 4
+            if m == 0:
+                col = LIGHT_PAL[k % 6]
+                b = 0.3 + 0.7 * (0.5 + 0.5 * sin(t * sp + ph))
+            elif m == 1:
+                col = LIGHT_PAL[k % 6]
+                b = 0.1 + 0.9 * max(0.0, sin(s * 40 - t * 7)) ** 2
+            elif m == 2:
+                col = (255, 205, 130)
+                b = 0.25 + 0.75 * max(0.0, sin(t * sp * 1.7 + ph)) ** 4
+            else:
+                rgb = colorsys.hsv_to_rgb((s * 2 - t * 0.25) % 1, 0.85, 1)
+                col = (rgb[0] * 255, rgb[1] * 255, rgb[2] * 255)
+                b = 0.9
+            b *= vis
+            for dx, dy, w in gk:
+                xx, yy = x + dx, y + dy
+                if 0 <= xx < W and 0 <= yy < H:
+                    i = yy * W + xx
+                    if dx == 0 and dy == 0:
+                        R[i] = (col[0] + (255 - col[0]) * 0.55) * b + R[i] * (1 - b)
+                        G[i] = (col[1] + (255 - col[1]) * 0.55) * b + G[i] * (1 - b)
+                        B[i] = (col[2] + (255 - col[2]) * 0.55) * b + B[i] * (1 - b)
+                    else:
+                        w *= b * 1.1
+                        R[i] += col[0] * w; G[i] += col[1] * w; B[i] += col[2] * w
+
+        # сяйво зірки та промені
+        pulse = 0.75 + 0.25 * sin(t * 2.2)
+        for i, w in self.star_glow:
+            w *= pulse * 0.7
+            R[i] += 255 * w; G[i] += 200 * w; B[i] += 110 * w
+        sx, sy = self.star_c
+        Rs = self.Rs
+        for n in range(8):
+            ang = t * 0.25 + n * math.pi / 4
+            ln = Rs * (4.2 if n % 2 == 0 else 2.4) * (0.85 + 0.25 * sin(t * 1.7 + n))
+            r = Rs * 0.7
+            while r < ln:
+                x, y = int(sx + cos(ang) * r), int(sy + sin(ang) * r * 0.9)
+                if 0 <= x < W and 0 <= y < H:
+                    i = y * W + x
+                    w = (1 - r / ln) ** 2 * pulse * 200
+                    R[i] += w; G[i] += w * 0.9; B[i] += w * 0.65
+                r += 0.5
+
+        # дим із димарів і подих хлопця
+        if rnd.random() < dt * 3 * len(self.chimneys):
+            cx, cy = rnd.choice(self.chimneys)
+            self.puffs.append([cx, cy, 0.0, -H * 0.035, 4.5, 4.5, 0.35, 1.0])
+        px, ptop, P = self.person
+        if (t % 4.2) < 0.7 and rnd.random() < dt * 14:
+            self.puffs.append([px + rnd.uniform(-0.02, 0.02) * P, ptop + 0.01 * P,
+                               rnd.uniform(-0.04, 0.04) * P, -P * rnd.uniform(0.18, 0.3), 1.6, 1.6, 0.5, 0.6])
+        alive = []
+        for p in self.puffs:
+            p[4] -= dt
+            if p[4] <= 0:
+                continue
+            alive.append(p)
+            p[0] += (p[2] + wind * 0.25) * dt
+            p[1] += p[3] * dt
+            age = 1 - p[4] / p[5]
+            a = p[6] * min(1.0, age * 6) * (1 - age)
+            rad = p[7] * (1 + age * 2.5)
+            cx, cy = p[0], p[1]
+            for yy in range(int(cy - rad), int(cy + rad) + 1):
+                for xx in range(int(cx - rad), int(cx + rad) + 1):
+                    if 0 <= xx < W and 0 <= yy < H:
+                        d = math.hypot(xx + 0.5 - cx, yy + 0.5 - cy) / (rad + 0.5)
+                        if d < 1:
+                            w = (1 - d) * a * 110
+                            i = yy * W + xx
+                            R[i] += w * 0.85; G[i] += w * 0.88; B[i] += w
+        self.puffs = alive
+
+        # сніг — ближні пластівці поверх усього
+        for x, y, z, ph, sp in self.flakes:
+            if z < 0.45 or y < 0:
+                continue
+            xi, yi = int(x), int(y)
+            k = (0.3 + 0.7 * z) * 255
+            i = yi * W + xi
+            R[i] += k * 0.88; G[i] += k * 0.92; B[i] += k
+            if z > 0.82:
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    xx, yy = xi + dx, yi + dy
+                    if 0 <= xx < W and 0 <= yy < H:
+                        j = yy * W + xx
+                        R[j] += k * 0.3; G[j] += k * 0.32; B[j] += k * 0.35
+
+        return self.encode(R, G, B, t)
+
+    def encode(self, R, G, B, t):
+        W, rows = self.W, self.rows
+        prev = self.prev
+        cur = [None] * (W * rows)
+        out = []
+        for cy in range(rows):
+            i0 = cy * 2 * W
+            i1 = i0 + W
+            last = -2
+            for cx in range(W):
+                a, b = i0 + cx, i1 + cx
+                ra, ga, ba, rb, gb, bb = R[a], G[a], B[a], R[b], G[b], B[b]
+                key = (int(ra if ra < 255 else 255), int(ga if ga < 255 else 255), int(ba if ba < 255 else 255),
+                       int(rb if rb < 255 else 255), int(gb if gb < 255 else 255), int(bb if bb < 255 else 255))
+                n = cy * W + cx
+                cur[n] = key
+                if prev is not None and prev[n] == key:
+                    continue
+                if cx != last + 1:
+                    out.append(f"\x1b[{cy + 1};{cx + 1}H")
+                last = cx
+                out.append("\x1b[38;2;%d;%d;%d;48;2;%d;%d;%dm▀" % key)
+        self.prev = cur
+        return "".join(out)
+
+
+def main():
+    if not sys.stdout.isatty():
+        sys.exit("Запускайте в терміналі.")
+    fd = sys.stdin.fileno()
+    old = termios.tcgetattr(fd)
+    out = sys.stdout
+    resized = [True]
+    signal.signal(signal.SIGWINCH, lambda *a: resized.__setitem__(0, True))
+    scene, t, paused = None, 0.0, False
+    try:
+        tty.setcbreak(fd)
+        out.write("\x1b[?1049h\x1b[?25l\x1b[?7l")
+        last = time.monotonic()
+        while True:
+            if resized[0]:
+                resized[0] = False
+                cols, rows = os.get_terminal_size()
+                out.write("\x1b[0m\x1b[2J")
+                if cols < 40 or rows < 15:
+                    out.write("\x1b[HЗбільште вікно терміналу (мінімум 40×15)")
+                    out.flush()
+                    scene = None
+                else:
+                    scene = Scene(cols, rows)
+            now = time.monotonic()
+            dt = min(0.1, now - last)
+            last = now
+            if scene and not paused:
+                t += dt
+                out.write("\x1b[?2026h" + scene.render(t, dt) + "\x1b[0m\x1b[?2026l")
+                out.flush()
+            delay = max(0.0, 1 / FPS - (time.monotonic() - now))
+            r, _, _ = select.select([fd], [], [], delay)
+            if r:
+                keys = os.read(fd, 64)
+                if b'q' in keys or b'Q' in keys or keys == b'\x1b':
+                    break
+                if b' ' in keys:
+                    paused = not paused
+                if scene and (b'f' in keys or b'F' in keys):
+                    scene.launch()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        out.write("\x1b[0m\x1b[?7h\x1b[?25h\x1b[?1049l")
+        out.flush()
+        termios.tcsetattr(fd, termios.TCSADRAIN, old)
+
+
+if __name__ == "__main__":
+    main()

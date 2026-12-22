@@ -1,0 +1,26 @@
+{
+    "claudeCode.preferredLocation": "panel"
+,
+  "material-code.primaryColor": "#7f562f",
+  "explorer.confirmDelete": false,
+  "explorer.confirmDragAndDrop": false,
+  "js/ts.updateImportsOnFileMove.enabled": "always",
+  "claudeCode.allowDangerouslySkipPermissions": true,
+  "chat.tools.terminal.autoApprove": {
+    "git add": true,
+    "git commit": true
+  },
+  "git.enableSmartCommit": true,
+  "github.copilot.nextEditSuggestions.enabled": false,
+  "github.copilot.enable": {
+    "*": false,
+    "plaintext": false,
+    "markdown": false,
+    "scminput": false,
+    "typescript": false
+  },
+  "workbench.statusBar.visible": false,
+  "explorer.confirmPasteNative": false,
+  "claudeCode.hideOnboarding": true,
+  "claudeCode.newLook": true
+}

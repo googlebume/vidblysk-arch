@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""Повертає збережені налаштування камери після кожного старту стріму.
+
+Chrome при кожному вмиканні камери скидає її v4l2-контроли до заводських
+(ResetUserAndCameraControlsToDefault у v4l2_capture_delegate.cc). Сторож чекає
+inotify-подію відкриття вузла камери і, якщо з'явився новий процес, що стрімить
+(має mmap на пристрої), запускає camera-tune. Без подій не споживає CPU.
+"""
+import ctypes
+import glob
+import os
+import re
+import select
+import subprocess
+import sys
+import time
+
+IN_OPEN = 0x20
+TUNE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "camera-tune")
+SETTLE_SECONDS = 1.5  # Chrome скидає контроли одразу після відкриття — даємо йому закінчити
+
+
+def rgb_node():
+    for dev in sorted(glob.glob("/dev/video*")):
+        probe = subprocess.run(["v4l2-ctl", "-d", dev, "--get-ctrl=brightness"], capture_output=True)
+        if probe.returncode == 0:
+            return dev
+    return None
+
+
+def streamers(dev):
+    # fuser позначає mmap літерою "m" після PID
+    out = subprocess.run(["fuser", dev], capture_output=True, text=True)
+    return set(re.findall(r"(\d+)m", out.stdout + out.stderr))
+
+
+def drain(fd):
+    while select.select([fd], [], [], 0)[0]:
+        os.read(fd, 4096)
+
+
+def main():
+    dev = rgb_node()
+    if dev is None:
+        sys.exit("camera-tune-watch: камеру не знайдено")
+    libc = ctypes.CDLL("libc.so.6", use_errno=True)
+    fd = libc.inotify_init1(0)
+    if fd < 0 or libc.inotify_add_watch(fd, dev.encode(), IN_OPEN) < 0:
+        sys.exit(f"camera-tune-watch: inotify: {os.strerror(ctypes.get_errno())}")
+
+    known = streamers(dev)
+    while True:
+        os.read(fd, 4096)  # блокується до наступного відкриття пристрою
+        time.sleep(SETTLE_SECONDS)
+        drain(fd)
+        now = streamers(dev)
+        if now - known:
+            subprocess.run([TUNE, dev])
+            drain(fd)  # власні відкриття v4l2-ctl не мають запускати новий цикл
+        known = now
+
+
+if __name__ == "__main__":
+    main()

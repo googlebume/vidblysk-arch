@@ -1,0 +1,198 @@
+#!/usr/bin/env python3
+"""Авто-режим «Захисту від засвітів» для вбудованої камери.
+
+Поки камерою через PipeWire користується інша програма (Meet у Chrome), служба бере
+ті самі кадри (2 за секунду), міряє яскравість обличчя в центрі кадру і зсуває силу
+від −100 (світліше) до +100 (темніше), щоб тримати обличчя біля цілі. Сама камеру
+не вмикає: без іншого споживача нічого не робить.
+
+Режим береться з ~/.config/camera-glare.conf (mode=auto|manual), який пише сторінка
+«Камера» в Settings оболонки. Шкала сили та сама, що на сторінці (strength_to_ctrls).
+"""
+import glob
+import json
+import os
+import select
+import subprocess
+import time
+
+CONF = os.path.expanduser("~/.config/camera-glare.conf")
+TARGET = 100        # яскравість обличчя (0–255), до якої тягнемо
+DEADBAND = 6        # у цих межах нічого не міняємо, щоб картинка не «дихала»
+GAIN = 0.5          # кроків сили на одиницю помилки
+MAX_STEP = 8        # найбільша зміна сили за кадр
+FRAME_W, FRAME_H = 160, 90
+FACE_BOX = (64, 34, 104, 80)  # центр кадру, де зазвичай обличчя (x0, y0, x1, y1)
+CHECK_SECONDS = 2   # як часто перевіряти режим і чи є інший споживач
+EVAL_SECONDS = 0.5  # як часто оцінювати кадр
+SETTLE_SECONDS = 1.0  # після зміни чекаємо, поки вона дійде до кадру, — інакше регулятор розгойдується
+CLIENT_NAME = "camera-glare-auto"
+
+GAMMA_NEUTRAL, GAMMA_DARK, GAMMA_BRIGHT = 120, 90, 150
+BRIGHT_NEUTRAL, BRIGHT_DARK, BRIGHT_BRIGHT = 128, 68, 160
+
+
+def strength_to_ctrls(s):
+    """−100…+100 → (gamma, brightness): спершу гамма, за її межею — яскравість."""
+    if s >= 0:
+        gamma = GAMMA_NEUTRAL - (GAMMA_NEUTRAL - GAMMA_DARK) * min(s, 50) / 50
+        bright = BRIGHT_NEUTRAL - (BRIGHT_NEUTRAL - BRIGHT_DARK) * max(s - 50, 0) / 50
+    else:
+        gamma = GAMMA_NEUTRAL + (GAMMA_BRIGHT - GAMMA_NEUTRAL) * min(-s, 50) / 50
+        bright = BRIGHT_NEUTRAL + (BRIGHT_BRIGHT - BRIGHT_NEUTRAL) * max(-s - 50, 0) / 50
+    return round(gamma), round(bright)
+
+
+def ctrls_to_strength(gamma, bright):
+    s = (GAMMA_NEUTRAL - gamma) / (GAMMA_NEUTRAL - GAMMA_DARK) * 50
+    if bright < BRIGHT_NEUTRAL:
+        s += (BRIGHT_NEUTRAL - bright) / (BRIGHT_NEUTRAL - BRIGHT_DARK) * 50
+    else:
+        s -= (bright - BRIGHT_NEUTRAL) / (BRIGHT_BRIGHT - BRIGHT_NEUTRAL) * 50
+    return max(-100.0, min(100.0, s))
+
+
+def read_mode():
+    try:
+        with open(CONF) as f:
+            for line in f:
+                if line.startswith("mode="):
+                    return line.split("=", 1)[1].strip()
+    except OSError:
+        pass
+    return "auto"
+
+
+def rgb_node():
+    for dev in sorted(glob.glob("/dev/video*")):
+        if subprocess.run(["v4l2-ctl", "-d", dev, "--get-ctrl=brightness"], capture_output=True).returncode == 0:
+            return dev
+    return None
+
+
+def get_ctrls(dev):
+    out = subprocess.run(["v4l2-ctl", "-d", dev, "-C", "gamma,brightness"], capture_output=True, text=True).stdout
+    values = dict(line.split(": ") for line in out.strip().splitlines())
+    return int(values["gamma"]), int(values["brightness"])
+
+
+def camera_users(dev):
+    """(serial PipeWire-вузла камери, чи є споживач, окрім нас)."""
+    dump = json.loads(subprocess.run(["pw-dump"], capture_output=True, text=True).stdout or "[]")
+    nodes = {o["id"]: o for o in dump if o.get("type") == "PipeWire:Interface:Node"}
+    camera = next((n for n in nodes.values()
+                   if n["info"]["props"].get("api.v4l2.path") == dev
+                   and n["info"]["props"].get("media.class") == "Video/Source"), None)
+    if camera is None:
+        return None, False
+    for link in dump:
+        if link.get("type") != "PipeWire:Interface:Link":
+            continue
+        info = link["info"]
+        if info.get("output-node-id") != camera["id"]:
+            continue
+        consumer = nodes.get(info.get("input-node-id"), {}).get("info", {}).get("props", {})
+        # Свій потік впізнаємо за іменем вузла: PID записаний не на вузлі, а на клієнті PipeWire,
+        # і порівняння за ним вважало наш аналізатор «чужим» — камера не вимикалась ніколи.
+        if consumer.get("node.name") != CLIENT_NAME:
+            return camera["info"]["props"]["object.serial"], True
+    return camera["info"]["props"]["object.serial"], False
+
+
+class Pipeline:
+    """pipewiresrc → (MJPEG) → ffmpeg → сірі кадри 160x90 на stdout."""
+
+    def __init__(self, serial):
+        self.gst = subprocess.Popen(
+            ["gst-launch-1.0", "-q", "pipewiresrc", f"target-object={serial}", f"client-name={CLIENT_NAME}",
+             "!", "image/jpeg", "!", "fdsink", "fd=1"],
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        self.ffmpeg = subprocess.Popen(
+            ["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "mjpeg", "-i", "pipe:0",
+             "-vf", f"scale={FRAME_W}:{FRAME_H},format=gray", "-f", "rawvideo", "pipe:1"],
+            stdin=self.gst.stdout, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        self.gst.stdout.close()
+        self.buf = b""
+
+    def alive(self):
+        return self.gst.poll() is None and self.ffmpeg.poll() is None
+
+    def frames(self, timeout):
+        """Найсвіжіший кадр з кожної порції, що прийшла за timeout секунд (старіші відкидаємо)."""
+        deadline = time.monotonic() + timeout
+        size = FRAME_W * FRAME_H
+        while (left := deadline - time.monotonic()) > 0:
+            if not select.select([self.ffmpeg.stdout], [], [], left)[0]:
+                break
+            chunk = os.read(self.ffmpeg.stdout.fileno(), 65536)
+            if not chunk:
+                break
+            self.buf += chunk
+            if len(self.buf) >= size:
+                whole = len(self.buf) // size * size
+                frame, self.buf = self.buf[whole - size:whole], self.buf[whole:]
+                yield frame
+
+    def stop(self):
+        for proc in (self.gst, self.ffmpeg):
+            proc.terminate()
+        for proc in (self.gst, self.ffmpeg):
+            try:
+                proc.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+
+
+def face_luma(frame):
+    x0, y0, x1, y1 = FACE_BOX
+    total = sum(sum(frame[y * FRAME_W + x0:y * FRAME_W + x1]) for y in range(y0, y1))
+    return total / ((x1 - x0) * (y1 - y0))
+
+
+def main():
+    dev = rgb_node()
+    if dev is None:
+        raise SystemExit("camera-glare-auto: камеру не знайдено")
+    pipeline = None
+    strength = None
+    ema = None
+    next_eval = 0.0
+    while True:
+        serial, others = (None, False)
+        if read_mode() == "auto":
+            serial, others = camera_users(dev)
+        if not others or serial is None:
+            if pipeline:
+                pipeline.stop()
+                pipeline = None
+            time.sleep(CHECK_SECONDS)
+            continue
+        if pipeline is None or not pipeline.alive():
+            if pipeline:
+                pipeline.stop()
+            pipeline = Pipeline(serial)
+            strength = ctrls_to_strength(*get_ctrls(dev))
+            ema = None
+            subprocess.run(["v4l2-ctl", "-d", dev, "--set-ctrl=backlight_compensation=0"])
+            next_eval = time.monotonic() + SETTLE_SECONDS
+        for frame in pipeline.frames(CHECK_SECONDS):
+            if time.monotonic() < next_eval:
+                continue
+            next_eval = time.monotonic() + EVAL_SECONDS
+            luma = face_luma(frame)
+            ema = luma if ema is None else ema * 0.6 + luma * 0.4
+            error = ema - TARGET
+            if abs(error) <= DEADBAND:
+                continue
+            new = max(-100.0, min(100.0, strength + max(-MAX_STEP, min(MAX_STEP, error * GAIN))))
+            if strength_to_ctrls(new) != strength_to_ctrls(strength):
+                gamma, bright = strength_to_ctrls(new)
+                subprocess.run(["v4l2-ctl", "-d", dev, f"--set-ctrl=gamma={gamma},brightness={bright}"])
+                print(f"обличчя {ema:.0f} → сила {new:+.0f} (gamma {gamma}, brightness {bright})", flush=True)
+                next_eval = time.monotonic() + SETTLE_SECONDS
+                ema = None  # нова картинка — міряємо з нуля
+            strength = new
+
+
+if __name__ == "__main__":
+    main()

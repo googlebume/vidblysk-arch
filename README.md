@@ -8,7 +8,7 @@ One command installs the full system on a new computer.
 
 **English** · [Українська](README.uk.md)
 
-<img src="assets/readme/home-en.webp" alt="Desktop with the menu bar, a clock and the Dock" width="100%">
+<img src="assets/readme/desktop.webp" alt="Desktop with the menu bar, a clock, widgets and the Dock" width="100%">
 
 [Install](#install) · [Liquid glass](#liquid-glass) · [Problems](#problems-and-solutions) · [License](#origin-and-license)
 
@@ -16,44 +16,50 @@ One command installs the full system on a new computer.
 
 ## Features
 
-- A menu bar, a Dock, a control center, app search and a lock screen in the macOS style. [Quickshell](https://quickshell.org) draws them.
-- Liquid glass that bends the light at the edges of panels, buttons and menus.
-- One settings window for the shell and for the devices.
-- The same style in KDE and GTK apps.
+- **Desktop widgets.** Clock, music, calendar, levels, quick actions, weather, tasks, notes and more, on one grid.
+- **Liquid glass.** Panels, buttons and menus bend the light at their edges.
+- **Panels that flow.** A panel comes out of its button like a drop and goes back into it.
+- **One design system.** More than 250 QML components with the same springs, corners and glass. One page of the settings changes all of them.
+- **Quick look.** A preview of a file, and a thumbnail after each screenshot.
+- **The same style in KDE and GTK apps,** in the light and in the dark theme.
 - An interface in English and in Ukrainian.
 
-The icons of the Dock grow below the pointer, and light follows it along the edge of the glass:
+[Quickshell](https://quickshell.org) draws the menu bar, the Dock, the control center, the search and the lock screen.
+
+### Put widgets where you want them
+
+Drag a widget from the gallery to the desktop. Pull its corner to change the size:
+
+<img src="assets/readme/widgets.webp" alt="Animation: the gallery of widgets opens, a clock goes from the gallery to the desktop" width="100%">
+
+### Touch the glass
+
+When you hold a slider, its knob becomes a lens. The lens bends the track below it:
+
+<img src="assets/readme/controls.webp" alt="Animation: the knob of a slider becomes a glass lens while it moves" width="100%">
+
+The icons of the Dock grow below the pointer:
 
 <img src="assets/readme/dock.webp" alt="Animation: the Dock icons grow and move apart below the pointer" width="100%">
 
-When you hold a switch or a slider, its knob becomes a lens. The lens bends the text and the icons near it:
-
-<img src="assets/readme/controls.webp" alt="Animation: a switch and a slider with a liquid glass knob" width="100%">
-
-When you press a button, it flows into the buttons near it, like water:
-
-<img src="assets/readme/buttons.webp" alt="Animation: a slider bends the microphone icon, a pressed button joins its neighbours" width="100%">
-
-The player opens from the menu bar:
-
-<img src="assets/readme/player.webp" alt="Animation: the player with cover art, a progress bar and buttons" width="100%">
+### See the rest
 
 <table>
   <tr>
-    <th width="50%">All apps</th>
     <th width="50%">Control center (Super+N)</th>
+    <th width="50%">Search (Super)</th>
   </tr>
   <tr>
-    <td width="50%"><img width="100%" src="assets/readme/launchpad.webp" alt="Animation: the grid of all apps opens and changes pages"></td>
-    <td width="50%"><img width="100%" src="assets/readme/control-center.webp" alt="Control center with toggles and a calendar"></td>
+    <td width="50%"><img width="100%" src="assets/readme/control-center.webp" alt="Animation: the control center flows out of the menu bar"></td>
+    <td width="50%"><img width="100%" src="assets/readme/search.webp" alt="Animation: the search finds an app after four letters"></td>
   </tr>
   <tr>
-    <th width="50%">Settings: design</th>
-    <th width="50%">Settings: transparency</th>
+    <th width="50%">All apps</th>
+    <th width="50%">Settings: controls</th>
   </tr>
   <tr>
-    <td width="50%"><img width="100%" src="assets/readme/page-design-en.webp" alt="Design page in the light theme"></td>
-    <td width="50%"><img width="100%" src="assets/readme/page-transparency-en.webp" alt="Transparency page with a level for each panel"></td>
+    <td width="50%"><img width="100%" src="assets/readme/launchpad.webp" alt="The grid of all apps on blurred glass"></td>
+    <td width="50%"><img width="100%" src="assets/readme/settings-controls.webp" alt="Controls page with a live sample of buttons, a switch and a slider"></td>
   </tr>
 </table>
 
@@ -141,6 +147,7 @@ The GitHub tile in the control center changes the `gh` sign-in, the Git name and
 | What | File |
 |---|---|
 | Shell and its translations | `home/.config/quickshell/ii/`, `translations/` in it |
+| Design system: the source, a gallery and tests | `swiftui-preview/` (run `run.sh` to see it) |
 | Shell settings | `home/.config/illogical-impulse/config.json` |
 | Your Hyprland settings: shortcuts, glass, autostart | `home/.config/hypr/custom/` |
 | Values from the settings window | `home/.config/hypr/custom/settings.lua` (overrides `general.lua`) |

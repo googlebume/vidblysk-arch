@@ -113,6 +113,7 @@ ContentPage {
             visible: page.details.ChargeThresholdSupported ?? false
             enabled: !chargeProc.running
             icon: "battery_saver"
+            service: true
             label: Translation.tr("Limit charging")
             note: chargeProc.failed ? Translation.tr("Couldn't change the charge limit")
                 : page.details.ChargeEndThreshold > 0 && page.details.ChargeEndThreshold < 100 ? Translation.tr("Stops at %1% so that the battery lasts more years").arg(page.details.ChargeEndThreshold)
@@ -126,6 +127,7 @@ ContentPage {
             visible: (page.details.ChargeStrategiesSupported & fast) !== 0
             enabled: !chargeProc.running && !page.details.ChargeThresholdEnabled
             icon: "bolt"
+            service: true
             label: Translation.tr("Fast charging")
             note: page.details.ChargeThresholdEnabled ? Translation.tr("Not available while charging is limited") : Translation.tr("Charges sooner, but heats and wears the battery more")
             value: page.details.ChargeStrategy === fast

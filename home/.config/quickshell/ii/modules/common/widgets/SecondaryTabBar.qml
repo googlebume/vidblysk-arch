@@ -30,6 +30,7 @@ TabBar {
         Loader {
             active: Appearance.apple
             sourceComponent: LiquidSelection {
+                labels: root.contentItem
                 readonly property real segment: root.width / Math.max(root.count, 1)
                 target: Qt.rect(root.currentIndex * segment + root.indicatorPadding, root.indicatorPadding, segment - root.indicatorPadding * 2, root.height - root.indicatorPadding * 2)
             }

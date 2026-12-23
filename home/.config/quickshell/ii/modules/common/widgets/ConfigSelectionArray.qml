@@ -54,6 +54,7 @@ Item {
                 readonly property Item segment: repeater.revision >= 0 && root.shownIndex >= 0 ? repeater.itemAt(root.shownIndex) : null
                 target: segment ? Qt.rect(segment.x + 2, 2, segment.width - 4, segment.height - 4) : Qt.rect(0, 0, 0, 0)
                 held: finger.active
+                labels: flow
             }
         }
     }

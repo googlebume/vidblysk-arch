@@ -79,9 +79,7 @@ void main() {
     float still = (0.28 + 0.72 * max(facing, 0.0) + 0.34 * max(-facing, 0.0)) * strength;
     float pressed = (0.3 + 0.7 * max(facing, 0.0) + 0.4 * max(-facing, 0.0)) * mix(0.42, 0.75, dark);
     float line = clamp(d + 1.6, 0.0, 1.0) * max(still, pressed * (1.0 - across) * amount);
-    vec3 rainbow = 0.5 + 0.5 * cos((p.x + p.y) * 0.05 + (light.x - light.y) * 0.03 + d * 0.25 + vec3(0.0, 2.1, 4.2));
-    vec3 lit = vec3(glow) + line * mix(vec3(1.0), rainbow, 0.3) + exp(d / 4.0) * 0.07 * rainbow;
-    lit = clamp(lit, 0.0, 1.0);
+    float lit = clamp(glow + line * 0.85 + exp(d / 4.0) * 0.035, 0.0, 1.0);
     vec3 rgb = tint.rgb + lit * (1.0 - tint.rgb);
     fragColor = vec4(rgb, max(tint.a, max(rgb.r, max(rgb.g, rgb.b)))) * mask * qt_Opacity;
 }

@@ -65,6 +65,7 @@ ContentPage {
         SettingsSwitch {
             enabled: page.adapter !== null
             buttonIcon: "bluetooth"
+            service: true
             text: page.adapter ? "Bluetooth" : Translation.tr("No Bluetooth adapter found")
             value: page.adapter?.enabled ?? false
             onEdited: newValue => page.adapter.enabled = newValue
@@ -72,6 +73,7 @@ ContentPage {
         SettingsSwitch {
             visible: page.adapter?.enabled ?? false
             buttonIcon: "visibility"
+            service: true
             text: Translation.tr("Visible to other devices")
             value: page.adapter?.discoverable ?? false
             onEdited: newValue => page.adapter.discoverable = newValue

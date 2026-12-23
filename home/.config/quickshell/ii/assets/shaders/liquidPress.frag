@@ -61,13 +61,10 @@ void main() {
         + line * (0.3 + 0.7 * max(facing, 0.0) + 0.4 * max(-facing, 0.0)) * (0.45 + 0.55 * near) * mix(0.55, 1.0, dark);
     float shade = line * (1.0 - dark) * (0.14 + 0.1 * max(-facing, 0.0)); // Keeps the edge visible on white
     white = clamp(white, 0.0, 1.0) * inside * amount;
-    vec3 lit = vec3(white);
     if (flow > 0.5) {
         float away = length(at - point);
         float ring = exp(-pow((away - wave) / 7.0, 2.0)) * exp(-wave / 90.0);
-        vec3 rainbow = 0.5 + 0.5 * cos(away * 0.11 - wave * 0.05 + (point.x - point.y) * 0.03 + vec3(0.0, 2.1, 4.2));
-        lit += (rainbow * (line * 0.5 * (0.3 + near) + ring * 0.34) + ring * 0.08) * inside * amount * (1.0 - lit);
-        white = max(white, max(lit.r, max(lit.g, lit.b)));
+        white += (line * 0.25 * (0.3 + near) + ring * 0.25) * inside * amount * (1.0 - white);
     }
-    fragColor = vec4(lit, white + shade * amount * (1.0 - white)) * qt_Opacity;
+    fragColor = vec4(vec3(white), white + shade * amount * (1.0 - white)) * qt_Opacity;
 }

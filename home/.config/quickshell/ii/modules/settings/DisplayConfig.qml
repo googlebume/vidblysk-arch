@@ -209,6 +209,7 @@ ContentPage {
         SettingsOption {
             // search: нічне світло режим теплі кольори синє світло night shift blue light warm
             icon: "nightlight"
+            service: true
             label: Translation.tr("On now")
             note: page.night.automatic ? Translation.tr("Until the next change by schedule") : ""
             enabled: shell.available && shell.state !== null
@@ -230,6 +231,7 @@ ContentPage {
         SettingsOption {
             // search: автоматично розклад вечір захід automatic evening
             icon: "schedule"
+            service: true
             label: Translation.tr("Turn on by schedule")
             value: page.night.automatic
             onEdited: newValue => page.night.automatic = newValue

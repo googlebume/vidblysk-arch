@@ -51,6 +51,7 @@ Item {
     Loader {
         active: Appearance.apple
         sourceComponent: LiquidSelection {
+            labels: contentItem
             readonly property Item tab: contentItem.children[root.currentIndex] || null
             target: tab ? Qt.rect(contentItem.x + tab.x, contentItem.y + tab.y, tab.width, tab.height) : Qt.rect(0, 0, 0, 0)
         }

@@ -43,6 +43,7 @@ WindowDialog {
             }
             iconSize: Appearance.font.pixelSize.larger
             buttonIcon: "check"
+            service: true
             text: Translation.tr("Enable now")
             checked: Hyprsunset.temperatureActive
             onCheckedChanged: {
@@ -57,6 +58,7 @@ WindowDialog {
             }
             iconSize: Appearance.font.pixelSize.larger
             buttonIcon: "night_sight_auto"
+            service: true
             text: Translation.tr("Automatic")
             checked: Config.options.light.night.automatic
             onCheckedChanged: {

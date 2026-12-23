@@ -8,6 +8,7 @@ RippleButton {
     id: root
     property string buttonIcon
     property alias iconSize: iconWidget.iconSize
+    property alias service: switchWidget.service // Green, see StyledSwitch.qml
 
     liquid: false
     Layout.fillWidth: true

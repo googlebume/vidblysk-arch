@@ -3,15 +3,14 @@
 // The shape comes from the alpha of the surface itself: a panel ends where alpha drops below ignore_alpha,
 // a control is a small step up from the panel. Nothing moves by itself, so a still screen costs nothing.
 #if USE_BLUR && USE_RGBA && !USE_MOTION_BLUR
-const float STRENGTH      = 1.0;  // apply.sh puts the sliders of the settings here: blur strength
-const float COLOR         = 1.0;  // and color vibrancy
+const float STRENGTH      = 1.0;  // apply.sh puts the slider “Blur strength” of the settings here
 const float EDGE_WIDTH    = 36.0; // px, curved band along the edge of a panel
 const float EDGE_BEND     = 104.0 * STRENGTH; // px, how far the background moves at the very edge
 const float CONTROL_WIDTH = 13.0; // px, the same for buttons and cards on the panel
 const float CONTROL_BEND  = 38.0 * STRENGTH;
-const float DISPERSION    = 0.36; // Colors bend differently: the fringe of thick glass
+const float PRESS_BEND    = 0.8;  // A pressed button is thicker glass and bends more, most of all next to the pointer
 const float LIGHT         = 0.38 * sqrt(STRENGTH); // Lit from the top left, darker on the other side
-const float IRIDESCENCE   = 0.30 * COLOR; // Colors that play along the edge
+const float SHEEN         = 0.05; // White light along the edge
 const int   RAYS          = 16;
 
 float glassAlpha(vec2 uv) {
@@ -19,10 +18,11 @@ float glassAlpha(vec2 uv) {
 }
 
 // Both vectors point outward, length 0 (flat) to 1 (the very edge)
-void glassShape(vec2 px, float here, float edgeAlpha, out vec2 edge, out vec2 control) {
+void glassShape(vec2 px, float here, float edgeAlpha, out vec2 edge, out vec2 control, out float press) {
     vec2  outward = vec2(0.0);
     vec2  slope   = vec2(0.0);
     float nearest = EDGE_WIDTH;
+    press = 0.0;
     float grain   = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); // Turns steps between rays into fine grain
     for (int i = 0; i < RAYS; i++) {
         float a   = (float(i) + 0.5) * 6.2831853 / float(RAYS);
@@ -41,8 +41,10 @@ void glassShape(vec2 px, float here, float edgeAlpha, out vec2 edge, out vec2 co
         float reach = CONTROL_WIDTH * (0.12 + 0.88 * fract(float(i) * 0.618034 + grain));
         float side  = glassAlpha(v_texcoord + dir * reach * px);
         float down  = here - side;
-        if (side > edgeAlpha && down < 0.45)
+        if (side > edgeAlpha && down < 0.45) {
             slope += dir * smoothstep(0.012, 0.045, down);
+            press = max(press, smoothstep(0.06, 0.12, down) * smoothstep(0.45, 0.30, down));
+        }
     }
 #if USE_ROUNDING
     // A window ends where Hyprland rounds it, not where its texture does
@@ -59,6 +61,7 @@ void glassShape(vec2 px, float here, float edgeAlpha, out vec2 edge, out vec2 co
 #endif
     float t = 1.0 - nearest / EDGE_WIDTH;
     edge    = dot(outward, outward) > 1e-6 ? normalize(outward) * (1.0 - sqrt(max(1.0 - t * t, 0.0))) : vec2(0.0); // Profile of a round edge
+    press  *= max(1.0 - 4.0 * length(edge), 0.0); // The light on the edge of the panel is not a button
     control = slope * 3.0 / float(RAYS);
     control /= max(1.0, length(control));
 }
@@ -82,27 +85,23 @@ vec4 glassBackdrop(vec2 uv, float alphaHere) {
     if (alphaHere > 0.99 || here <= edgeAlpha || abs(roundingPower - 2.41) < 0.004)
         return texture(blurredBG, uv);
 
-    vec2 edge, control;
-    glassShape(px, here, edgeAlpha, edge, control);
+    vec2  edge, control;
+    float press;
+    glassShape(px, here, edgeAlpha, edge, control, press);
     vec2 relief = edge + control * (1.0 - length(edge)) * 0.6;
     if (dot(relief, relief) < 1e-5)
         return texture(blurredBG, uv);
 
-    vec2 shift = -(edge * EDGE_BEND + control * CONTROL_BEND) * px * uvSize;
+    vec2 shift = -(edge * EDGE_BEND + control * CONTROL_BEND * (1.0 + PRESS_BEND * press)) * px * uvSize;
     vec4 color = texture(blurredBG, uv + shift);
-    color.r    = texture(blurredBG, uv + shift * (1.0 - DISPERSION)).r;
-    color.b    = texture(blurredBG, uv + shift * (1.0 + DISPERSION)).b;
 
     // Thick glass also mirrors the inside of the panel in its edge
     float depth  = length(edge);
     vec3  mirror = texture(blurredBG, uv - edge * EDGE_BEND * 2.6 * px * uvSize).rgb;
     color.rgb    = mix(color.rgb, max(color.rgb, mirror), 0.55 * smoothstep(0.30, 0.95, depth));
 
-    vec2  screen = gl_FragCoord.xy / vec2(textureSize(blurredBG, 0));
-    float phase  = atan(relief.y, relief.x) + (screen.x - screen.y) * 5.0;
-    vec3  tint   = 0.5 + 0.5 * cos(phase + vec3(0.0, 2.1, 4.2));
     color.rgb   *= 1.0 + LIGHT * dot(relief, vec2(-0.45, -0.89));
-    color.rgb   += (tint - 0.35) * IRIDESCENCE * min(length(relief), 1.0) * (0.35 + color.rgb);
+    color.rgb   += SHEEN * min(length(relief), 1.0);
     color.rgb    = clamp(color.rgb, 0.0, 1.0);
     return color;
 }

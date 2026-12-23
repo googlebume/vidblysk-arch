@@ -221,6 +221,7 @@ Singleton {
         property color colOnPrimary: m3colors.m3onPrimary
         property color colPrimaryHover: root.apple ? ColorUtils.mix(colors.colPrimary, m3colors.m3onSurface, 0.92) : ColorUtils.mix(colors.colPrimary, colLayer1Hover, 0.87)
         property color colPrimaryActive: root.apple ? ColorUtils.mix(colors.colPrimary, m3colors.m3onSurface, 0.82) : ColorUtils.mix(colors.colPrimary, colLayer1Active, 0.7)
+        readonly property color colSwitchOn: AppleDesign.accentColor("green", root.m3colors.darkmode, root.appleOptions.increaseContrast, colPrimary)
         // Fills of buttons and pills on glass. Text, icons, sliders and thin marks take colPrimary
         readonly property color colPrimaryGlass: root.tintedGlass ? AppleDesign.glassTint(colPrimary, colOnPrimary,
             ColorUtils.mix(colLayer0Base, AppleDesign.luminance(colOnPrimary) > 0.5 ? "#ffffff" : "#000000", 1 - root.maxGlassTransparency), 0.72) : colPrimary

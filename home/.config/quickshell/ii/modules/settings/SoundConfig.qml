@@ -61,6 +61,7 @@ ContentPage {
         SettingsOption {
             // search: захист вух обмеження гучності різкий earbang limit loud
             icon: "hearing"
+            service: true
             label: Translation.tr("Protect from sudden loud sound")
             note: Translation.tr("Stops sharp jumps and keeps the volume below the limit")
             value: Config.options.audio.protection.enable

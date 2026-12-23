@@ -10,6 +10,7 @@ ColumnLayout {
     property string label
     property string note
     property bool value
+    property bool service: false // Green, see StyledSwitch.qml
     signal edited(bool newValue)
     Layout.fillWidth: true
     spacing: 0
@@ -18,6 +19,7 @@ ColumnLayout {
         buttonIcon: root.icon
         text: root.label
         value: root.value
+        service: root.service
         onEdited: newValue => root.edited(newValue)
     }
     SettingsNote {

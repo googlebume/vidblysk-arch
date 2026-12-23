@@ -65,13 +65,11 @@ void main() {
         float reach = clamp(min(size.x, size.y) * 0.55, 60.0, 170.0);
         float far = dot(to, to) / (reach * reach);
         float near = exp(-far), wide = exp(-far * 0.3);
-        // The edge lights up next to the pointer, and its colors slide as the pointer moves
-        vec3 rainbow = 0.5 + 0.5 * cos((point.x - point.y + p.x * 1.6 - p.y * 1.6) * 0.022 + d * 0.22 + vec3(0.0, 2.1, 4.2));
+        // The edge lights up next to the pointer
         float rim = line * 0.95 + open * inside * (exp(d / 4.0) * 0.30 + exp(-pow((d + 9.0) / 4.5, 2.0)) * 0.10) * (1.0 - thin);
-        vec3 lit = mix(vec3(1.0), rainbow, 0.55) * rim * (0.25 * wide + 0.75 * near) + vec3(0.035 * near * inside * (1.0 - thin));
+        float lit = 0.75 * rim * (0.25 * wide + 0.75 * near) + 0.035 * near * inside * (1.0 - thin);
         lit *= glow * min(strength * 1.7, 1.0);
-        color.rgb = color.rgb + lit * (1.0 - color.rgb);
-        color.a = max(color.a, max(color.r, max(color.g, color.b)));
+        color += lit * (1.0 - color);
     }
     fragColor = color * qt_Opacity;
 }

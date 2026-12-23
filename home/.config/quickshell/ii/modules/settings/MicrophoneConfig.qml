@@ -164,6 +164,7 @@ ContentPage {
             visible: page.cleanAvailable
             enabled: !cleanProc.running && !!page.microphone
             icon: "noise_control_on"
+            service: true
             label: Translation.tr("Noise suppression")
             note: cleanProc.running ? Translation.tr("Applying…")
                 : page.cleanFailed ? Translation.tr("Couldn't change noise suppression")
@@ -175,6 +176,7 @@ ContentPage {
             // search: easyeffects ефекти еквалайзер equalizer
             visible: EasyEffects.available
             icon: "instant_mix"
+            service: true
             label: "EasyEffects"
             note: Translation.tr("Applies your effect presets to sound and microphone")
             value: EasyEffects.active

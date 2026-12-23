@@ -81,11 +81,13 @@ MouseArea {
         id: drop
         target: Qt.rect(root.activeIndex * root.cellWidth, 0, root.cellWidth, root.implicitHeight)
         pace: 0.8
+        labels: cells
         color: Appearance.colors.colPrimaryGlass
         border.width: 0
     }
 
     Row {
+        id: cells
         Repeater {
             model: wsModel.shownCount
             Item {

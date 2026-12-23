@@ -29,6 +29,7 @@ ContentPage {
                 status: error ? Vpn.error : busy ? (active ? Translation.tr("Disconnecting…") : Translation.tr("Connecting…")) : active ? Translation.tr("Connected") : modelData.type === "wireguard" ? "WireGuard" : Translation.tr("Not connected")
 
                 StyledSwitch {
+                    service: true
                     enabled: Vpn.busyUuid === ""
                     checked: row.active || row.busy
                     Accessible.name: row.name

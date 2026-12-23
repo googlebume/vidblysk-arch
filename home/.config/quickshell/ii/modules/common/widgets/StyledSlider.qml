@@ -253,6 +253,12 @@ Slider {
         sourceComponent: Appearance.apple ? appleTrack : materialTrack
     }
 
+    Timer { // Keys and the wheel hold the knob only for a moment
+        id: nudge
+        interval: 350
+    }
+    onMoved: if (Appearance.liquidGlass && !finger.active) nudge.restart()
+
     PointHandler {
         id: finger
         enabled: Appearance.liquidGlass
@@ -270,11 +276,12 @@ Slider {
         color: Appearance.apple ? "transparent" : root.handleColor
 
         Loader {
+            id: knob
             active: Appearance.apple
             sourceComponent: LiquidKnob {
                 width: handle.width
                 height: handle.height
-                held: root.pressed
+                held: root.pressed || nudge.running
                 trackHeight: root.trackWidth
                 place: handle.x
                 trackLength: root.width
@@ -292,7 +299,7 @@ Slider {
         }
 
         FocusRing {
-            shown: root.visualFocus
+            shown: root.visualFocus && !knob.item?.lifted // Would show inside the lens
             radius: handle.height / 2
         }
 

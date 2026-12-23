@@ -400,6 +400,7 @@ ContentPage {
             id: previewSwitch
             visible: page.device.length > 0
             buttonIcon: "videocam"
+            service: true
             text: Translation.tr("Live preview")
             checked: false
         }

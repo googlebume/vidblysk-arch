@@ -75,6 +75,7 @@ ContentPage {
         icon: "wifi"
         SettingsSwitch {
             buttonIcon: "wifi"
+            service: true
             text: "Wi‑Fi"
             value: Network.wifiEnabled
             onEdited: newValue => Network.enableWifi(newValue)

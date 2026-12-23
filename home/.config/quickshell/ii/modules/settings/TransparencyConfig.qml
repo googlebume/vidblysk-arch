@@ -120,11 +120,11 @@ ContentPage {
             ]
         }
         SettingsOption {
-            // search: заломлення переливання лінза рідке скло liquid glass refraction lens simple
+            // search: заломлення лінза рідке скло liquid glass refraction lens simple
             enabled: !page.solid && !page.apple.increaseContrast
             icon: "water_drop"
             label: Translation.tr("Liquid glass")
-            note: enabled ? Translation.tr("Edges of panels and buttons bend the background and shimmer. When off, glass is simpler: only blur.") : page.locked
+            note: enabled ? Translation.tr("Edges of panels and buttons bend the background and catch the light. When off, glass is simpler: only blur.") : page.locked
             value: page.apple.refraction
             onEdited: newValue => page.apple.refraction = newValue
         }

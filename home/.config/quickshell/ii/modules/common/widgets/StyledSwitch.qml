@@ -13,7 +13,9 @@ Switch {
     property real scale: 0.75 // Default in m3 spec is huge af
     implicitHeight: (Appearance.apple ? 28 : 32) * root.scale
     implicitWidth: (Appearance.apple ? 64 : 52) * root.scale
-    property color activeColor: Appearance?.colors.colPrimary ?? "#685496"
+    // Turns on something real: a connection, a device, a service, protection. Green as at Apple, preferences keep the accent
+    property bool service: false
+    property color activeColor: Appearance.apple && root.service ? Appearance.colors.colSwitchOn : Appearance?.colors.colPrimary ?? "#685496"
     property color inactiveColor: Appearance.apple ? Appearance.colors.colFillActive : Appearance?.colors.colSurfaceContainerHighest ?? "#45464F"
 
     readonly property bool held: root.pressed || root.down || grip.pressed
@@ -98,11 +100,11 @@ Switch {
         targetX: root.appleKnobMargin + (grip.pressed ? grip.knob : root.checked ? 1 : 0) * root.appleKnobTravel
         trackHeight: root.height
         trackLength: root.width
-        // At either end the lens hangs over the edge of the track, so the rest of the track stays in sight
-        pull: ((grip.pressed ? grip.knob : root.checked ? 1 : 0) * 2 - 1) * 7 * root.scale + rubber(grip.beyond)
+        overhang: 11 * root.scale
+        pull: rubber(grip.beyond)
         fillColor: flows ? track.color : root.checked ? root.activeColor : root.inactiveColor
-        growX: 26 * root.scale
-        growY: 14 * root.scale
+        growX: (flows ? 21 : 26) * root.scale
+        growY: (flows ? 12 : 14) * root.scale
     }
 
     // Custom thumb styling

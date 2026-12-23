@@ -45,10 +45,7 @@ ShellRoot {
             glassProc.request();
             lensTimer.restart();
         }
-        function onBlurVibrancyChanged() {
-            glassProc.request();
-            lensTimer.restart();
-        }
+        function onBlurVibrancyChanged() { glassProc.request(); }
         function onBlurNoiseChanged() { glassProc.request(); }
         function onRefractionChanged() { glassProc.request(); }
         function onIncreaseContrastChanged() { glassProc.request(); }

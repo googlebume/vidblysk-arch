@@ -60,6 +60,7 @@ ContentPage {
         SettingsOption {
             // search: синхронізація інтернет годинник ntp automatic time sync clock
             icon: "cloud_sync"
+            service: true
             label: Translation.tr("Set time automatically")
             enabled: (page.clock?.canNtp ?? false) && !page.changingClock
             note: !page.clock ? "" : !page.clock.canNtp ? Translation.tr("The system has no time synchronization service")
@@ -150,12 +151,7 @@ ContentPage {
             // search: 24 години 12 годин am pm time format
             title: Translation.tr("Time format")
             currentValue: page.time.format
-            onSelected: newValue => {
-                // Hyprlock has a variable for each: $TIME is 24-hour, $TIME12 is 12-hour with AM/PM
-                const variable = newValue === "hh:mm" ? "$TIME" : "$TIME12";
-                Quickshell.execDetached(["sed", "-i", "--follow-symlinks", "-E", `s/\\$TIME(12)?\\b/${variable}/g`, `${FileUtils.trimFileProtocol(Directories.config)}/hypr/hyprlock.conf`]);
-                page.time.format = newValue;
-            }
+            onSelected: newValue => page.time.format = newValue
             options: [
                 { displayName: "18:30", value: "hh:mm" },
                 { displayName: "6:30 pm", value: "h:mm ap" },

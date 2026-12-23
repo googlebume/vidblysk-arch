@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import qs
 import qs.services
 import qs.modules.common
@@ -26,6 +27,14 @@ AbstractBackgroundWidget {
     x: forceCenter ? ((root.screenWidth - root.width) / 2) : targetX
     y: appleLockClock ? root.screenHeight * 0.1 : forceCenter ? ((root.screenHeight - root.height) / 2) : targetY
     visibleWhenLocked: true
+
+    Binding {
+        target: GlobalStates
+        property: "lockClock"
+        when: !GlobalStates.screenLocked && root.QsWindow.window?.screen === Quickshell.screens[0]
+        value: ({ x: root.targetX, y: root.targetY, onDark: root.dominantColorIsDark })
+        restoreMode: Binding.RestoreNone
+    }
 
     property var textHorizontalAlignment: {
         if (!Config.options.background.widgets.clock.digital.adaptiveAlignment || root.forceCenter || Config.options.background.widgets.clock.digital.vertical) 

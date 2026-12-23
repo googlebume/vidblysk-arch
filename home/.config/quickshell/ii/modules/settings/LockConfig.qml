@@ -12,13 +12,19 @@ ContentPage {
     forceWidth: true
 
     readonly property var lock: Config.options.lock
-    readonly property string shellOnlyNote: lock.useHyprlock ? Translation.tr("Only works with the shell's lock screen") : ""
     property bool hyprlockReady: true
+    property bool autologin: false
 
     Process {
         running: true
         command: ["bash", "-c", 'command -v hyprlock && [ -e /etc/pam.d/hyprlock ] && [ -e "$1" ]', "_", FileUtils.trimFileProtocol(`${Directories.config}/hypr/hyprlock.conf`)]
         onExited: exitCode => page.hyprlockReady = exitCode === 0
+    }
+
+    Process {
+        running: true
+        command: ["bash", "-c", '[[ $(loginctl show-session "${XDG_SESSION_ID:-auto}" -p Service --value) == *autologin* ]]']
+        onExited: exitCode => page.autologin = exitCode === 0
     }
 
     ContentSection {
@@ -30,7 +36,7 @@ ContentPage {
             enabled: page.hyprlockReady || page.lock.useHyprlock
             title: Translation.tr("Lock the screen with")
             note: !page.hyprlockReady ? Translation.tr("hyprlock isn't installed or set up")
-                : page.lock.useHyprlock ? Translation.tr("A separate app, hyprlock. Its look is set in the file hyprlock.conf") : ""
+                : page.lock.useHyprlock ? Translation.tr("A separate app, hyprlock. It repeats the look of the shell and works even if the shell has crashed") : ""
             currentValue: page.lock.useHyprlock
             onSelected: newValue => page.lock.useHyprlock = newValue
             options: [
@@ -48,10 +54,13 @@ ContentPage {
         }
         SettingsOption {
             // search: старт автоматичний вхід startup login
+            enabled: !page.autologin
             icon: "login"
+            service: true
             label: Translation.tr("Lock right after logging in")
-            note: Translation.tr("Useful if the system logs in to your account by itself. You will need to enter your password to start working")
-            value: page.lock.launchOnStartup
+            note: page.autologin ? Translation.tr("Always on: the system logs in to your account by itself, so hyprlock asks for the password")
+                : Translation.tr("hyprlock will ask for your password once more. If the system logs in to your account by itself, it always does")
+            value: page.lock.launchOnStartup || page.autologin
             onEdited: newValue => page.lock.launchOnStartup = newValue
         }
     }
@@ -62,19 +71,19 @@ ContentPage {
 
         SettingsOption {
             // search: вимкнення перезавантаження power off restart shutdown
-            enabled: !page.lock.useHyprlock
             icon: "settings_power"
+            service: true
             label: Translation.tr("Password to shut down and restart")
-            note: page.shellOnlyNote || Translation.tr("Protects against accidental clicks. The power button can still turn the computer off")
+            note: Translation.tr("Protects against accidental clicks. The power button can still turn the computer off")
             value: page.lock.security.requirePasswordToPower
             onEdited: newValue => page.lock.security.requirePasswordToPower = newValue
         }
         SettingsOption {
             // search: keyring gnome паролі ключі
-            enabled: !page.lock.useHyprlock
             icon: "key_vertical"
+            service: true
             label: Translation.tr("Also unlock the keyring")
-            note: page.shellOnlyNote || Translation.tr("Browsers and other apps keep passwords there. When off, they will ask for your password separately")
+            note: Translation.tr("Browsers and other apps keep passwords there. When off, they will ask for your password separately")
             value: page.lock.security.unlockKeyring
             onEdited: newValue => page.lock.security.unlockKeyring = newValue
         }
@@ -93,34 +102,29 @@ ContentPage {
 
         SettingsOption {
             // search: clock center
-            enabled: !page.lock.useHyprlock
             icon: "schedule"
             label: Translation.tr("Large clock in the center")
-            note: page.shellOnlyNote || Translation.tr("When off, the clock stays where it is on the desktop")
+            note: Translation.tr("When off, the clock stays where it is on the desktop")
             value: page.lock.centerClock
             onEdited: newValue => page.lock.centerClock = newValue
         }
         SettingsOption {
             // search: locked text
-            enabled: !page.lock.useHyprlock
             icon: "info"
             label: Translation.tr("“Locked” label below the clock")
-            note: page.shellOnlyNote
             value: page.lock.showLockedText
             onEdited: newValue => page.lock.showLockedText = newValue
         }
         SettingsOption {
             // search: blur wallpaper
-            enabled: !page.lock.useHyprlock
             icon: "blur_on"
             label: Translation.tr("Blur the wallpaper")
-            note: page.shellOnlyNote
             value: page.lock.blur.enable
             onEdited: newValue => page.lock.blur.enable = newValue
         }
         SettingsSlider {
             // search: blur radius
-            enabled: !page.lock.useHyprlock && page.lock.blur.enable
+            enabled: page.lock.blur.enable
             icon: "blur_circular"
             label: Translation.tr("Blur strength")
             from: 10
@@ -131,7 +135,7 @@ ContentPage {
         }
         SettingsSlider {
             // search: zoom масштаб
-            enabled: !page.lock.useHyprlock && page.lock.blur.enable
+            enabled: page.lock.blur.enable
             icon: "loupe"
             label: Translation.tr("Wallpaper zoom")
             from: 100

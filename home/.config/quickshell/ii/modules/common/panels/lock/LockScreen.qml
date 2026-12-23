@@ -93,11 +93,13 @@ Scope {
     }
 
     function lock() {
-        if (Config.options.lock.useHyprlock) {
-            Quickshell.execDetached(["bash", "-c", "pidof hyprlock || hyprlock"]);
-            return;
-        }
-        GlobalStates.screenLocked = true;
+        // The script knows whether hyprlock already holds the screen, and calls lockHere() if this lock screen is the chosen one
+        Quickshell.execDetached(["bash", "-c", '"$1" || qs -p "$2" ipc call lock lockHere', "_",
+            `${FileUtils.trimFileProtocol(Directories.config)}/hypr/hyprlock/lock.sh`, Quickshell.shellDir]);
+    }
+
+    HyprlockConfig {
+        fingerprint: lockContext.fingerprintsConfigured
     }
 
     IpcHandler {
@@ -105,6 +107,12 @@ Scope {
 
         function activate(): void {
             root.lock();
+        }
+        function lockHere(): void { // Only for lock.sh
+            GlobalStates.screenLocked = true;
+        }
+        function isLocked(): bool {
+            return lock.secure;
         }
         function focus(): void {
             lockContext.shouldReFocus();
@@ -132,11 +140,7 @@ Scope {
 
     function initIfReady() {
         if (!Config.ready || !Persistent.ready) return;
-        if (Config.options.lock.launchOnStartup && Persistent.isNewHyprlandInstance) {
-            root.lock();
-        } else {
-            KeyringStorage.fetchKeyringData();
-        }
+        KeyringStorage.fetchKeyringData(); // The lock at login is in hypr/custom/execs.lua
     }
     Connections {
         target: Config

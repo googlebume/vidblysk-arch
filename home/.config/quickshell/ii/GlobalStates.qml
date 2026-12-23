@@ -21,6 +21,7 @@ Singleton {
     property bool overlayOpen: false
     property bool overviewOpen: false
     property bool launchpadOpen: false
+    property var lockClock // Where the clock of the desktop is: { x, y, onDark }, for HyprlockConfig.qml
     property bool regionSelectorOpen: false
     property bool searchOpen: false
     property bool screenLocked: false

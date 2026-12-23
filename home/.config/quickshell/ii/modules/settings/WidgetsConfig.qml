@@ -14,7 +14,7 @@ ContentPage {
     readonly property var weather: Config.options.bar.weather
 
     // The centered clock of the lock screen has a look of its own, see ClockWidget
-    readonly property bool lockStyleUsed: !Config.options.lock.centerClock && !Config.options.lock.useHyprlock
+    readonly property bool lockStyleUsed: !Config.options.lock.centerClock
     function styleUsed(name: string): bool {
         return clock.enable && ((!clock.showOnlyWhenLocked && clock.style === name) || (lockStyleUsed && clock.styleLocked === name));
     }
@@ -56,7 +56,6 @@ ContentPage {
             enabled: page.clock.enable && page.lockStyleUsed
             title: Translation.tr("Look on the lock screen")
             note: !page.clock.enable || page.lockStyleUsed ? ""
-                : Config.options.lock.useHyprlock ? Translation.tr("The screen is locked by hyprlock now, which has its own clock")
                 : Translation.tr("There is a large clock in the center now. You can turn it off on the page “%1”").arg(Translation.tr("Lock screen"))
             currentValue: page.clock.styleLocked
             onSelected: newValue => page.clock.styleLocked = newValue
@@ -365,6 +364,7 @@ ContentPage {
         SettingsOption {
             // search: геолокація координати gps location
             icon: "my_location"
+            service: true
             label: Translation.tr("Detect location automatically")
             note: Translation.tr("Takes effect after the shell restarts")
             value: page.weather.enableGPS

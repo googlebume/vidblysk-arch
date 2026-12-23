@@ -13,6 +13,7 @@ Item {
     property int sides: 12  
     property int implicitSize: 100
     property alias color: shapeCanvas.color
+    property alias roundedPolygon: shapeCanvas.roundedPolygon
 
     implicitWidth: implicitSize
     implicitHeight: implicitSize

@@ -26,6 +26,8 @@ HOME_FILES=(
 EXCLUDE=(--exclude='*.bak' --exclude='*.bak-*' --exclude='*.old' --exclude='.git' --exclude='__pycache__' --exclude='.zsh_history'
   --exclude='.zcompdump*' --exclude='installed_listfile' --exclude='mimeinfo.cache' --exclude='applications/wine'
   --exclude='default.target.wants' --exclude='cfg_backups'
+  # Вигляд hyprlock із шляхами цього комп'ютера: оболонка створює його сама
+  --exclude='generated/hyprlock'
   --exclude='apple-design.md'
   # Ярлики, які програми створюють самі
   --exclude='userapp-*.desktop' --exclude='*-url-handler.desktop'

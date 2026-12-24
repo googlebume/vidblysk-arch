@@ -1,6 +1,6 @@
 .pragma library
 // Places of the desktop widgets on their grid. Only numbers here, checked by box/desktopGrid.test.js.
-// A place is { column, row }, counted from 0. A size takes whole steps, `gap` px of which stay empty on the right and below.
+// A place is { column, row }, counted from 0, in a grid from the middle of the screen (`first` below 0) the columns to the left of it are negative. A size takes whole steps, `gap` px of which stay empty on the right and below.
 // Instead of the name of a size there can be a free one, { columns, rows }, in quarters of a step. Then a place in layout() has them too.
 // A widget stands on whole steps, or close to a neighbour that ends between them, or in line with it: then its place is in quarters too.
 
@@ -22,7 +22,7 @@ function limited(grid, span) {
 /** The free size with room at `place` that is nearest to a box in px. `now` holds on a little longer. crowded: a neighbour does not let it be as big */
 function spanNear(grid, place, width, height, taken, now) {
     const wanted = limited(grid, { columns: (width + grid.gap) / grid.step, rows: (height + grid.gap) / grid.step });
-    wanted.columns = Math.min(wanted.columns, grid.columns - place.column);
+    wanted.columns = Math.min(wanted.columns, grid.first + grid.columns - place.column);
     wanted.rows = Math.min(wanted.rows, grid.rows - place.row);
     let best = null, least = Infinity;
     for (let columns = LEAST; columns <= wanted.columns; columns += PART) {
@@ -42,13 +42,13 @@ function nameWithin(span) {
     return ["large", "medium", "small"].find(name => SIZES[name].columns <= span.columns && SIZES[name].rows <= span.rows) ?? "small";
 }
 
-/** The grid of a screen. `insets`: { left, top, right, bottom } taken by the menu bar and the Dock */
-function make(width, height, insets, scale) {
+/** The grid of a screen. `insets`: { left, top, right, bottom } taken by the menu bar and the Dock. `centred`: column 0 begins at the middle, so a place means the same on screens of any width */
+function make(width, height, insets, scale, centred) {
     const step = Math.round(STEP * scale), gap = Math.round(GAP * scale);
     const w = width - insets.left - insets.right, h = height - insets.top - insets.bottom;
-    const columns = Math.max(0, Math.floor((w - gap) / step)), rows = Math.max(0, Math.floor((h - gap) / step));
+    const all = Math.max(0, Math.floor((w - gap) / step)), columns = centred ? all - all % 2 : all, first = centred ? -columns / 2 : 0, rows = Math.max(0, Math.floor((h - gap) / step));
     // What is left over goes to both sides equally, but above the first row there is always one gap
-    return { step, gap, columns, rows, x: insets.left + Math.round((w - columns * step + gap) / 2), y: insets.top + gap };
+    return { step, gap, first, columns, rows, x: insets.left + Math.round((w - columns * step + gap) / 2) - first * step, y: insets.top + gap };
 }
 function box(grid, size, place) {
     const s = spanOf(size);
@@ -60,20 +60,26 @@ function placeAt(grid, x, y) {
     return { column: (x - grid.x) / grid.step, row: (y - grid.y) / grid.step };
 }
 function block(size, place) { return { column: place.column, row: place.row, columns: spanOf(size).columns, rows: spanOf(size).rows }; }
+/** What a rectangle of the screen that is not a widget takes: with a gap all around, like a widget */
+function zone(grid, x, y, width, height) {
+    const from = value => Math.floor(value / grid.step / PART) * PART, to = value => Math.ceil((value + grid.gap) / grid.step / PART) * PART;
+    const column = from(x - grid.x), row = from(y - grid.y);
+    return { column, row, columns: to(x + width - grid.x) - column, rows: to(y + height - grid.y) - row };
+}
 function isPlace(place) { return Number.isInteger(place?.column / PART) && Number.isInteger(place?.row / PART); }
 
 function isFree(grid, size, place, taken) {
     const s = spanOf(size);
-    if (!isPlace(place) || place.column < 0 || place.row < 0 || place.column + s.columns > grid.columns || place.row + s.rows > grid.rows) return false;
+    if (!isPlace(place) || place.column < grid.first || place.row < 0 || place.column + s.columns > grid.first + grid.columns || place.row + s.rows > grid.rows) return false;
     return !taken.some(t => place.column < t.column + t.columns && t.column < place.column + s.columns && place.row < t.row + t.rows && t.row < place.row + s.rows);
 }
 /** Along one side: whole steps, and where the edges of the neighbours are. { at, by }: `by` are the neighbours it is for, null for a whole step */
-function lines(length, all, taken, from, span) {
-    const found = {};
-    for (let at = 0; at <= all - length; at++) found[at] = { at, by: null };
+function lines(length, first, all, taken, from, span) {
+    const found = {}, last = first + all - length;
+    for (let at = first; at <= last; at++) found[at] = { at, by: null };
     for (const t of taken) {
         for (const at of [t[from] + t[span], t[from] - length, t[from], t[from] + t[span] - length]) {
-            if (at < 0 || at > all - length || found[at]?.by === null) continue;
+            if (at < first || at > last || found[at]?.by === null) continue;
             if (!found[at]) found[at] = { at, by: [] };
             found[at].by.push(t);
         }
@@ -81,9 +87,9 @@ function lines(length, all, taken, from, span) {
     return Object.values(found).sort((a, b) => a.at - b.at);
 }
 function places(grid, size, taken) { // All of them, free or not, by rows
-    const s = spanOf(size), columns = lines(s.columns, grid.columns, taken, "column", "columns"), result = [];
+    const s = spanOf(size), columns = lines(s.columns, grid.first, grid.columns, taken, "column", "columns"), result = [];
     const beside = (t, from, span, at, length) => at < t[from] + t[span] + 1 && t[from] < at + length + 1; // Only next to it: far away it would just look crooked
-    for (const row of lines(s.rows, grid.rows, taken, "row", "rows")) {
+    for (const row of lines(s.rows, 0, grid.rows, taken, "row", "rows")) {
         for (const column of columns) {
             if (row.by && !row.by.some(t => beside(t, "column", "columns", column.at, s.columns))) continue;
             if (column.by && !column.by.some(t => beside(t, "row", "rows", row.at, s.rows))) continue;
@@ -102,17 +108,18 @@ function nearest(grid, size, wanted, taken) {
 /** The next free place to one side, over the neighbours in the way. null: none */
 function next(grid, size, from, dx, dy, taken) {
     const s = spanOf(size), way = dx || dy;
-    const ahead = (dx ? lines(s.columns, grid.columns, taken, "column", "columns") : lines(s.rows, grid.rows, taken, "row", "rows")).map(line => line.at).filter(at => (at - (dx ? from.column : from.row)) * way > 0);
+    const ahead = (dx ? lines(s.columns, grid.first, grid.columns, taken, "column", "columns") : lines(s.rows, 0, grid.rows, taken, "row", "rows")).map(line => line.at).filter(at => (at - (dx ? from.column : from.row)) * way > 0);
     if (way < 0) ahead.reverse();
     return ahead.map(at => dx ? { column: at, row: from.row } : { column: from.column, row: at }).find(place => isFree(grid, size, place, taken)) ?? null;
 }
 /**
  * Where the widgets are shown: { id: place }. Those that fit where they were saved stay there, the others go to the nearest free place.
  * One without any room is missing in the result. A free size gives way: it is cut to its limits and, where it is crowded, gets smaller.
+ * `zones`: blocks where no widget may be.
  */
-function layout(grid, list) {
+function layout(grid, list, zones) {
     const free = item => typeof item.size !== "string", items = list.map(item => free(item) ? Object.assign({}, item, { size: limited(grid, item.size) }) : item);
-    const usual = {}, taken = [], homeless = [];
+    const usual = {}, taken = (zones ?? []).slice(), homeless = [];
     for (const item of items) {
         if (isFree(grid, item.size, item, taken)) settle(item, item, usual, taken);
         else homeless.push(item);
@@ -120,7 +127,7 @@ function layout(grid, list) {
     for (const item of homeless.sort((a, b) => free(a) - free(b))) seat(item, item, usual, taken);
     if (Object.keys(usual).length === items.length) return usual;
     // Small ones may have split the room of a large one: once more in close rows, the large ones first
-    const area = item => free(item) ? 0 : SIZES[item.size].columns * SIZES[item.size].rows, dense = {}, full = [];
+    const area = item => free(item) ? 0 : SIZES[item.size].columns * SIZES[item.size].rows, dense = {}, full = (zones ?? []).slice();
     for (const item of items.slice().sort((a, b) => area(b) - area(a))) seat(item, null, dense, full);
     return Object.keys(dense).length > Object.keys(usual).length ? dense : usual;
 

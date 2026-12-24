@@ -67,7 +67,7 @@ WidgetContent {
         }
     }
     Loader {
-        active: !root.medium
+        active: !root.medium && !root.readOnly
         anchors { right: parent.right; bottom: parent.bottom }
         sourceComponent: MouseArea {
             implicitWidth: toggle.width
@@ -98,6 +98,7 @@ WidgetContent {
                 Line { text: root.next }
             }
             MouseArea { // A disabled button lets the press through, and it would open the sidebar
+                visible: !root.readOnly
                 anchors.bottom: parent.bottom
                 width: buttons.width
                 height: buttons.height

@@ -9,10 +9,12 @@ Item {
     id: root
     required property WidgetLayer desktop
     readonly property bool shown: desktop.editing
+    readonly property WidgetBoard board: desktop.board
     readonly property var screen: desktop.screen
     readonly property var dock: Config.options.dock
     // The Dock comes out on an empty workspace also when it is not pinned
-    readonly property real floor: height - 16 - (dock.enable ? dock.height + 6 + Appearance.sizes.hyprlandGapsOut : 0)
+    readonly property real floor: board.readOnly ? Math.min(height, ...Object.values(board.zones[screen.name] ?? {}).filter(area => area.y > height / 2).map(area => area.y)) - 16 // Above the bar with the password
+        : height - 16 - (dock.enable ? dock.height + 6 + Appearance.sizes.hyprlandGapsOut : 0)
         - (Config.options.bar.bottom && !Config.options.bar.vertical ? Appearance.sizes.barHeight : 0)
     signal gone
 
@@ -40,7 +42,7 @@ Item {
         onWantedChanged: update()
         Component.onCompleted: update()
         function update(): void {
-            if (wanted && !item) setSource(Qt.resolvedUrl("WidgetGallery.qml"), { screen: root.screen, wallpaper: root.desktop.backdrop, floor: buttons.y - 12 });
+            if (wanted && !item) setSource(Qt.resolvedUrl("WidgetGallery.qml"), { board: root.board, screen: root.screen, wallpaper: root.desktop.backdrop, floor: buttons.y - 12 });
             if (item) item.isPresented = wanted;
         }
         onLoaded: {
@@ -71,8 +73,8 @@ Item {
         }
     }
     function put(type: string, size: string, place: var, options: var): string {
-        const id = DesktopWidgets.add(type, size, screen, place, options);
-        if (id !== "") DesktopWidgets.saved.hidden = false;
+        const id = root.board.add(type, size, screen, place, options);
+        if (id !== "" && root.board.saved.hidden) root.board.saved.hidden = false;
         return id;
     }
 
@@ -87,8 +89,9 @@ Item {
         property bool out: false
         readonly property rect panel: gallery.item ? Qt.rect(gallery.item.card.x, gallery.item.card.y, gallery.item.card.width, gallery.item.card.height) : Qt.rect(0, 0, 0, 0)
         onAtChanged: if (at.x < panel.x || at.y < panel.y || at.x > panel.right || at.y > panel.bottom) out = true
-        readonly property var landing: out ? DesktopWidgets.landing(root.screen, extent, x, y, "") : null
+        readonly property var landing: out ? root.board.landing(root.screen, extent, x, y, "") : null
         readonly property var target: landing ? { size: extent, place: landing } : null
+        board: root.board
         screen: root.screen
         backdrop: root.desktop.backdrop
         blur: root.desktop.sharedBlur
@@ -131,7 +134,7 @@ Item {
             if (item) return item.dismiss(); // The next one opens when this is closed
             const frame = root.desktop.frameOf(wanted);
             shownId = frame ? wanted : "";
-            if (frame) setSource(Qt.resolvedUrl("WidgetOptions.qml"), { frame });
+            if (frame) setSource(Qt.resolvedUrl("WidgetOptions.qml"), { frame, board: root.board });
             else DesktopEdit.configuring = "";
         }
         onLoaded: item.present()
@@ -181,6 +184,6 @@ Item {
         radius: height / 2
         color: Theme.raisedBg
         border { width: 1; color: Theme.separator }
-        SText { id: hint; anchors.centerIn: parent; text: Translation.tr("Drag a widget to the desktop"); style: "title3" }
+        SText { id: hint; anchors.centerIn: parent; text: root.board.readOnly ? Translation.tr("Drag a widget to the lock screen") : Translation.tr("Drag a widget to the desktop"); style: "title3" }
     }
 }

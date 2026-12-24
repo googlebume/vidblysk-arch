@@ -4,14 +4,15 @@ import qs.modules.common
 import qs.modules.common.functions
 
 /**
- * The current wallpaper, small. Decoding the original here would take tens of megabytes that the process does not give back,
+ * The current wallpaper or another `picture`, small. Decoding the original here would take tens of megabytes that the process does not give back,
  * so another process makes a small copy. The time is compared too: a random wallpaper always has the same file name.
  */
 Image {
     id: root
+    property string picture: ""
     readonly property var background: Config.options.background
     readonly property bool video: /\.(mp4|webm|mkv|avi|mov)$/i.test(background.wallpaperPath)
-    readonly property string original: FileUtils.trimFileProtocol(video ? background.thumbnailPath : background.wallpaperPath)
+    readonly property string original: FileUtils.trimFileProtocol(picture || (video ? background.thumbnailPath : background.wallpaperPath))
     readonly property string copy: `${FileUtils.trimFileProtocol(Directories.genericCache)}/quickshell/settings/${Qt.md5(original)}.jpg`
     fillMode: Image.PreserveAspectCrop
     asynchronous: true

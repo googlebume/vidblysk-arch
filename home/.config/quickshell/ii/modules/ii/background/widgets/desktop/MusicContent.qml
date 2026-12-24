@@ -28,6 +28,9 @@ WidgetContent {
     picture: art.status === Image.Ready ? coverPlate : null
     clickable: !empty && MprisController.canOpenPlayer
     onClicked: MprisController.openPlayer()
+    presses: empty || !readOnly ? [] : [
+        ...(medium ? [{ item: back, action: "previous" }] : []), { item: toggle, action: "toggle" }, { item: forward, action: "next" }
+    ].filter(one => one.item.enabled)
 
     // ---- Background of the colors of the cover
 
@@ -125,6 +128,7 @@ WidgetContent {
                 id: buttons
                 spacing: root.medium ? 6 : 0 // 6: as in the player of the menu bar
                 Button {
+                    id: back
                     visible: root.medium
                     anchors.verticalCenter: parent.verticalCenter
                     icon: "fast_rewind"
@@ -133,6 +137,7 @@ WidgetContent {
                     onClicked: if (!held) MprisController.previous()
                 }
                 Button {
+                    id: toggle
                     main: true
                     icon: root.player?.isPlaying ? "pause" : "play_arrow"
                     label: root.player?.isPlaying ? Translation.tr("Pause") : Translation.tr("Play")
@@ -140,6 +145,7 @@ WidgetContent {
                     onClicked: if (!held) MprisController.togglePlaying()
                 }
                 Button {
+                    id: forward
                     anchors.verticalCenter: parent.verticalCenter
                     icon: "fast_forward"
                     label: Translation.tr("Next")

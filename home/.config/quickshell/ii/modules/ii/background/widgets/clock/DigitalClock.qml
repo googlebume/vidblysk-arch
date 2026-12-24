@@ -9,7 +9,8 @@ ColumnLayout {
     id: clockColumn
     spacing: 4
 
-    readonly property var digital: Config.options.background.widgets.clock.digital
+    property var digital: Config.options.background.widgets.clock.digital // Those of the lock screen are its own
+    property var quote: Config.options.background.widgets.clock.quote
     property bool isVertical: digital.vertical
     property int renderType: Text.NativeRendering // Curves where it is scaled
     property color colText: Appearance.colors.colOnSecondaryContainer
@@ -24,17 +25,18 @@ ColumnLayout {
     // Time
     ClockText {
         renderType: clockColumn.renderType
+        animateChange: clockColumn.digital.animateChange
         id: timeTextTop
         text: clockColumn.isVertical ? DateTime.time.split(":")[0].padStart(2, "0") : DateTime.time
         color: clockColumn.colText
         horizontalAlignment: Text.AlignHCenter
         font {
-            pixelSize: Config.options.background.widgets.clock.digital.font.size
-            weight: Config.options.background.widgets.clock.digital.font.weight
-            family: Config.options.background.widgets.clock.digital.font.family
+            pixelSize: clockColumn.digital.font.size
+            weight: clockColumn.digital.font.weight
+            family: clockColumn.digital.font.family
             variableAxes: ({
-                    "wdth": Config.options.background.widgets.clock.digital.font.width,
-                    "ROND": Config.options.background.widgets.clock.digital.font.roundness
+                    "wdth": clockColumn.digital.font.width,
+                    "ROND": clockColumn.digital.font.roundness
                 })
         }
     }
@@ -45,7 +47,8 @@ ColumnLayout {
         active: clockColumn.isVertical
         visible: active
         sourceComponent: ClockText {
-        renderType: clockColumn.renderType
+            renderType: clockColumn.renderType
+            animateChange: clockColumn.digital.animateChange
             id: timeTextBottom
             text: DateTime.time.split(":")[1].split(" ")[0].padStart(2, "0")
             color: clockColumn.colText
@@ -62,8 +65,9 @@ ColumnLayout {
     // Date
     ClockText {
         id: dateText
+        animateChange: clockColumn.digital.animateChange
         renderType: clockColumn.renderType
-        visible: Config.options.background.widgets.clock.digital.showDate
+        visible: clockColumn.digital.showDate
         Layout.topMargin: -20
         Layout.fillWidth: true
         text: DateTime.longDate
@@ -75,9 +79,9 @@ ColumnLayout {
     ClockText {
         id: quoteText
         renderType: clockColumn.renderType
-        visible: Config.options.background.widgets.clock.quote.enable && Config.options.background.widgets.clock.quote.text.length > 0
+        visible: clockColumn.quote.enable && clockColumn.quote.text.length > 0
         font.pixelSize: Appearance.font.pixelSize.normal
-        text: Config.options.background.widgets.clock.quote.text
+        text: clockColumn.quote.text
         animateChange: false
         color: clockColumn.colText
         horizontalAlignment: clockColumn.textHorizontalAlignment

@@ -255,8 +255,8 @@ Singleton {
 
             property JsonObject background: JsonObject {
                 property JsonObject widgets: JsonObject {
-                    property JsonObject clock: JsonObject {
-                        property bool enable: true
+                    property JsonObject clock: JsonObject { // `digital`, `cookie` and `quote` are for the clocks of the desktop, the lock screen has its own in lock.clock
+                        property bool enable: true // Old, with the next ones: the place and the look are in lock.clock, see lockMove.js
                         property bool showOnlyWhenLocked: false // Old, false until DesktopWidgets.qml has moved the clock to desktop.items
                         property string placementStrategy: "leastBusy" // "free", "leastBusy", "mostBusy"
                         property real x: 100
@@ -475,8 +475,66 @@ Singleton {
                     property real radius: 100
                     property real extraZoom: 1.1
                 }
-                property bool centerClock: true
                 property bool showLockedText: true
+                property bool centerClock: true // Old, see `moved`
+                property bool moved: false // The old settings are in their new places, see lockMove.js
+                property JsonObject clock: JsonObject {
+                    property string look: "large" // large, digital, hands, none
+                    property string place: "leastBusy" // center, free (x, y), leastBusy, mostBusy. Not for the large one
+                    property real x: 100
+                    property real y: 100
+                    property JsonObject large: JsonObject {
+                        property bool showDate: true
+                    }
+                    property JsonObject digital: JsonObject { // As background.widgets.clock.digital
+                        property bool adaptiveAlignment: true
+                        property bool showDate: true
+                        property bool animateChange: true
+                        property bool vertical: false
+                        property JsonObject font: JsonObject {
+                            property string family: "Google Sans Flex"
+                            property real weight: 350
+                            property real width: 100
+                            property real size: 90
+                            property real roundness: 0
+                        }
+                    }
+                    property JsonObject hands: JsonObject { // As background.widgets.clock.cookie
+                        property int sides: 14
+                        property string dialNumberStyle: "full"
+                        property string hourHandStyle: "fill"
+                        property string minuteHandStyle: "medium"
+                        property string secondHandStyle: "dot"
+                        property string dateStyle: "bubble"
+                        property bool timeIndicators: true
+                        property bool hourMarks: false
+                        property bool constantlyRotate: false
+                        property bool useSineCookie: false
+                    }
+                    property JsonObject quote: JsonObject {
+                        property bool enable: false
+                        property string text: ""
+                    }
+                }
+                property JsonObject background: JsonObject { // See LockLook.qml
+                    property string source: "wallpaper" // wallpaper, picture, color
+                    property string picture: ""
+                    property string color: "#1c1c1e"
+                    property int dim: 50 // Percent, with the color of the theme
+                }
+                property JsonObject bar: JsonObject { // Around the password
+                    property bool user: true
+                    property bool layout: true
+                    property bool battery: true
+                    property bool power: true
+                    property bool edit: true // The button that opens the edit mode of the lock screen after the password
+                }
+                property JsonObject widgets: JsonObject { // As background.desktop, see LockWidgets.qml. There is no `hidden`: an empty list hides them all
+                    property list<var> items: [] // Without `screen`: the same on all of them. `column` is counted from the middle
+                    property string style: "material"
+                    property int transparency: -1
+                    property int blur: -1
+                }
                 property JsonObject security: JsonObject {
                     property bool unlockKeyring: true
                     property bool requirePasswordToPower: false

@@ -7,7 +7,8 @@ import QtQuick
 Item {
     id: root
     required property WidgetFrame frame
-    readonly property var sizes: DesktopWidgets.types[frame.type]?.sizes ?? []
+    readonly property WidgetBoard board: frame.board
+    readonly property var sizes: board.types[frame.type]?.sizes ?? []
     readonly property bool busy: frame.busy
     property bool byKeyboard: false
     property string refusal: ""
@@ -20,7 +21,7 @@ Item {
     }
     Accessible.role: Accessible.Button
     Accessible.focusable: true
-    Accessible.name: `${frame.Accessible.name}, ${DesktopWidgets.sizeNames[DesktopWidgets.sizeOf(frame.entry)] ?? Translation.tr("Custom size")}`
+    Accessible.name: `${frame.Accessible.name}, ${board.sizeNames[board.sizeOf(frame.entry)] ?? Translation.tr("Custom size")}`
     Accessible.description: [Translation.tr("Arrows move, plus and minus change the size, Delete removes, Enter opens the options"),
         frame.free ? Translation.tr("Shift with an arrow changes only the width or the height") : ""].filter(t => t).join(". ")
     Accessible.onPressAction: DesktopEdit.show(frame.modelData)
@@ -28,13 +29,13 @@ Item {
     function resize(by: int): void {
         if (frame.free) return stretch(by, by);
         const to = sizes[sizes.indexOf(frame.size) + by];
-        if (to && !DesktopWidgets.resize(frame.modelData, to)) refuse();
+        if (to && !board.resize(frame.modelData, to)) refuse();
     }
     function stretch(columns: int, rows: int): void { // By half a step of the grid
         const box = frame.box;
-        const grid = DesktopWidgets.gridOf(frame.screen), to = DesktopWidgets.spanNear(frame.modelData, box.width + columns * grid.step / 2, box.height + rows * grid.step / 2, null);
+        const grid = board.gridOf(frame.screen), to = board.spanNear(frame.modelData, box.width + columns * grid.step / 2, box.height + rows * grid.step / 2, null);
         if (!to) return;
-        if (!DesktopWidgets.stretch(frame.modelData, to.columns, to.rows) && to.crowded) refuse();
+        if (!board.stretch(frame.modelData, to.columns, to.rows) && to.crowded) refuse();
     }
     function refuse(): void {
         refusal = Translation.tr("No room");
@@ -42,7 +43,7 @@ Item {
     }
     function remove(): void {
         frame.parent.forceActiveFocus(); // Or the keys would go nowhere
-        DesktopWidgets.remove(frame.modelData);
+        board.remove(frame.modelData);
     }
     Timer { id: forget; interval: 1500; onTriggered: root.refusal = "" }
     Keys.onPressed: event => {
@@ -50,7 +51,7 @@ Item {
         event.accepted = true;
         if (busy || event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) event.accepted = false;
         else if (way && frame.free && event.modifiers & Qt.ShiftModifier) stretch(way[0], way[1]);
-        else if (way) DesktopWidgets.step(frame.modelData, way[0], way[1]);
+        else if (way) board.step(frame.modelData, way[0], way[1]);
         else if (event.key === Qt.Key_Plus || event.key === Qt.Key_Equal) resize(1);
         else if (event.key === Qt.Key_Minus) resize(-1);
         else if (event.key === Qt.Key_Delete || event.key === Qt.Key_Backspace) remove();

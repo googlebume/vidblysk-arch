@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs
+import qs.services
 import qs.modules.common
 import qs.kit
 import qs.modules.common.functions
@@ -10,15 +11,15 @@ import qs.modules.common.widgets.widgetCanvas
 AbstractWidget {
     id: root
 
-    required property string configEntryName
     required property int screenWidth
     required property int screenHeight
     required property int scaledScreenWidth
     required property int scaledScreenHeight
     required property real wallpaperScale
     property bool visibleWhenLocked: false
-    property var configEntry: Config.options.background.widgets[configEntryName]
-    property string placementStrategy: configEntry.placementStrategy
+    property bool locked: GlobalStates.screenLocked // Or how it looks then, for a preview
+    required property var configEntry // Has x and y
+    required property string placementStrategy // free, leastBusy, mostBusy
     property var foundPlace: null // Of leastBusyRegionProc: where its middle is
     property size usualSize: Qt.size(0, 0) // While it is empty
     readonly property bool placed: placementStrategy !== "free" && foundPlace !== null
@@ -27,13 +28,14 @@ AbstractWidget {
     x: targetX
     y: targetY
     visible: opacity > 0
-    opacity: (GlobalStates.screenLocked && !visibleWhenLocked) ? 0 : 1
+    opacity: (locked && !visibleWhenLocked) ? 0 : 1
     Behavior on opacity { NumberAnimation { duration: Theme.duration(200); easing.type: Easing.OutCubic } }
     scale: (draggable && containsPress) ? 1.05 : 1
     Behavior on scale { SSpring { dampingFraction: 0.7; epsilon: 0.001 } }
 
     draggable: placementStrategy === "free"
     onReleased: {
+        if (!draggable) return; // It stands where its look puts it, the saved place waits
         configEntry.x = root.x;
         configEntry.y = root.y;
     }
@@ -42,14 +44,17 @@ AbstractWidget {
     property color dominantColor: Appearance.colors.colPrimary
     property bool dominantColorIsDark: dominantColor.hslLightness < 0.5
     property color colText: {
-        const onNormalBackground = (GlobalStates.screenLocked && Config.options.lock.blur.enable)
+        const onNormalBackground = locked && LockLook.veiled
         const adaptiveColor = ColorUtils.colorWithLightness(Appearance.colors.colPrimary, (dominantColorIsDark ? 0.8 : 0.12))
         return onNormalBackground ? Appearance.colors.colOnLayer0 : adaptiveColor;
     }
 
-    property bool wallpaperIsVideo: Config.options.background.wallpaperPath.endsWith(".mp4") || Config.options.background.wallpaperPath.endsWith(".webm") || Config.options.background.wallpaperPath.endsWith(".mkv") || Config.options.background.wallpaperPath.endsWith(".avi") || Config.options.background.wallpaperPath.endsWith(".mov")
-    property string wallpaperPath: wallpaperIsVideo ? Config.options.background.thumbnailPath : Config.options.background.wallpaperPath
-    
+    readonly property string wallpaperPath: LockLook.path
+
+    Connections {
+        target: LockLook
+        function onColorChanged() { root.refreshPlacementIfNeeded() }
+    }
     onWallpaperPathChanged: refreshPlacementIfNeeded()
     onPlacementStrategyChanged: refreshPlacementIfNeeded()
     Connections {
@@ -59,6 +64,12 @@ AbstractWidget {
     function refreshPlacementIfNeeded() {
         if (!Config.ready) return;
         if (root.placementStrategy === "free" && !root.needsColText) return;
+        if (root.wallpaperPath === "") { // A color has no calm places
+            leastBusyRegionProc.running = false;
+            root.foundPlace = null;
+            root.dominantColor = LockLook.color;
+            return;
+        }
         leastBusyRegionProc.wallpaperPath = root.wallpaperPath;
         leastBusyRegionProc.running = false;
         leastBusyRegionProc.running = true;

@@ -28,7 +28,7 @@ Singleton {
         source: page.name
     }))
     readonly property list<var> sources: [ // Names and groups are keys of the translation
-        // tile: icon color in the sidebar, see AppleDesign.accents
+        // tile: icon color in the sidebar, see AppleDesign.accents. parts: files with rows that pages share, for the search
         { group: "Network", id: "wifi", name: "Wi‑Fi", icon: "wifi", tile: "blue", file: "WifiConfig", keywords: "вайфай інтернет мережа пароль роутер internet network" },
         { group: "Network", id: "bluetooth", name: "Bluetooth", icon: "bluetooth", tile: "blue", file: "BluetoothConfig", keywords: "блютуз навушники пристрої пара headphones" },
         { group: "Network", id: "vpn", name: "VPN", icon: "vpn_key", tile: "blue", file: "VpnConfig", keywords: "впн wireguard openvpn" },
@@ -47,14 +47,14 @@ Singleton {
         { group: "Appearance", id: "transparency", name: "Transparency", icon: "blur_on", tile: "blue", file: "TransparencyConfig", keywords: "скло розмиття прозорий transparency opacity glass blur" },
         { group: "Appearance", id: "motion", name: "Animations", icon: "animation", tile: "orange", file: "MotionConfig", keywords: "рух анімація швидкість animation motion speed" },
         { group: "Appearance", id: "wallpaper", name: "Wallpaper", icon: "wallpaper", tile: "green", file: "WallpaperConfig", keywords: "фон тло картинка wallpaper background" },
-        { group: "Appearance", id: "widgets", name: "Widgets", icon: "widgets", tile: "yellow", file: "WidgetsConfig", keywords: "годинник погода widgets clock weather" },
+        { group: "Appearance", id: "widgets", name: "Widgets", icon: "widgets", tile: "yellow", file: "WidgetsConfig", parts: "WidgetsLook ClockDigits ClockHands ClockQuote", keywords: "годинник погода widgets clock weather" },
 
         { group: "Desktop", id: "menubar", name: "Menu bar", icon: "toolbar", tile: "blue", file: "BarConfig", keywords: "бар панель bar menubar" },
         { group: "Desktop", id: "dock", name: "Dock", icon: "call_to_action", tile: "blue", file: "DockConfig", keywords: "док панель програм dock" },
         { group: "Desktop", id: "sidebars", name: "Sidebars", icon: "side_navigation", tile: "graphite", file: "SidebarsConfig", keywords: "центр керування швидкі перемикачі sidebar control center" },
         { group: "Desktop", id: "windows", name: "Windows and workspaces", icon: "select_window", tile: "purple", file: "WindowsConfig", keywords: "відступи робочі столи простори огляд windows workspaces gaps overview" },
         { group: "Desktop", id: "notifications", name: "Notifications", icon: "notifications", tile: "red", file: "NotificationsConfig", keywords: "повідомлення notifications" },
-        { group: "Desktop", id: "lock", name: "Lock screen", icon: "lock", tile: "graphite", file: "LockConfig", keywords: "пароль безпека lock screen security" },
+        { group: "Desktop", id: "lock", name: "Lock screen", icon: "lock", tile: "graphite", file: "LockConfig", parts: "WidgetsLook ClockDigits ClockHands ClockQuote", keywords: "пароль безпека годинник віджети lock screen security clock widgets" },
 
         { group: "Apps", id: "programs", name: "Installed apps", icon: "deployed_code", tile: "green", file: "ProgramsConfig", keywords: "програми пакунки видалити оновити встановлені installed apps packages uninstall remove update flatpak pacman aur" },
         { group: "Apps", id: "apps", name: "Default apps", icon: "apps", tile: "blue", file: "AppsConfig", keywords: "браузер за замовчуванням default apps browser" },
@@ -230,7 +230,7 @@ Singleton {
 
     Process {
         running: true
-        command: ["bash", "-c", 'cd "$0" && for f; do printf "\\x1e%s\\n" "$f"; cat "$f.qml" 2>/dev/null; done', Quickshell.shellPath("modules/settings"), ...root.pages.map(page => page.file)]
+        command: ["bash", "-c", 'cd "$0" && for page; do set -- $page; printf "\\x1e%s\\n" "$1"; for f; do cat "$f.qml" 2>/dev/null; done; done', Quickshell.shellPath("modules/settings"), ...root.pages.map(page => `${page.file} ${page.parts ?? ""}`)]
         stdout: StdioCollector {
             onStreamFinished: {
                 const result = [];

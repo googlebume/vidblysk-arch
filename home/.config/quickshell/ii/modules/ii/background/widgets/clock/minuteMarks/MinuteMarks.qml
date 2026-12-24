@@ -8,8 +8,7 @@ Item {
     id: root
 
     property color color: Appearance.colors.colOnSecondaryContainer
-    property string style: Config.options.background.widgets.clock.cookie.dialNumberStyle // "dots", "numbers", "full", "hide"
-    property string dateStyle : Config.options.background.widgets.clock.cookie.dateStyle
+    required property string style // "dots", "numbers", "full", "hide"
 
     // 12 Dots
     FadeLoader {

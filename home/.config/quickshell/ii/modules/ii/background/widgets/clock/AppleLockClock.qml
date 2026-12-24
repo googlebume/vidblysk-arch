@@ -7,9 +7,12 @@ import QtQuick.Layouts
 ColumnLayout {
     id: root
     property color colText: Appearance.colors.colOnLayer0
+    property bool showDate: true
     spacing: -6
 
     ClockText {
+        visible: root.showDate
+        animateChange: Config.options.lock.clock.digital.animateChange
         text: DateTime.longDate
         color: root.colText
         horizontalAlignment: Text.AlignHCenter
@@ -21,6 +24,7 @@ ColumnLayout {
         }
     }
     ClockText {
+        animateChange: Config.options.lock.clock.digital.animateChange
         text: DateTime.time
         color: root.colText
         horizontalAlignment: Text.AlignHCenter

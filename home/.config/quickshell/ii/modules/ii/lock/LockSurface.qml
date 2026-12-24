@@ -10,15 +10,31 @@ import qs.modules.ii.bar as Bar
 import Quickshell
 import Quickshell.Services.SystemTray
 
+/** The bar with the password. HyprlockConfig.qml draws the same one from the same settings: change both together. */
 MouseArea {
     id: root
     required property LockContext context
-    property bool active: false
+    readonly property var parts: Config.options.lock.bar
+    property bool preview: false // Only looked at, in the settings
     readonly property bool requirePasswordToPower: Config.options.lock.security.requirePasswordToPower
+
+    // The bar and the line above it, for the widgets: they stay out of there
+    readonly property rect bar: {
+        const left = leftIsland.visible ? leftIsland.x : mainIsland.x, end = rightIsland.visible ? rightIsland : mainIsland;
+        const top = mainIsland.y - 12 - Math.ceil(Theme.textSize("body") * 1.3);
+        return Qt.rect(left, top, end.x + end.width - left, mainIsland.y + mainIsland.height - top);
+    }
+    Loader { // Only by its path, see there. Below the bar
+        anchors.fill: parent
+        readonly property bool wanted: root.preview || (Config.options.lock.widgets?.items.length ?? 0) > 0
+        onWantedChanged: update()
+        Component.onCompleted: update()
+        function update(): void { wanted ? setSource(Qt.resolvedUrl("LockBoardLink.qml"), { surface: root }) : source = ""; }
+    }
 
     // Force focus on entry
     function forceFieldFocus() {
-        passwordBox.forceActiveFocus();
+        if (!root.preview) passwordBox.forceActiveFocus();
     }
     function unlock(alsoInhibitIdle: bool): void {
         if (!root.context.unlockInProgress) root.context.tryUnlock(alsoInhibitIdle);
@@ -105,6 +121,7 @@ MouseArea {
             Layout.alignment: Qt.AlignVCenter
             textFieldStyle: "plain" // The toolbar is the capsule
             controlSize: "large"
+            revealButton: false // hyprlock cannot show the password
             reservesMessage: false // No room below, a wrong password is said in the field
             title: Translation.tr("Password")
             prompt: failed ? Translation.tr("Incorrect password") : Translation.tr("Enter the password")
@@ -159,14 +176,31 @@ MouseArea {
             label: Translation.tr("Unlock")
             icon: root.context.targetAction === LockContext.ActionEnum.Poweroff ? "power_settings_new"
                 : root.context.targetAction === LockContext.ActionEnum.Reboot ? "restart_alt"
+                : root.context.targetAction === LockContext.ActionEnum.Edit ? "edit"
                 : root.ctrlHeld ? "coffee" : "arrow_right_alt"
             onTriggered: root.unlock(false)
         }
     }
 
+    SText { // hyprlock has the same lines
+        anchors {
+            horizontalCenter: mainIsland.horizontalCenter
+            bottom: mainIsland.top
+            bottomMargin: 12
+        }
+        visible: text !== ""
+        horizontalAlignment: Text.AlignHCenter
+        text: [passwordBox.capsLock ? Translation.tr("Caps Lock is on") : "",
+            root.context.targetAction === LockContext.ActionEnum.Edit ? Translation.tr("Enter the password to edit the lock screen") : ""].filter(line => line).join("\n")
+        color: Theme.label
+        Accessible.role: Accessible.AlertMessage
+        Accessible.name: text
+    }
+
     // Left toolbar
     Toolbar {
         id: leftIsland
+        visible: root.parts.user || root.parts.layout || inputMethod.visible
         anchors {
             right: mainIsland.left
             top: mainIsland.top
@@ -178,6 +212,7 @@ MouseArea {
 
         // Username
         IconAndTextPair {
+            visible: root.parts.user
             Layout.leftMargin: 8
             icon: "account_circle"
             text: SystemInfo.username
@@ -185,24 +220,32 @@ MouseArea {
 
         // Keyboard layout (Xkb)
         IconAndTextPair {
+            visible: root.parts.layout
             icon: "keyboard_alt"
             text: HyprlandXkb.currentLayoutCode
+            alternatives: HyprlandXkb.layoutCodes
         }
 
         // Keyboard layout (Fcitx)
-        Bar.SysTray {
+        Loader {
+            id: inputMethod
+            readonly property var items: root.preview ? [] : SystemTray.items.values.filter(i => i.id == "Fcitx")
             Layout.rightMargin: 10
             Layout.alignment: Qt.AlignVCenter
-            showSeparator: false
-            showOverflowMenu: false
-            pinnedItems: SystemTray.items.values.filter(i => i.id == "Fcitx")
-            visible: pinnedItems.length > 0
+            active: root.parts.layout && items.length > 0
+            visible: active
+            sourceComponent: Bar.SysTray {
+                showSeparator: false
+                showOverflowMenu: false
+                pinnedItems: inputMethod.items
+            }
         }
     }
 
     // Right toolbar
     Toolbar {
         id: rightIsland
+        visible: root.parts.power || root.parts.edit || root.parts.battery && Battery.available
         anchors {
             left: mainIsland.right
             top: mainIsland.top
@@ -214,23 +257,35 @@ MouseArea {
         opacity: root.toolbarOpacity
 
         IconAndTextPair {
-            visible: Battery.available
+            visible: root.parts.battery && Battery.available
             icon: Battery.isCharging ? "bolt" : "battery_android_full"
             text: Math.round(Battery.percentage * 100)
+            alternatives: ["88"]
             color: (Battery.isLow && !Battery.isCharging) ? Theme.destructive : Theme.label2
         }
 
+        PasswordGuardedButton {
+            visible: root.parts.edit
+            guarded: true // Nothing opens without the password
+            icon: "edit"
+            intent: "change"
+            label: Translation.tr("Edit the lock screen")
+            targetAction: LockContext.ActionEnum.Edit
+        }
         RoundButton {
+            visible: root.parts.power
             icon: "dark_mode"
             label: Translation.tr("Sleep")
             onTriggered: Session.suspend()
         }
         PasswordGuardedButton {
+            visible: root.parts.power
             icon: "power_settings_new"
             label: Translation.tr("Shut down")
             targetAction: LockContext.ActionEnum.Poweroff
         }
         PasswordGuardedButton {
+            visible: root.parts.power
             icon: "restart_alt"
             label: Translation.tr("Restart")
             targetAction: LockContext.ActionEnum.Reboot
@@ -248,12 +303,13 @@ MouseArea {
     component PasswordGuardedButton: RoundButton {
         id: guardedBtn
         required property var targetAction
+        property bool guarded: root.requirePasswordToPower
         intent: "destructive"
 
         toggled: root.context.targetAction === guardedBtn.targetAction
 
         onTriggered: {
-            if (!root.requirePasswordToPower) {
+            if (!guardedBtn.guarded) {
                 root.context.unlocked(guardedBtn.targetAction);
                 return;
             }
@@ -261,8 +317,8 @@ MouseArea {
                 root.context.resetTargetAction();
             } else {
                 root.context.targetAction = guardedBtn.targetAction;
-                root.context.shouldReFocus();
             }
+            root.context.shouldReFocus();
         }
     }
 
@@ -271,6 +327,7 @@ MouseArea {
         required property string icon
         required property string text
         property color color: Theme.label2
+        property var alternatives: [] // Texts that can come here: the bar keeps its width
 
         spacing: 6
         Layout.alignment: Qt.AlignVCenter
@@ -285,9 +342,13 @@ MouseArea {
             color: pair.color
         }
         SText {
+            id: words
             anchors.verticalCenter: parent.verticalCenter
+            width: Math.max(implicitWidth, ...pair.alternatives.map(text => ruler.advanceWidth(text)))
+            horizontalAlignment: Text.AlignHCenter
             text: pair.text
             color: pair.color
+            FontMetrics { id: ruler; font: words.font }
         }
     }
 }

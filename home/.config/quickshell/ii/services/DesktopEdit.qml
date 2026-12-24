@@ -14,7 +14,9 @@ import Quickshell.Io
  */
 Singleton {
     id: root
-    readonly property string screenName: DesktopWidgets.editedScreen
+    property WidgetBoard board: DesktopWidgets // The one that is edited
+    readonly property string screenName: board.editedScreen
+    readonly property bool raised: active && board.readOnly && !choosing // The lock screen is edited: the window of the wallpaper looks like it and lies over the bar and the Dock
     readonly property bool active: screenName !== ""
     property bool gallery: false
     property string configuring: "" // The id of the widget whose options are open
@@ -84,16 +86,39 @@ Singleton {
     // ---- Editing
 
     /** `id`: open the options of this widget, "": open the gallery */
-    function start(name: string, id: string): void {
-        if (active && name === screenName) return show(id);
+    function start(name: string, id: string, which: WidgetBoard): void {
+        if (active && name === screenName && which === board) return show(id);
         finish(false);
         travel(name, made => {
             if (made) trip = Object.assign({}, made, { byEdit: true });
             desk = monitorOf(name)?.activeWorkspace?.id ?? 0;
-            DesktopWidgets.editedScreen = name;
+            board = which;
+            board.editedScreen = name;
             takeKeys();
             show(id);
         });
+    }
+    /** The widgets of the lock screen. The one way in, for the settings and for the lock screen itself: there it begins after the password */
+    function startLock(): void {
+        if (GlobalStates.screenLocked) lockAsked = true;
+        else if (away) { // Asked right after the password
+            if (!unlocked.running) unlocked.left = 20;
+            unlocked.start();
+        } else if (!active || board !== LockWidgets) start(here, "", LockWidgets);
+    }
+    property bool lockAsked: false // The lock screen may show it, and take it back
+    readonly property bool away: Hyprland.monitors.values.some(m => (m.activeWorkspace?.id ?? 0) > 1e9)
+    Timer { // While it is locked each screen is on a workspace of its own, see Lock.qml. Going back from there would end the editing
+        id: unlocked
+        property int left: 0
+        interval: 100
+        repeat: true
+        onTriggered: {
+            if (--left > 0 && root.away) return;
+            stop();
+            if (root.away) return; // They did not come back
+            root.startLock();
+        }
     }
     function show(id: string): void {
         if (id !== "") configuring = id;
@@ -102,7 +127,7 @@ Singleton {
     function finish(goBack: bool): void {
         if (!active) return;
         const back = trip?.byEdit ? trip : null, here = current;
-        DesktopWidgets.editedScreen = "";
+        board.editedScreen = "";
         gallery = false;
         configuring = "";
         sweep.restart();
@@ -115,7 +140,15 @@ Singleton {
     Connections {
         target: GlobalStates
         function onScreenLockedChanged(): void {
-            if (!GlobalStates.screenLocked) return;
+            if (!GlobalStates.screenLocked) {
+                if (root.lockAsked) {
+                    unlocked.left = 20;
+                    unlocked.start();
+                }
+                root.lockAsked = false;
+                return;
+            }
+            unlocked.stop();
             root.going = null;
             root.finish(false);
         }
@@ -125,6 +158,16 @@ Singleton {
         enabled: root.active && !root.choosing
         function onRawEvent(event): void {
             if (event.name === "openwindow" && event.parse(4)[1] === root.monitorOf(root.screenName)?.activeWorkspace?.name) root.finish(false);
+        }
+    }
+
+    Connections { // The other lock screen
+        target: HyprlockPictures
+        function onHeldChanged(): void {
+            if (!HyprlockPictures.held) return;
+            unlocked.stop();
+            root.going = null;
+            root.finish(false);
         }
     }
 
@@ -154,7 +197,7 @@ Singleton {
     GlobalShortcut {
         name: "desktopWidgetsEdit"
         description: "Edit the widgets of the desktop, or finish it"
-        onPressed: root.active ? root.finish(true) : root.start(root.here, "")
+        onPressed: root.active ? root.finish(true) : root.start(root.here, "", DesktopWidgets)
     }
     GlobalShortcut {
         name: "showDesktop"
@@ -163,7 +206,8 @@ Singleton {
     }
     IpcHandler {
         target: "desktopEdit"
-        function open(): void { root.start(root.here, ""); }
+        function open(): void { root.start(root.here, "", DesktopWidgets); }
+        function lock(): void { root.startLock(); }
         function close(): void { root.finish(true); }
         function desktop(): void { root.showDesktop(root.here); }
     }

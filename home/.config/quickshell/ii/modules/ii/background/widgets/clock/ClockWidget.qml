@@ -14,35 +14,43 @@ import qs.modules.ii.background.widgets
 AbstractBackgroundWidget {
     id: root
 
-    configEntryName: "clock"
-    usualSize: Config.options.background.widgets.clock.styleLocked === "cookie" ? Qt.size(230, 230) : Qt.size(300, 120)
+    readonly property var options: Config.options.lock.clock
+    readonly property var old: Config.options.background.widgets.clock
+    configEntry: options
+    placementStrategy: options.place
+    usualSize: options.look === "hands" ? Qt.size(230, 230) : Qt.size(300, 120)
 
     implicitHeight: contentColumn.implicitHeight
     implicitWidth: contentColumn.implicitWidth
 
-    readonly property string clockStyle: GlobalStates.screenLocked ? Config.options.background.widgets.clock.styleLocked : Config.options.background.widgets.clock.style
-    readonly property bool forceCenter: (GlobalStates.screenLocked && Config.options.lock.centerClock)
-    readonly property bool appleLockClock: forceCenter // macOS style, at the top of the lock screen
-    readonly property bool cookieLook: clockStyle === "cookie" && !appleLockClock
-    readonly property bool shouldShow: (!Config.options.background.widgets.clock.showOnlyWhenLocked || GlobalStates.screenLocked)
+    readonly property string look: locked ? options.look : !old.enable || old.showOnlyWhenLocked ? "none" : old.style === "cookie" ? "hands" : "digital"
+    readonly property bool appleLockClock: look === "large" // macOS style, at the top of the lock screen
+    readonly property bool cookieLook: look === "hands"
+    readonly property bool forceCenter: locked && (appleLockClock || options.place === "center" || options.place !== "free" && LockLook.kind === "color")
     property bool wallpaperSafetyTriggered: false
-    needsColText: clockStyle === "digital" || appleLockClock
+    needsColText: options.look !== "hands"
     x: forceCenter ? ((root.screenWidth - root.width) / 2) : targetX
     y: appleLockClock ? root.screenHeight * 0.1 : forceCenter ? ((root.screenHeight - root.height) / 2) : targetY
+    // Where it is at rest, also while it is dragged
+    readonly property rect area: Qt.rect(forceCenter ? (screenWidth - width) / 2 : targetX, appleLockClock ? screenHeight * 0.1 : forceCenter ? (screenHeight - height) / 2 : targetY, width, height)
     visibleWhenLocked: true
+    draggable: options.look !== "large" && options.place === "free"
+    preventStealing: true // In the preview of the settings the page would scroll
     Accessible.role: Accessible.StaticText
     Accessible.name: `${DateTime.time}, ${DateTime.longDate}`
 
     Binding {
         target: GlobalStates
         property: "lockClock"
-        when: !GlobalStates.screenLocked && root.QsWindow.window?.screen === Quickshell.screens[0]
+        when: !root.locked && root.QsWindow.window?.screen === Quickshell.screens[0]
         value: ({ x: root.targetX, y: root.targetY, onDark: root.dominantColorIsDark })
         restoreMode: Binding.RestoreNone
     }
 
+    readonly property var quote: locked ? options.quote : old.quote
+    readonly property var digital: locked ? options.digital : old.digital
     property var textHorizontalAlignment: {
-        if (!Config.options.background.widgets.clock.digital.adaptiveAlignment || root.forceCenter || Config.options.background.widgets.clock.digital.vertical) 
+        if (!root.digital.adaptiveAlignment || root.forceCenter || root.digital.vertical)
             return Text.AlignHCenter;
         if (root.x < root.scaledScreenWidth / 3)
             return Text.AlignLeft;
@@ -59,17 +67,18 @@ AbstractBackgroundWidget {
         FadeLoader {
             id: cookieClockLoader
             anchors.horizontalCenter: parent.horizontalCenter
-            shown: root.cookieLook && (root.shouldShow)
+            shown: root.cookieLook
             fade: false
             sourceComponent: Column {
                 spacing: 10
                 CookieClock {
+                    options: root.locked ? root.options.hands : root.old.cookie
                     anchors.horizontalCenter: parent.horizontalCenter
                 }
                 FadeLoader {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    shown: Config.options.background.widgets.clock.quote.enable && Config.options.background.widgets.clock.quote.text !== ""
-                    sourceComponent: CookieQuote {}
+                    shown: root.quote.enable && root.quote.text !== ""
+                    sourceComponent: CookieQuote { text: root.quote.text }
                 }
             }
         }
@@ -77,9 +86,11 @@ AbstractBackgroundWidget {
         FadeLoader {
             id: digitalClockLoader
             anchors.horizontalCenter: parent.horizontalCenter
-            shown: root.clockStyle === "digital" && !root.appleLockClock && (root.shouldShow)
+            shown: root.look === "digital"
             fade: false
             sourceComponent: DigitalClock {
+                digital: root.digital
+                quote: root.quote
                 colText: root.colText
                 textHorizontalAlignment: root.textHorizontalAlignment
             }
@@ -89,6 +100,7 @@ AbstractBackgroundWidget {
             shown: root.appleLockClock
             fade: false
             sourceComponent: AppleLockClock {
+                showDate: root.options.large.showDate
                 colText: root.colText
             }
         }
@@ -137,7 +149,7 @@ AbstractBackgroundWidget {
                 }
                 ClockStatusText {
                     id: lockStatusText
-                    shown: GlobalStates.screenLocked && Config.options.lock.showLockedText
+                    shown: root.locked && root.look !== "none" && Config.options.lock.showLockedText
                     statusIcon: "lock"
                     statusText: Translation.tr("Locked")
                 }
@@ -169,6 +181,7 @@ AbstractBackgroundWidget {
         }
         ClockText {
             id: statusTextWidget
+            animateChange: false
             color: statusTextRow.textColor
             horizontalAlignment: root.textHorizontalAlignment
             anchors.verticalCenter: statusTextRow.verticalCenter

@@ -4,12 +4,13 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
+import qs.kit
 import QtQuick
 import Quickshell
 import Quickshell.Io
 
 /**
- * Makes hyprlock look like LockSurface.qml with the clock of ClockWidget.qml. Everything is a binding, so any change of the
+ * Makes hyprlock look like LockSurface.qml, with the background of LockLook.qml and the clock of ClockWidget.qml. Everything is a binding, so any change of the
  * settings, the wallpaper or the colors rewrites the file, and it stays for the next login, when hyprlock starts before the shell.
  * hypr/hyprlock/lock.sh runs it, or hyprlock.conf if this one is missing or broken.
  */
@@ -21,15 +22,15 @@ Scope {
     readonly property string scripts: `${FileUtils.trimFileProtocol(Directories.config)}/hypr/hyprlock`
     readonly property string generated: `${FileUtils.trimFileProtocol(Directories.state)}/user/generated/hyprlock`
     readonly property var lock: Config.options.lock
-    readonly property var clock: Config.options.background.widgets.clock
-    readonly property var cookie: clock.cookie
+    readonly property var clock: lock.clock
+    readonly property var cookie: clock.hands
     readonly property var colors: Appearance.colors
 
     // hyprlock measures in physical pixels, everything here is in logical ones of the first screen
     readonly property var screen: Quickshell.screens[0] ?? null
     readonly property real screenWidth: screen?.width ?? 1920
     readonly property real screenHeight: screen?.height ?? 1080
-    readonly property real ratio: screen?.devicePixelRatio ?? 1
+    readonly property real ratio: HyprlockPictures?.scaleOf(screen) || (screen?.devicePixelRatio ?? 1)
 
     // --- Text
 
@@ -56,14 +57,26 @@ Scope {
         weight: filled ? Font.DemiBold : Font.Normal
         axes: ({ "FILL": filled ? 1 : 0, "opsz": 24 }) // As in MaterialSymbol.qml
     }
-    TextStyle { id: normalStyle; axes: Appearance.font.variableAxes.main }
-    TextStyle { id: numberStyle; family: Appearance.font.family.numbers }
-    IconStyle { id: iconStyle; size: Appearance.font.pixelSize.huge }
     IconStyle { id: outlineStyle; size: Appearance.font.pixelSize.huge; filled: false }
-    IconStyle { id: buttonStyle; size: 22; filled: false }
-    IconStyle { id: enterStyle; size: 24; filled: false }
-    IconStyle { id: selectedStyle; size: 48 } // The circle in it is 40 px wide
-    IconStyle { id: fingerprintStyle; size: Appearance.font.pixelSize.hugeass }
+    // The bar is made of the kit, see SText, SIcon and SButton
+    component KitText: TextStyle {
+        family: Theme.fontFamily
+        size: Theme.textSize("body")
+    }
+    component KitIcon: TextStyle {
+        property bool filled: true
+        family: Theme.symbolFont || Theme.fontFamily
+        axes: ({ "FILL": filled ? 1 : 0, "opsz": Math.max(20, Math.min(48, Math.round(size / 4) * 4)) })
+    }
+    readonly property var control: Theme.metrics("large")
+    KitText { id: barStyle }
+    KitText { id: fieldStyle; size: root.control.font }
+    KitIcon { id: iconStyle; size: 20 }
+    KitIcon { id: buttonStyle; size: root.control.icon; filled: false }
+    KitIcon { id: chosenStyle; size: root.control.icon }
+    KitIcon { id: alertStyle; size: 18 }
+    KitIcon { id: selectedStyle; size: 48 } // The circle in it is 40 px wide
+    KitIcon { id: fingerprintStyle; size: 24 }
     TextStyle { id: appleDateStyle; size: 24; weight: Font.DemiBold; axes: Appearance.font.variableAxes.title }
     TextStyle { id: appleTimeStyle; size: 128; weight: Font.Light; axes: ({ "wght": 330 }) }
     TextStyle {
@@ -93,7 +106,7 @@ Scope {
     }
 
     function hex(color: color): string {
-        return "##" + [color.r, color.g, color.b].map(part => Math.round(part * 255).toString(16).padStart(2, "0")).join("");
+        return "##" + [color.r, color.g, color.b].concat(color.a < 1 ? [color.a] : []).map(part => Math.round(part * 255).toString(16).padStart(2, "0")).join("");
     }
 
     // --- Time
@@ -159,105 +172,127 @@ Scope {
     function inBar(style: var): real { // y of a text in the middle of the bar
         return root.barBottom + Math.floor((root.barHeight - style.height) / 2);
     }
-    readonly property color islandColor: { // With the light that glass adds, and without the shadow that hyprlock draws under it too
+    readonly property color islandColor: { // With the light that glass adds
         const base = root.colors.colLayer0, light = (Appearance.m3colors.darkmode ? 0.06 : 0.6) * (1 - base.a), alpha = base.a + light;
         const lit = part => (part * base.a + light) / Math.max(alpha, 0.01);
         return Qt.rgba(lit(base.r), lit(base.g), lit(base.b), alpha);
     }
     function island(x: real, width: real): string { // Toolbar.qml
         const shadow = Appearance.shadowsEnabled ? {
-            shadow_passes: 2, shadow_size: 3, shadow_color: root.rgba("#000000", (Appearance.m3colors.darkmode ? 0.33 : 0.2) * Appearance.shadowStrength), shadow_boost: 1
+            shadow_passes: 2, shadow_size: 3, shadow_color: root.rgba("#000000", (Appearance.m3colors.darkmode ? 0.33 : 0.2) * Appearance.shadowStrength), shadow_boost: 2.5
         } : {};
-        return root.shape(x, root.barBottom, width, root.barHeight, -1, root.islandColor, root.rgba(root.colors.colLayer0Border), 0, shadow)
+        // hyprlock draws a shadow under the whole shape, and it would darken the glass. An empty ring has it only along the edge
+        return root.shape(x, root.barBottom, width, root.barHeight, -1, "transparent", root.rgba("#000000", 0.3), 0, shadow)
+            + root.shape(x, root.barBottom, width, root.barHeight, -1, root.islandColor, root.rgba(root.colors.colLayer0Border), 0)
             + root.rim(x, root.barBottom + 1, width - 2, root.barHeight - 2, root.rimStrength);
     }
+    function disc(x: real, fill: color, strength: real): string { // A round button of LockSurface.qml
+        return root.shape(x, root.barBottom + 8, 40, 40, -1, fill, "rgba(00000000)", 1) + root.rim(x, root.barBottom + 8, 40, 40, strength, 2);
+    }
 
-    readonly property string bar: {
-        const subtle = root.colors.colOnSurfaceVariant;
-        let out = "";
+    readonly property string bar: barDrawn.text
+    readonly property var barDrawn: { // And how far it goes to both sides from the middle
+        const subtle = Theme.label2, parts = root.lock.bar;
+        const onAccent = Theme.onColor(Theme.accent);
+        let out = "", leftEnd = 0, rightEnd = 0;
 
         // The password
+        const fieldWidth = 220, inset = 6; // Of the text in the field, see leadingItems
         const finger = root.fingerprint ? 10 + fingerprintStyle.size + 6 + 4 : 0;
-        const width = 8 + finger + 200 + 4 + 40 + 8;
-        const fieldLeft = -width / 2 + 8 + finger;
-        out += root.island(0, width) + root.rim(fieldLeft + 100, root.barBottom + 8, 200, 40, Appearance.m3colors.darkmode ? 0.3 : 0.45);
+        const width = 8 + finger + fieldWidth + 4 + 40 + 8;
+        const fieldLeft = -width / 2 + 8 + finger, textWidth = fieldWidth - inset;
+        out += root.island(0, width);
+        leftEnd = rightEnd = width / 2;
         if (root.fingerprint)
             out += root.label(root.markup("fingerprint", fingerprintStyle), fingerprintStyle, subtle, fieldLeft - 10 - fingerprintStyle.size / 2, root.inBar(fingerprintStyle));
         // hyprlock centers the hint, so an invisible tail keeps it on the left. Pango drops the half of the spacing after the last letter
-        const hint = text => {
-            const tail = Math.max(1, 200 - 28 - normalStyle.width(text));
-            return root.markup(root.escaped(text), normalStyle, ` foreground='${root.hex(root.colors.colSubtext)}'`)
+        const hint = (text, icon) => {
+            const tail = Math.max(1, textWidth - fieldStyle.width(text) - (icon ? 11 : 0));
+            return (icon ? root.markup(icon, alertStyle, ` foreground='${root.hex(Theme.destructive)}' rise='${Math.round(-5 * root.ratio * 768)}'`) + `<span size='1024' letter_spacing='${Math.round(6 * root.ratio * 768)}'>\u00a0</span>` : "")
+                + root.markup(root.escaped(text), fieldStyle, ` foreground='${root.hex(Theme.placeholder)}'`)
                 + `<span size='1024' letter_spacing='${Math.round(tail * root.ratio * 2048)}'>\u00a0</span>`;
         };
-        const field = root.px(28);
-        out += root.block("input-field", Object.assign(root.placed(fieldLeft + 100, root.barBottom + 14, 4), {
-            size: `${root.px(200)}, ${field}`, outline_thickness: 0, rounding: 0, inner_color: "rgba(00000000)", outer_color: "rgba(00000000)",
-            check_color: "rgba(00000000)", fail_color: "rgba(00000000)", capslock_color: "rgba(00000000)", font_color: root.rgba(root.colors.colOnLayer1),
-            dots_size: (8 * root.ratio / field).toFixed(3), dots_spacing: 0.2, dots_center: false, fade_on_empty: false,
-            placeholder_text: hint(Translation.tr("Enter the password")), fail_text: hint(Translation.tr("Incorrect password"))
+        const field = root.px(22), aside = 7; // hyprlock starts the dots a little further
+        out += root.block("input-field", Object.assign(root.placed(fieldLeft + inset + textWidth / 2, root.barBottom + 17, 4), {
+            size: `${root.px(textWidth + aside * 2)}, ${field}`, outline_thickness: 0, rounding: 0, inner_color: "rgba(00000000)", outer_color: "rgba(00000000)",
+            check_color: "rgba(00000000)", fail_color: "rgba(00000000)", capslock_color: "rgba(00000000)", font_color: root.rgba(Theme.label),
+            dots_size: (4.8 * root.ratio / field).toFixed(3), dots_spacing: 0.6, dots_center: false, fade_on_empty: false,
+            placeholder_text: hint(Translation.tr("Enter the password"), ""), fail_text: hint(Translation.tr("Incorrect password"), "error")
         }));
         const enterX = width / 2 - 8 - 20;
-        const enter = icon => root.markup(icon, enterStyle);
-        out += root.shape(enterX, root.barBottom + 8, 40, 40, -1, root.colors.colPrimary, root.rgba(root.colors.colPrimary), 1)
-            + root.rim(enterX, root.barBottom + 8, 40, 40, root.rimStrength, 2)
-            + root.label(root.lock.security.requirePasswordToPower
-                ? `cmd[update:0:1] case $(cat $XDG_RUNTIME_DIR/ii-lock-action 2>/dev/null) in poweroff) echo "${enter("power_settings_new")}";; reboot) echo "${enter("restart_alt")}";; *) echo "${enter("arrow_right_alt")}";; esac`
-                : enter("arrow_right_alt"), enterStyle, root.colors.colOnPrimary, enterX, root.inBar(enterStyle));
+        const enter = icon => root.markup(icon, buttonStyle);
+        out += root.disc(enterX, Theme.accent, 0.55)
+            + root.label(root.lock.security.requirePasswordToPower || parts.edit
+                ? `cmd[update:0:1] case $(cat $XDG_RUNTIME_DIR/ii-lock-action 2>/dev/null) in poweroff) echo "${enter("power_settings_new")}";; reboot) echo "${enter("restart_alt")}";; edit) echo "${enter("edit")}";; *) echo "${enter("arrow_right_alt")}";; esac`
+                : enter("arrow_right_alt"), buttonStyle, onAccent, enterX, root.inBar(buttonStyle));
 
-        // Who and which keyboard layout
-        const name = normalStyle.width(SystemInfo.username);
+        // Who and which keyboard layout: the margins are those of IconAndTextPair
+        const pair = (left, icon, text, textWidth) => root.label(icon, iconStyle, subtle, left + 10, root.inBar(iconStyle))
+            + root.label(text, barStyle, subtle, left + 26 + textWidth / 2, root.inBar(barStyle));
         const codes = HyprlandXkb.layoutCodes;
-        const code = Math.max(0, ...codes.map(code => normalStyle.width(code)));
-        const leftWidth = 102 + name + code;
-        const left = -width / 2 - 10 - leftWidth;
-        out += root.island(left + leftWidth / 2, leftWidth)
-            + root.label(root.markup("account_circle", iconStyle), iconStyle, subtle, left + 16 + 11, root.inBar(iconStyle))
-            + root.label(root.markup("$USER", normalStyle), normalStyle, subtle, left + 40.5 + name / 2, root.inBar(normalStyle))
-            + root.label(root.markup("keyboard_alt", iconStyle), iconStyle, subtle, left + 56 + name + 11, root.inBar(iconStyle))
-            + root.label(root.markup(`$LAYOUT[${codes.join(",")}]`, normalStyle), normalStyle, subtle, left + 86 + name + code / 2, root.inBar(normalStyle));
+        const name = Math.ceil(barStyle.width(SystemInfo.username)), code = Math.ceil(Math.max(0, ...codes.map(code => barStyle.width(code))));
+        const user = parts.user ? 8 + 26 + name + 10 : 0, layout = parts.layout ? 10 + 26 + code + 10 : 0;
+        if (user || layout) {
+            const leftWidth = 16 + user + layout + (user && layout ? 4 : 0);
+            const left = -width / 2 - 10 - leftWidth;
+            leftEnd = -left;
+            out += root.island(left + leftWidth / 2, leftWidth);
+            if (user) out += pair(left + 16, root.markup("account_circle", iconStyle), root.markup("$USER", barStyle), name);
+            if (layout) out += pair(left + leftWidth - 18 - code - 26, root.markup("keyboard_alt", iconStyle), root.markup(`$LAYOUT[${codes.join(",")}]`, barStyle), code);
+        }
 
         // Battery and power
-        const level = Battery.available ? 50 + numberStyle.width("88") : 0;
-        const rightWidth = 144 + level;
-        const right = width / 2 + 10;
-        out += root.island(right + rightWidth / 2, rightWidth);
-        if (Battery.available) {
-            const status = (what, style) => `cmd[update:5000] ${root.markup(`$(${root.scripts}/status.sh ${what} ${Config.options.battery.low} "${root.hex(root.colors.colError)}")`, style)}`;
-            const shown = (what, style) => status(what, style).replace(/\] (.*)$/, (_, text) => `] echo "${text.replace(/"/g, '\\"').replace(/\\"(##\w+)\\"/, "'$1'")}"`);
-            out += root.label(shown("icon", iconStyle), iconStyle, subtle, right + 18 + 11, root.inBar(iconStyle))
-                + root.label(shown("level", numberStyle), numberStyle, subtle, right + 44 + numberStyle.width("88") / 2, root.inBar(numberStyle));
+        const number = Math.ceil(barStyle.width("88"));
+        const level = parts.battery && Battery.available ? 10 + 26 + number + 10 : 0;
+        const buttons = [].concat(parts.edit ? [["edit", "edit"]] : [], parts.power ? [["dark_mode", "suspend"], ["power_settings_new", "poweroff"], ["restart_alt", "reboot"]] : []);
+        const power = Math.max(0, buttons.length * 44 - 4);
+        if (level || power) {
+            const rightWidth = 16 + level + power + (level && power ? 4 : 0);
+            const right = width / 2 + 10;
+            rightEnd = right + rightWidth;
+            out += root.island(right + rightWidth / 2, rightWidth);
+            if (level) {
+                const status = (what, style) => `cmd[update:5000] ${root.markup(`$(${root.scripts}/status.sh ${what} ${Config.options.battery.low} "${root.hex(Theme.destructive)}")`, style)}`;
+                const shown = (what, style) => status(what, style).replace(/\] (.*)$/, (_, text) => `] echo "${text.replace(/"/g, '\\"').replace(/\\"(##\w+)\\"/, "'$1'")}"`);
+                out += pair(right + 18, shown("icon", iconStyle), shown("level", barStyle), number);
+            }
+            buttons.forEach(([icon, action], i) => {
+                const x = right + rightWidth - 8 - power + 20 + i * 44;
+                const asks = action === "edit" || action !== "suspend" && root.lock.security.requirePasswordToPower;
+                const chosen = `[ "$(cat $XDG_RUNTIME_DIR/ii-lock-action 2>/dev/null)" = ${action} ]`;
+                out += root.disc(x, Theme.fill, Theme.dark ? 0.3 : 0.45);
+                if (asks) out += root.label(`cmd[update:0:1] ${chosen} && echo "${root.markup("circle", selectedStyle)}"`, selectedStyle, Theme.accent, x, root.inBar(selectedStyle), { zindex: 2 });
+                out += root.label(asks ? `cmd[update:0:1] if ${chosen}; then echo "${root.markup(icon, chosenStyle, ` foreground='${root.hex(onAccent)}'`)}"; else echo "${root.markup(icon, buttonStyle)}"; fi` : root.markup(icon, buttonStyle),
+                        buttonStyle, Theme.label, x, root.inBar(buttonStyle))
+                    + root.shape(x, root.barBottom + 8, 40, 40, -1, "transparent", "rgba(00000000)", 5, { onclick: `${root.scripts}/lock.sh ${asks ? "after" : "now"} ${action}${action === "edit" ? `; timeout 2 qs -p '${Quickshell.shellDir}' ipc call lock editLater` : ""}` }); // lock.sh does nothing for "edit" itself
+            });
         }
-        const buttons = [["dark_mode", "suspend"], ["power_settings_new", "poweroff"], ["restart_alt", "reboot"]];
-        buttons.forEach(([icon, action], i) => {
-            const x = right + 8 + level + 20 + i * 44;
-            const asks = action !== "suspend" && root.lock.security.requirePasswordToPower;
-            if (asks) out += root.label(`cmd[update:0:1] [ "$(cat $XDG_RUNTIME_DIR/ii-lock-action 2>/dev/null)" = ${action} ] && echo "${root.markup("circle", selectedStyle)}"`,
-                selectedStyle, root.colors.colSecondaryContainerGlass, x, root.inBar(selectedStyle), { zindex: 2 });
-            out += root.label(root.markup(icon, buttonStyle), buttonStyle, subtle, x, root.inBar(buttonStyle))
-                + root.shape(x, root.barBottom + 8, 40, 40, -1, "transparent", "rgba(00000000)", 5, { onclick: `${root.scripts}/lock.sh ${asks ? "after" : "now"} ${action}` });
-        });
 
-        // The shell's lock screen has no such line, but without it a wrong password is a riddle
-        return out + root.label(`cmd[update:1000] ${root.scripts}/check-capslock.sh "${root.markup(root.escaped(Translation.tr("Caps Lock is on")), normalStyle)}"`,
-            normalStyle, root.colors.colOnLayer0, 0, root.barBottom + root.barHeight + 12);
+        // The lines above the bar. One label, so that they stand on each other
+        const say = text => root.markup(root.escaped(text), barStyle);
+        return { left: leftEnd, right: rightEnd, text: out + root.label(`cmd[update:1000:1] ${root.scripts}/check-capslock.sh "${say(Translation.tr("Caps Lock is on"))}" | grep .; `
+            + `[ "$(cat $XDG_RUNTIME_DIR/ii-lock-action 2>/dev/null)" = edit ] && echo "${say(Translation.tr("Enter the password to edit the lock screen"))}"`,
+            barStyle, Theme.label, 0, root.barBottom + root.barHeight + 12, { text_align: "center" }) };
     }
 
     // --- Clock
 
     readonly property var place: GlobalStates.lockClock ?? ({ x: 0, y: 0, onDark: true }) // Where ClockWidget has put it
-    readonly property bool apple: root.lock.centerClock
-    readonly property bool cookieLook: root.clock.styleLocked === "cookie" && !root.apple
+    readonly property bool apple: root.clock.look === "large"
+    readonly property bool cookieLook: root.clock.look === "hands"
+    readonly property bool centered: root.apple || root.clock.place === "center" || root.clock.place !== "free" && LockLook.kind === "color" // As in ClockWidget.qml
     readonly property string quote: root.clock.quote.enable ? root.clock.quote.text : ""
-    readonly property color colText: root.lock.blur.enable ? root.colors.colOnLayer0 : ColorUtils.colorWithLightness(root.colors.colPrimary, root.place.onDark ? 0.8 : 0.12)
+    readonly property color colText: LockLook.veiled ? root.colors.colOnLayer0 : ColorUtils.colorWithLightness(root.colors.colPrimary, root.place.onDark ? 0.8 : 0.12)
 
-    readonly property string clockText: {
-        if (!root.clock.enable) return "";
+    readonly property string clockText: clockDrawn.text
+    readonly property var clockDrawn: { // And its place: `center` from the middle of the screen, `top`, `width`, `height`
+        if (root.clock.look === "none") return { text: "" };
         const format = Config.options.time.format, dateFormat = Config.options.time.dateFormat;
         const lines = []; // text, style, how far the next one overlaps it, width
         let gap = 0;
         const now = text => Translation.locale.toString(new Date(), text);
         if (root.apple) {
-            lines.push([root.dated(dateFormat, appleDateStyle, 10000), appleDateStyle, 6, appleDateStyle.width(now(dateFormat))]);
+            if (root.clock.large.showDate) lines.push([root.dated(dateFormat, appleDateStyle, 10000), appleDateStyle, 6, appleDateStyle.width(now(dateFormat))]);
             lines.push([root.timed(format, appleTimeStyle), appleTimeStyle, 0, appleTimeStyle.width(now(format))]);
         } else if (!root.cookieLook) {
             const digital = root.clock.digital;
@@ -285,10 +320,10 @@ Scope {
         const column = Math.max(width, root.lock.showLockedText ? row + 40 : 0);
         const statusHeight = Math.max(statusStyle.height, outlineStyle.height);
         const whole = height + 10 + (root.lock.showLockedText ? statusHeight + 10 : 0);
-        const left = root.lock.centerClock ? (root.screenWidth - column) / 2 : Math.max(0, Math.min(root.place.x, root.screenWidth - column));
-        const top = root.apple ? root.screenHeight * 0.1 : Math.max(0, Math.min(root.place.y, root.screenHeight - whole));
+        const left = root.centered ? (root.screenWidth - column) / 2 : Math.max(0, Math.min(root.place.x, root.screenWidth - column));
+        const top = root.apple ? root.screenHeight * 0.1 : root.centered ? (root.screenHeight - whole) / 2 : Math.max(0, Math.min(root.place.y, root.screenHeight - whole));
         const center = left + column / 2 - root.screenWidth / 2;
-        const side = root.lock.centerClock || root.clock.digital.vertical || !root.clock.digital.adaptiveAlignment ? 0
+        const side = root.centered || root.clock.digital.vertical || !root.clock.digital.adaptiveAlignment ? 0
             : left < root.screenWidth / 3 ? -1 : left > root.screenWidth * 2 / 3 ? 1 : 0;
 
         let out = "", y = top;
@@ -320,7 +355,7 @@ Scope {
             out += root.raised(root.markup("lock", outlineStyle), outlineStyle, color, center - row / 2 + 11, -(y + 5 + (statusHeight - outlineStyle.height) / 2))
                 + root.raised(root.markup(root.escaped(locked), statusStyle), statusStyle, color, center + row / 2 - textWidth / 2, -(y + 5 + (statusHeight - statusStyle.height) / 2));
         }
-        return out;
+        return { text: out, center, top, width: column, height: whole };
     }
 
     // --- The clock with hands, a drawing with marks that clock.sh fills in. Sizes are those of CookieClock.qml and its parts
@@ -336,7 +371,7 @@ Scope {
     TextStyle { id: hourNumberStyle; family: Appearance.font.family.reading; weight: Font.Black; size: 80 }
 
     readonly property string clockSvg: {
-        if (!root.clock.enable || !root.cookieLook) return "";
+        if (!root.cookieLook) return "";
         const back = root.colors.colPrimaryContainer;
         const onBack = ColorUtils.mix(root.colors.colSecondary, back, 0.15);
         const info = ColorUtils.mix(root.colors.colPrimary, back, 0.55);
@@ -415,32 +450,60 @@ Scope {
 
     readonly property bool wallpaperHidden: { // As in Background.qml
         const safety = Config.options.workSafety, has = (text, words) => StringUtils.stringListContainsSubstring(text.toLowerCase(), words);
-        return safety.enable.wallpaper && has(root.wallpaper, safety.triggerCondition.fileKeywords) && has(Network.networkName, safety.triggerCondition.networkNameKeywords);
-    }
-    readonly property string wallpaper: {
-        const background = Config.options.background;
-        return /\.(mp4|webm|mkv|avi|mov)$/.test(background.wallpaperPath) ? background.thumbnailPath : background.wallpaperPath;
+        return LockLook.kind === "wallpaper" && safety.enable.wallpaper && has(LockLook.path, safety.triggerCondition.fileKeywords) && has(Network.networkName, safety.triggerCondition.networkNameKeywords);
     }
     readonly property var picture: {
-        const image = MenuBar.wallpaperSize, parallax = Config.options.background.parallax, blur = root.lock.blur;
+        const size = `${root.px(root.screenWidth)}x${root.px(root.screenHeight)}`;
+        if (LockLook.kind === "color") return [size, size, "0"]; // There is no picture
+        const own = LockLook.kind === "picture", image = own ? LockLook.pictureSize : MenuBar.wallpaperSize, parallax = Config.options.background.parallax, blur = root.lock.blur;
         if (!(image.width > 0 && image.height > 0)) return null;
-        const zoom = blur.enable ? blur.extraZoom : 1;
-        const scale = Math.max(root.screenWidth / image.width, root.screenHeight / image.height) * Math.max(1, parallax.workspaceZoom);
+        const zoom = LockLook.blurred ? blur.extraZoom : 1;
+        const scale = Math.max(root.screenWidth / image.width, root.screenHeight / image.height) * (own ? 1 : Math.max(1, parallax.workspaceZoom));
         // The lock screen is on an empty workspace after all the others, so the wallpaper has moved to its end
         const vertical = Appearance.wallpaperMovesVertically(image.width, image.height);
         const part = (full, seen, moves) => {
-            const start = (full * scale - seen) * (parallax.enableWorkspace && moves ? 1 : 0.5);
+            const start = (full * scale - seen) * (parallax.enableWorkspace && moves && !own ? 1 : 0.5);
             return [seen / zoom / scale, ((start - full * scale / 2) / zoom + full * scale / 2) / scale].map(Math.round);
         };
         const [width, x] = part(image.width, root.screenWidth, !vertical), [height, y] = part(image.height, root.screenHeight, vertical);
-        const sigma = blur.enable ? (blur.radius + 1) / 3.33 * zoom * root.ratio : 0; // How GaussianBlur counts it
-        return [`${root.px(root.screenWidth)}x${root.px(root.screenHeight)}`, `${width}x${height}+${Math.max(0, x)}+${Math.max(0, y)}`, `${Math.round(sigma)}`];
+        const sigma = LockLook.blurred ? (blur.radius + 1) / 3.33 * zoom * root.ratio : 0; // How GaussianBlur counts it
+        return [size, `${width}x${height}+${Math.max(0, x)}+${Math.max(0, y)}`, `${Math.round(sigma)}`];
     }
+    readonly property color base: LockLook.kind === "color" ? LockLook.color : root.wallpaperHidden ? ColorUtils.mix(root.colors.colLayer0Base, root.colors.colPrimary, 0.75) : root.colors.colLayer0Base
+    readonly property bool bare: LockLook.kind === "color" || root.wallpaperHidden // No picture
     readonly property string background: {
-        const veil = ColorUtils.transparentize(root.colors.colLayer0Base, 0.5);
-        const base = root.wallpaperHidden ? ColorUtils.mix(root.colors.colLayer0Base, root.colors.colPrimary, 0.75) : root.colors.colLayer0Base;
-        return root.block("background", Object.assign({ color: root.rgba(base), blur_passes: 0, zindex: -3 }, root.wallpaperHidden ? {} : { path: `${root.generated}/background.png` }))
-            + (root.lock.blur.enable ? root.block("shape", { size: "100%, 100%", rounding: 0, color: root.rgba(veil), zindex: -2 }) : "");
+        return root.block("background", Object.assign({ color: root.rgba(root.base), blur_passes: 0, zindex: -3 }, root.bare ? {} : { path: `${root.generated}/background.png` }))
+            + (LockLook.dim > 0 ? root.block("shape", { size: "100%, 100%", rounding: 0, color: root.rgba(Qt.alpha(root.colors.colLayer0Base, LockLook.dim)), zindex: -2 }) : "");
+    }
+
+    // --- The widgets, see HyprlockPictures.qml. Apart from the rest: an error here must not take the password away
+
+    function zonesOn(screen: var): var { // In px of that screen. hyprlock has the clock and the bar at the same real pixels from the middle and from the edge on all of them
+        const k = root.ratio / HyprlockPictures.scaleOf(screen), zones = [], clock = root.clockDrawn, bar = root.barDrawn;
+        if (clock.text !== "") zones.push(Qt.rect(screen.width / 2 + (clock.center - clock.width / 2) * k, clock.top * k, clock.width * k, clock.height * k));
+        const height = root.barBottom + root.barHeight + 12 + Math.ceil(Theme.textSize("body") * 1.3);
+        zones.push(Qt.rect(screen.width / 2 - bar.left * k, screen.height - height * k, (bar.left + bar.right) * k, (height - root.barBottom) * k));
+        return zones;
+    }
+    readonly property bool placesKnown: root.lock.moved && LockLook.known && (GlobalStates.lockClock !== undefined || root.centered || root.clock.look === "none") && SystemInfo.username !== "user" && HyprlandXkb.layoutCodes.length > 0
+    readonly property var zones: placesKnown ? Quickshell.screens.reduce((all, one) => Object.assign(all, { [one.name]: zonesOn(one) }), {}) : null
+    Binding { target: HyprlockPictures; property: "zones"; value: root.zones }
+    Binding {
+        target: HyprlockPictures
+        property: "ground"
+        value: ({ color: String(root.base), picture: root.bare ? "" : `file://${root.generated}/background.png`, dim: String(Qt.alpha(root.colors.colLayer0Base, LockLook.dim)) })
+    }
+    readonly property string widgets: {
+        try {
+            if (HyprlockPictures.zones === null) return "";
+            return Quickshell.screens.map(screen => HyprlockPictures.picturesOn(screen).map(one => root.block("image", Object.assign({
+                monitor: screen.name, path: `${HyprlockPictures.dir}/${one.file}`, size: Math.min(one.width, one.height), rounding: 0, border_size: 0, reload_time: 1, // Not 0 with SIGUSR2, see hyprlock_pictures.sh
+                position: `${one.x}, ${-one.y}`, halign: "left", valign: "top", zindex: 1
+            }, one.type === "music" ? { onclick: `timeout 2 qs -p '${Quickshell.shellDir}' ipc call hyprlock press "$(hyprctl cursorpos)"` } : {}))).join("")).join("");
+        } catch (error) {
+            console.warn("[HyprlockConfig] no widgets:", error);
+            return "";
+        }
     }
 
     readonly property string text: "# Written by HyprlockConfig.qml of the shell, changes will be lost\n"
@@ -449,12 +512,12 @@ Scope {
         // The keyring opens with the password in /etc/pam.d/hyprlock, but not in the common "login"
         + (root.lock.security.unlockKeyring ? "" : "auth:pam:module = login\n")
         + (root.fingerprint ? "auth:fingerprint:enabled = true\n" : "")
-        + root.background + root.clockText + root.bar + "# end"
+        + root.background + root.widgets + root.clockText + root.bar + "# end"
 
     // --- Saving
 
-    readonly property bool ready: Config.ready && root.picture !== null && (GlobalStates.lockClock !== undefined || root.apple || !root.clock.enable) && SystemInfo.username !== "user" && HyprlandXkb.layoutCodes.length > 0
-    readonly property var result: ready ? [root.wallpaper, ...root.picture, root.text, root.clockSvg] : null
+    readonly property bool ready: Config.ready && root.picture !== null && root.lock.moved && LockLook.known && (GlobalStates.lockClock !== undefined || root.centered || root.clock.look === "none") && SystemInfo.username !== "user" && HyprlandXkb.layoutCodes.length > 0
+    readonly property var result: ready ? [LockLook.path, ...root.picture, root.text, root.clockSvg] : null
     onResultChanged: if (root.result) saveTimer.restart()
 
     Timer {

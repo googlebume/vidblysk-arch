@@ -11,13 +11,14 @@ WidgetContent {
     id: root
     readonly property var chosen: options.items ?? []
     readonly property var monitor: Brightness.getMonitorForScreen(root.QsWindow.window?.screen ?? null) ?? null
-    function nameOf(kind: string): string { return DesktopWidgets.namesOf("levels", "items", [kind]); }
+    function nameOf(kind: string): string { return WidgetKinds.namesOf("levels", "items", [kind]); }
 
     function settings(page: string): void { Quickshell.execDetached([`${Directories.scriptPath}/settings.sh`, page]); }
     function monitoring(): void { Launch.shell(Config.options.apps.taskManager); }
 
     // As WidgetLevels wants them
-    readonly property var sources: ({
+    readonly property var sources: !readOnly ? all : Object.keys(all).reduce((shown, kind) => Object.assign(shown, { [kind]: Object.assign({}, all[kind], { set: undefined, press: undefined, menu: undefined }) }), {})
+    readonly property var all: ({
         volume: { name: nameOf("volume"), value: Audio.level(Audio.sink), icon: Audio.sink?.audio?.muted ? "volume_off" : "volume_up", tone: Theme.blue, ready: Audio.sink !== null, set: v => Audio.setLevel(Audio.sink, v), press: () => Audio.toggleMute(), menu: "audio", open: () => settings("sound") },
         brightness: { name: nameOf("brightness"), value: monitor?.brightness ?? 0, icon: "light_mode", tone: Theme.yellow, ready: monitor !== null, set: v => {
             if (Hyprsunset.gamma !== 100) Hyprsunset.setGamma(100); // Dimmed by the keys: the slider takes over

@@ -3,6 +3,7 @@ import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.functions
+import "../../functions/lockMove.js" as LockMove
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -52,6 +53,7 @@ Scope {
             target: GlobalStates
             function onScreenLockedChanged() {
                 if (GlobalStates.screenLocked) {
+                    LockLook.measure();
                     lockContext.reset();
                     lockContext.tryFingerUnlock();
                 }
@@ -75,6 +77,8 @@ Scope {
             // fallback lock you can't interact with.
             GlobalStates.screenLocked = false;
 
+            if (targetAction == LockContext.ActionEnum.Edit) root.edit();
+
             // Reset
             lockContext.reset();
 
@@ -90,6 +94,24 @@ Scope {
         id: lock
         locked: GlobalStates.screenLocked
         surface: root.sessionLockSurface
+    }
+
+    // The one way in from both lock screens. DesktopEdit is asked from outside and not by its name: an error in the widgets must not take
+    // the lock screen away. Then the page of the settings opens instead
+    function edit(): void {
+        Quickshell.execDetached(["bash", "-c", 'timeout 5 qs -p "$1" ipc call desktopEdit lock || exec "$1/scripts/settings.sh" lock', "_", Quickshell.shellDir]);
+    }
+    Process { // The button of hyprlock leaves its mark in the file of lock.sh. hyprlock ends with the right password, or when it dies: then the screen is still locked
+        id: hyprlockWatch
+        running: true // The shell may have started after the button was pressed
+        command: ["bash", "-c", `
+            mark=$XDG_RUNTIME_DIR/ii-lock-action; wanted=
+            while pidof -q hyprlock; do
+                [ "$(cat "$mark" 2>/dev/null)" = edit ] && wanted=1 || exit 1
+                sleep 0.2
+            done
+            sleep 0.3; [ "$wanted" ] && [ "$(hyprctl locked)" != true ]`]
+        onExited: code => { if (code === 0 && !GlobalStates.screenLocked) root.edit(); }
     }
 
     function lock() {
@@ -113,6 +135,10 @@ Scope {
         }
         function isLocked(): bool {
             return lock.secure;
+        }
+        function editLater(): void { // Only for the button of hyprlock
+            hyprlockWatch.running = false;
+            hyprlockWatch.running = true;
         }
         function focus(): void {
             lockContext.shouldReFocus();
@@ -138,6 +164,12 @@ Scope {
         }
     }
 
+    function moveSettings(): void {
+        const lock = Config.options.lock;
+        if (Config.ready && !lock.moved) LockMove.put(LockMove.moved(Config.options.background.widgets.clock, lock), lock);
+    }
+    Component.onCompleted: moveSettings()
+
     function initIfReady() {
         if (!Config.ready || !Persistent.ready) return;
         KeyringStorage.fetchKeyringData(); // The lock at login is in hypr/custom/execs.lua
@@ -145,6 +177,7 @@ Scope {
     Connections {
         target: Config
         function onReadyChanged() {
+            root.moveSettings();
             root.initIfReady();
         }
     }

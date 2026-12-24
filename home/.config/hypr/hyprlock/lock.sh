@@ -10,6 +10,7 @@ config=${XDG_CONFIG_HOME:-$HOME/.config}
 generated=${XDG_STATE_HOME:-$HOME/.local/state}/quickshell/user/generated/hyprlock/hyprlock.conf # By HyprlockConfig.qml
 run=${XDG_RUNTIME_DIR:-/tmp}
 action=$run/ii-lock-action
+pictures=$run/ii-lock-widgets # The widgets, drawn by the shell. None of what is done for them matters for the lock
 
 option() { jq -e ".lock.$1 == true" "$config/illogical-impulse/config.json" >/dev/null 2>&1; }
 locked() { [ "$(hyprctl locked 2>/dev/null)" = true ]; }
@@ -30,6 +31,7 @@ perform() {
 }
 
 run_hyprlock() { # Fails if it could not lock or died before the password
+    rm -rf "$pictures"
     hyprlock -c "$1" 9>&- &
     local pid=$! i was=
     for ((i = 0; i < 100; i++)); do
@@ -39,7 +41,11 @@ run_hyprlock() { # Fails if it could not lock or died before the password
     done
     [ "$was" ] || kill -9 $pid 2>/dev/null
     flock -u 9
-    wait $pid && [ "$was" ] # It also ends without an error when the compositor refuses the lock
+    [ "$was" ] && (timeout 2 qs -c "${qsConfig:-ii}" ipc call hyprlock held >/dev/null 2>&1 9>&- &) # It draws the widgets now. A shell that starts later looks by itself
+    wait $pid
+    local code=$?
+    pidof -q hyprlock || rm -rf "$pictures"
+    [ $code = 0 ] && [ "$was" ] # It also ends without an error when the compositor refuses the lock
 }
 
 with_hyprlock() {

@@ -5,20 +5,21 @@ import qs.modules.common
 import qs.modules.common.widgets
 import QtQuick
 
-/** The options of one widget, next to it. Made from DesktopWidgets.optionsOf(type); each change is seen at once. */
+/** The options of one widget, next to it. Made from WidgetKinds.optionsOf(type); each change is seen at once. */
 SPopover {
     id: root
     required property WidgetFrame frame
-    readonly property var options: DesktopWidgets.optionsFor(frame?.entry ?? null)
+    required property WidgetBoard board // Not of the frame: that one goes first when the widget is removed
+    readonly property var options: board.optionsFor(frame?.entry ?? null)
     source: frame
     arrowEdge: "bottom" // At a side it could go up under the menu bar
     background: "solid" // It lies over the content of its own window
-    label: DesktopWidgets.types[frame?.type]?.name ?? ""
-    onDismissed: DesktopWidgets.endStep()
+    label: root.board.types[frame?.type]?.name ?? ""
+    onDismissed: root.board.endStep()
     Keys.onPressed: event => { // A text field with something to take back does it before this
         if (!event.matches(StandardKey.Undo)) return;
         event.accepted = true;
-        DesktopWidgets.undo();
+        root.board.undo();
     }
 
     Item {
@@ -44,7 +45,7 @@ SPopover {
         required property int index
         readonly property var option: root.options[index] ?? {}
         readonly property var value: root.frame?.values[option.key]
-        function set(value: var): void { if (root.frame && value !== line.value) DesktopWidgets.setOptions(root.frame.modelData, { [option.key]: value }); }
+        function set(value: var): void { if (root.frame && value !== line.value) root.board.setOptions(root.frame.modelData, { [option.key]: value }); }
         title: option.name ?? ""
         subtitle: option.note ?? ""
         Loader { sourceComponent: ({ "switch": toggle, choice, text: field, many: line.option.choices?.[0]?.icon ? chips : many, number, file })[line.option.kind] ?? null }

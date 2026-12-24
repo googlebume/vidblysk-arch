@@ -12,7 +12,7 @@ Item {
     property string kind // Of WidgetMenuContent, "": there is nothing to choose
     property SControl control: null
     property bool held: false
-    readonly property bool wanted: kind !== "" && widget !== null && !widget.sample
+    readonly property bool wanted: kind !== "" && widget !== null && !widget.sample && !widget.readOnly
     function tell(): void { // By a list of its own each time, as WidgetVivid
         if (!widget) return;
         const others = Array.from(widget.menuSpots).filter(item => item && item !== root);

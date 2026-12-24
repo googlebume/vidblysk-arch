@@ -8,7 +8,7 @@ import Quickshell.Services.Pam
 Scope {
     id: root
 
-    enum ActionEnum { Unlock, Poweroff, Reboot }
+    enum ActionEnum { Unlock, Poweroff, Reboot, Edit }
 
     signal shouldReFocus()
     signal unlocked(targetAction: var)
@@ -46,7 +46,9 @@ Scope {
         id: passwordClearTimer
         interval: 10000
         onTriggered: {
+            const kept = root.targetAction; // Only a computer that shuts down is a surprise later
             root.reset();
+            if (kept === LockContext.ActionEnum.Edit) root.targetAction = kept;
         }
     }
 

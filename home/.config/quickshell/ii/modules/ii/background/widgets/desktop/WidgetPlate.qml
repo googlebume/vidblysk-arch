@@ -11,7 +11,7 @@ Item {
     property real transparency: 25 // %
     property real radius: 0
     readonly property bool solid: backdrop === null
-    readonly property bool shared: blur !== null && blur.level === level && level >= DesktopWidgets.sharedBlur
+    readonly property bool shared: blur !== null && blur.level === level && level >= WidgetKinds.sharedBlur
     property rect area
     function locate(): void {
         if (!shared) return;

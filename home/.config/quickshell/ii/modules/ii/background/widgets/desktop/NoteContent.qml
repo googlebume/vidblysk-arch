@@ -49,7 +49,7 @@ WidgetContent {
         widget: root
         icon: root.failed ? "error" : "note_stack"
         title: root.failed ? Translation.tr("Couldn't read the notes") : Translation.tr("No notes yet")
-        note: root.failed ? "" : Translation.tr("Click to write one")
+        note: root.failed || root.readOnly ? "" : Translation.tr("Click to write one")
     }
     SText {
         id: title

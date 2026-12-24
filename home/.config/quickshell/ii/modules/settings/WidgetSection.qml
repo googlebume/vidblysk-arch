@@ -8,27 +8,28 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.kit
 
-/** The options of one widget of the desktop, made from DesktopWidgets.optionsOf(type) as in WidgetOptions.qml. Size and removing go through the shell: it knows where there is room, and Ctrl+Z there takes them back. */
+/** The options of one widget, made from WidgetBoard.optionsOf(type) as in WidgetOptions.qml. Size and removing go through the shell: it knows where there is room, and Ctrl+Z there takes them back. */
 ContentSection {
     id: root
+    required property WidgetBoard board
     required property string itemId
-    readonly property var entry: DesktopWidgets.known[itemId] ?? null
+    readonly property var entry: root.board.known[itemId] ?? null
     readonly property string type: entry?.type ?? ""
-    readonly property var values: DesktopWidgets.valuesOf(entry)
-    readonly property var options: DesktopWidgets.optionsFor(entry)
-    title: DesktopWidgets.types[type]?.name ?? ""
+    readonly property var values: root.board.valuesOf(entry)
+    readonly property var options: root.board.optionsFor(entry)
+    title: root.board.types[type]?.name ?? ""
 
-    function set(key: string, value: var): void { DesktopWidgets.setOptions(itemId, { [key]: value }); }
-    function tell(...words): void { Quickshell.execDetached(["qs", "-p", Quickshell.shellPath("shell.qml"), "ipc", "call", "desktopWidgets", ...words]); }
+    function set(key: string, value: var): void { root.board.setOptions(itemId, { [key]: value }); }
+    function tell(...words): void { Quickshell.execDetached(["qs", "-p", Quickshell.shellPath("shell.qml"), "ipc", "call", board.target, ...words]); }
 
     SettingsChoice {
-        readonly property var sizes: DesktopWidgets.types[root.type]?.sizes ?? []
-        readonly property string now: DesktopWidgets.sizeOf(root.entry) // "": one of its own, set by the corner of the widget
-        readonly property var free: sizes.filter(size => size === now || DesktopWidgets.fits(root.itemId, size))
+        readonly property var sizes: root.board.types[root.type]?.sizes ?? []
+        readonly property string now: root.board.sizeOf(root.entry) // "": one of its own, set by the corner of the widget
+        readonly property var free: sizes.filter(size => size === now || root.board.fits(root.itemId, size))
         title: Translation.tr("Size")
-        note: now === "" ? Translation.tr("Its own size, set by dragging the corner of the widget") : free.length < sizes.length ? Translation.tr("There is no room on the desktop for the other sizes") : ""
+        note: now === "" ? Translation.tr("Its own size, set by dragging the corner of the widget") : free.length < sizes.length ? root.board.readOnly ? Translation.tr("There is no room on the lock screen for the other sizes") : Translation.tr("There is no room on the desktop for the other sizes") : ""
         currentValue: now
-        options: free.map(size => ({ displayName: DesktopWidgets.sizeNames[size], value: size }))
+        options: free.map(size => ({ displayName: root.board.sizeNames[size], value: size }))
         onSelected: size => root.tell("resize", root.itemId, size)
     }
     Repeater {
@@ -88,7 +89,7 @@ ContentSection {
                         Layout.rightMargin: 8
                         label: row.option.name
                         choices: row.option.choices
-                        selections: row.value
+                        selections: row.value ?? [] // For a moment another widget has the values of the last one
                         onPicked: list => root.set(row.option.key, list)
                     }
                 }
@@ -137,7 +138,7 @@ ContentSection {
         stdout: StdioCollector { id: answer }
         onExited: code => {
             const path = answer.text.trim();
-            if (code === 0 && path !== "") DesktopWidgets.setOptions(id, { [key]: path });
+            if (code === 0 && path !== "") root.board.setOptions(id, { [key]: path });
         }
     }
 }

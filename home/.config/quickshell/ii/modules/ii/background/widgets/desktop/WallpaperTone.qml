@@ -6,14 +6,19 @@ import QtQuick
 Item {
     id: root
     property bool wanted: true
-    property real luminance: -1
+    property real wallpaper: -1
+    property bool ofLock: false // On the board of the lock screen: something else is behind it, see LockLook
+    readonly property real luminance: ofLock ? LockLook.lightOver(wallpaper) : wallpaper
     // The place is the middle position of the parallax, a bit aside does not matter for a mean
     function locate(): void {
+        let item = root.parent;
+        while (item && !item.board) item = item.parent;
+        ofLock = item?.board.readOnly ?? false;
         const w = MenuBar.pictureSize.width, h = MenuBar.pictureSize.height, window = root.Window.window;
         if (!wanted || !window || !(w > 0) || !(h > 0)) return;
         const scale = Math.max(window.width / w, window.height / h) * MenuBar.wallpaperZoom, at = mapToItem(null, 0, 0);
         const x = (w - window.width / scale) / 2 + at.x / scale, y = (h - window.height / scale) / 2 + at.y / scale;
-        luminance = WallpaperLight.under(x / w, y / h, width / scale / w, height / scale / h);
+        wallpaper = WallpaperLight.under(x / w, y / h, width / scale / w, height / scale / h);
     }
     property point last
     Connections { // Only when the window draws a frame anyway

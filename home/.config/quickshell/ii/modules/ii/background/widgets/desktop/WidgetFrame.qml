@@ -12,34 +12,43 @@ import QtQuick
 Item {
     id: root
     required property string modelData // The id
+    required property WidgetBoard board
     required property var screen
     required property Item backdrop // The wallpaper, or null when the background has to be solid
     property WallpaperBlur blur: null // Of the layer, null when solid
     required property var place // { column, row }, undefined: no room
     property bool leaving: false // Removed from the list, and it is still seen going away. Then `faded` comes
     signal faded
-    readonly property var current: DesktopWidgets.known[modelData] ?? null
+    readonly property var current: board.known[modelData] ?? null
     property var last: null // A copy: the entry itself shows another one after the list has changed
     onCurrentChanged: keep()
     function keep(): void { if (current) last = JSON.parse(JSON.stringify(current)); }
     readonly property var entry: current ?? last
     readonly property string type: entry?.type ?? ""
     readonly property string size: stretch ? stretch.size : entry?.size ?? "small"
-    readonly property var extent: stretch ? stretch.extent : DesktopWidgets.shownExtent({ size }, place) // The size, or { columns, rows }
-    readonly property bool free: DesktopWidgets.isFree(entry)
+    readonly property var extent: stretch ? stretch.extent : board.shownExtent({ size }, place) // The size, or { columns, rows }
+    readonly property bool free: board.isFree(entry)
     readonly property WidgetContent content: loader.item as WidgetContent
+    readonly property bool clickable: (content?.clickable ?? false) && !board.readOnly
+
+    // Of the content, where they are at rest, in px of the layer
+    readonly property var presses: (content?.presses ?? []).map(one => {
+        let x = box.x + margin, y = box.y + margin;
+        for (let item = one.item; item && item !== content; item = item.parent) { x += item.x; y += item.y; }
+        return { x, y, width: one.item.width, height: one.item.height, action: one.action, name: one.item.label ?? "" };
+    })
 
     // An equal object comes with every change of the list, and the content would build itself again
-    readonly property var values: DesktopWidgets.valuesOf(entry)
-    readonly property string optionsText: JSON.stringify(values, (key, value) => DesktopWidgets.commonOptions.some(option => option.key === key) ? undefined : value)
+    readonly property var values: board.valuesOf(entry)
+    readonly property string optionsText: JSON.stringify(values, (key, value) => WidgetKinds.commonOptions.some(option => option.key === key) ? undefined : value)
     readonly property var options: JSON.parse(optionsText) // Of its kind only, for the content
-    readonly property var look: DesktopWidgets.lookOf(entry)
+    readonly property var look: board.lookOf(entry)
 
-    readonly property rect box: place ? DesktopWidgets.boxOf(screen, extent, place) : Qt.rect(0, 0, 0, 0)
+    readonly property rect box: place ? board.boxOf(screen, extent, place) : Qt.rect(0, 0, 0, 0)
     readonly property real margin: Math.round((Math.min(box.width, box.height) < 110 * Theme.textScale ? 10 : 16) * Theme.textScale)
     readonly property real radius: Theme.radius.sheet
 
-    readonly property bool editing: DesktopWidgets.editedScreen === screen.name
+    readonly property bool editing: board.editedScreen === screen.name
     visible: place !== undefined
     property bool settled: false // A new one gets its place a moment later and would come from the corner of the screen
     function settle(): void { settled = true; }
@@ -68,11 +77,11 @@ Item {
     property bool dragging: false
     property bool held: false // Follows the pointer without a spring. Apart from `dragging`: the spring has to be back before x and y change
     property point dragged
-    readonly property var landing: dragging ? DesktopWidgets.landing(screen, extent, dragged.x, dragged.y, modelData) : null
+    readonly property var landing: dragging ? board.landing(screen, extent, dragged.x, dragged.y, modelData) : null
     function endDrag(keep: bool): void {
         if (!dragging) return;
         const at = landing;
-        if (keep && at) DesktopWidgets.move(modelData, screen, at.column, at.row); // Before it is let go, or it would go to the old place first
+        if (keep && at) board.move(modelData, screen, at.column, at.row); // Before it is let go, or it would go to the old place first
         held = false;
         dragging = false;
     }
@@ -82,22 +91,22 @@ Item {
     function stretchTo(width: real, height: real): void {
         if (dragging || !entry) return;
         if (free) { // Here any size is right: it goes with the pointer, and beyond the limits it leans
-            const to = DesktopWidgets.spanNear(modelData, width, height, extent);
+            const to = board.spanNear(modelData, width, height, extent);
             if (!to) return;
-            const span = { columns: to.columns, rows: to.rows }, at = DesktopWidgets.boxOf(screen, span, place), slack = 12 * Theme.textScale;
+            const span = { columns: to.columns, rows: to.rows }, at = board.boxOf(screen, span, place), slack = 12 * Theme.textScale;
             const pull = far => Math.abs(far) <= slack ? far : Math.sign(far) * (slack + (Theme.reduceMotion ? 0 : 24 * (Math.abs(far) - slack) / (Math.abs(far) - slack + 120)));
             stretch = { size, extent: span, width: at.width + pull(width - at.width), height: at.height + pull(height - at.height), crowded: to.crowded };
             return;
         }
-        const sizes = DesktopWidgets.types[type].sizes, open = sizes.filter(s => s === entry.size || DesktopWidgets.fits(modelData, s));
-        const to = DesktopWidgets.sizeNear(screen, open, width, height, size), wanted = DesktopWidgets.sizeNear(screen, sizes, width, height, size);
-        const at = DesktopWidgets.boxOf(screen, to, place), lean = far => Theme.reduceMotion ? 0 : 24 * far / (Math.abs(far) + 120);
+        const sizes = board.types[type].sizes, open = sizes.filter(s => s === entry.size || board.fits(modelData, s));
+        const to = board.sizeNear(screen, open, width, height, size), wanted = board.sizeNear(screen, sizes, width, height, size);
+        const at = board.boxOf(screen, to, place), lean = far => Theme.reduceMotion ? 0 : 24 * far / (Math.abs(far) + 120);
         stretch = { size: to, extent: to, width: at.width + lean(width - at.width), height: at.height + lean(height - at.height), crowded: wanted !== to };
     }
     function endStretch(keep: bool): void {
         if (!stretch) return;
-        if (keep && free) DesktopWidgets.stretch(modelData, stretch.extent.columns, stretch.extent.rows);
-        else if (keep) DesktopWidgets.resize(modelData, stretch.size);
+        if (keep && free) board.stretch(modelData, stretch.extent.columns, stretch.extent.rows);
+        else if (keep) board.resize(modelData, stretch.size);
         stretch = null;
     }
     readonly property bool busy: dragging || stretch !== null
@@ -112,9 +121,9 @@ Item {
         }
     }
 
-    Accessible.role: content?.clickable ? Accessible.Button : Accessible.Grouping
-    Accessible.name: [DesktopWidgets.types[type]?.name, content?.summary].filter(t => t).join(", ")
-    Accessible.onPressAction: if (content?.clickable) content.clicked()
+    Accessible.role: clickable ? Accessible.Button : Accessible.Grouping
+    Accessible.name: [board.types[type]?.name, content?.summary].filter(t => t).join(", ")
+    Accessible.onPressAction: if (clickable) content.clicked()
 
     WidgetBackground {
         id: ground
@@ -127,20 +136,21 @@ Item {
         radius: root.radius
     }
 
-    MouseArea { // Below the content, so its own buttons go first. In the edit mode above it
+    MouseArea { // Below the content, so its own buttons go first. In the edit mode, and when it is only looked at, above it
         id: mouse
         anchors.fill: parent
-        z: root.editing ? 1 : 0
+        z: root.editing || root.board.readOnly ? 1 : 0
         property point grab
         property bool moved: false
-        cursorShape: root.dragging ? Qt.ClosedHandCursor : root.content?.clickable && !root.editing ? Qt.PointingHandCursor : Qt.OpenHandCursor
+        readonly property bool still: root.board.readOnly && !root.editing
+        cursorShape: still ? Qt.ArrowCursor : root.dragging ? Qt.ClosedHandCursor : root.clickable && !root.editing ? Qt.PointingHandCursor : Qt.OpenHandCursor
         onPressed: event => {
             grab = Qt.point(event.x, event.y);
             moved = false;
             handles.item?.click();
         }
         onPositionChanged: event => {
-            if (!moved && Math.hypot(event.x - grab.x, event.y - grab.y) < Application.styleHints.startDragDistance) return;
+            if (still || !moved && Math.hypot(event.x - grab.x, event.y - grab.y) < Application.styleHints.startDragDistance) return;
             const at = mapToItem(root.parent, event.x, event.y);
             root.dragged = Qt.point(at.x - grab.x, at.y - grab.y);
             if (!moved) root.held = root.dragging = true;
@@ -149,7 +159,7 @@ Item {
         onReleased: root.endDrag(true)
         onCanceled: root.endDrag(false)
         onClicked: event => {
-            if (moved || root.editing || !root.content?.clickable) return;
+            if (moved || root.editing || !root.clickable) return;
             root.content.clickedAt = mapToItem(root.content, event.x, event.y);
             root.content.clicked();
         }
@@ -175,12 +185,12 @@ Item {
                 scale: root.place && !fills ? Math.min(parent.width / width, parent.height / height) : 1
                 x: (parent.width - width * scale) / 2
                 y: (parent.height - height * scale) / 2
-                readonly property string file: DesktopWidgets.sourceOf(root.type)
+                readonly property string file: WidgetKinds.sourceOf(root.type)
                 onFileChanged: load()
                 Component.onCompleted: load()
                 function load(): void {
                     if (file === "") source = "";
-                    else if (source.toString() !== file) setSource(file, { itemId: root.modelData, size: root.size, options: root.options, outerRadius: root.radius, margin: root.margin });
+                    else if (source.toString() !== file) setSource(file, { itemId: root.modelData, size: root.size, options: root.options, readOnly: root.board.readOnly, outerRadius: root.radius, margin: root.margin });
                 }
                 onLoaded: {
                     item.size = Qt.binding(() => root.size);

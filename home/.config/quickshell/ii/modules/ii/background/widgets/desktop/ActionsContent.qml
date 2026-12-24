@@ -44,7 +44,7 @@ WidgetContent {
     readonly property real cellHeight: tiles ? Math.min(Math.round((switches ? 44 : 52) * Theme.textScale), (height - gap * (grid.rows - 1)) / grid.rows) : grid.side + nameHeight
     readonly property real above: (height - cellHeight * grid.rows - gap * (grid.rows - 1)) / 2
 
-    summary: DesktopWidgets.namesOf("actions", "items", shown)
+    summary: WidgetKinds.namesOf("actions", "items", shown)
 
     readonly property var tones: ({ network: Theme.blue, bluetooth: Theme.blue, audio: Theme.pink, mic: Theme.orange, notifications: Theme.purple, nightLight: Theme.orange,
         darkMode: Theme.indigo, idleInhibitor: Theme.brown, powerProfile: Theme.yellow, gameMode: Theme.green, easyEffects: Theme.teal, musicRecognition: Theme.pink })
@@ -82,8 +82,8 @@ WidgetContent {
             readonly property int inLine: line === root.grid.rows - 1 ? root.shown.length - line * root.grid.columns : root.grid.columns
             readonly property var command: root.commands[kind] ?? null
             property QtObject toggle: null // A QuickToggleModel, apart: some of them start processes
-            readonly property string icon: toggle?.icon ?? DesktopWidgets.types.actions.options[0].choices.find(c => c.value === kind)?.icon ?? ""
-            readonly property string name: DesktopWidgets.namesOf("actions", "items", [kind])
+            readonly property string icon: toggle?.icon ?? WidgetKinds.types.actions.options[0].choices.find(c => c.value === kind)?.icon ?? ""
+            readonly property string name: WidgetKinds.namesOf("actions", "items", [kind])
             readonly property bool lit: root.sample ? switches && place % 2 === 0 : enabled && (toggle?.toggled ?? false)
             readonly property bool switches: command === null && !["screenSnip", "colorPicker"].includes(kind)
             readonly property string status: !switches ? "" : !enabled && !root.sample ? Translation.tr("Not available") : toggle?.statusText || (lit ? Translation.tr("On") : Translation.tr("Off"))

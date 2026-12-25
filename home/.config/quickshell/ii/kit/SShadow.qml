@@ -7,6 +7,7 @@ Item {
     property real blur: 10
     property point offset
     property color color: Theme.shadow
+    readonly property bool liquidApart: true // It reaches further than its surface: a pressed button beside it would flow into nothing, see SLiquidBridge
     ShaderEffect {
         readonly property real radius: Math.min(root.radius, root.width / 2, root.height / 2)
         readonly property real blur: Math.max(0.01, root.blur)

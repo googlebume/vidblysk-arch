@@ -61,6 +61,8 @@ Its source is `swiftui-preview/kit`. The shell has a copy in `home/.config/quick
 4. Copy the changed files to `home/.config/quickshell/ii/kit`. Copy the changed `.qsb` files to `ii/shaders`. Do not copy `qmldir`, `SPage.qml` and `SExample.qml`: they are only for the gallery.
 5. Try the shell with the new copy.
 
+The clips of motion in the README come from `swiftui-preview/media/tst_media.qml`. To record them again, run `swiftui-preview/media.sh`. It also needs `ffmpeg`.
+
 ## Change the shell
 
 - Use the controls of the kit and the values of its theme. Do not add a second version of a control.

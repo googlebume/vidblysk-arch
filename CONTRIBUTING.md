@@ -109,6 +109,25 @@ Be careful with `update` and `clean`. They can delete keys that the tool does no
 
 4. Open a pull request. Tell what changed, why, and how you checked it. For a visible change, add pictures before and after.
 
+## Versions
+
+A version has three numbers, for example `1.9.1`. [CHANGELOG.md](CHANGELOG.md) tells what is in each one.
+
+| Number | When it grows | Example |
+|---|---|---|
+| First, `2.0.0` | You must do something by hand after the update, or old settings do not work | Another format of the settings file |
+| Second, `1.9.0` | Large change: a new page, a new part of the desktop | The lock screen with widgets |
+| Third, `1.9.1` | Small change: a correction or a small improvement | A button that did not work |
+
+Changes only in the texts for developers do not make a version.
+
+To make a version:
+
+1. In the pull request, add its section to the top of `CHANGELOG.md`, and its link at the end of the file.
+2. After the merge, put a tag on `main`: `git tag -a v1.9.1 -m "Vidblysk 1.9.1" && git push origin v1.9.1`.
+
+GitHub then makes the release with the text of that section.
+
 ## License
 
 The project has the [GPL-3.0](LICENSE) license. When you send a change, you agree to publish it with this license.

@@ -1,0 +1,30 @@
+# Makes a GitHub release for each tag vX.Y.Z that has none. The text comes from CHANGELOG.md
+name: Releases
+on:
+  push:
+    tags: ["v*"]
+    branches: [main]
+    paths: [CHANGELOG.md, .github/workflows/releases.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: releases
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          newest=$(git tag --list 'v*' --sort=-version:refname | head -1)
+          for tag in $(git tag --list 'v*' --sort=version:refname); do
+            if gh release view "$tag" >/dev/null 2>&1; then continue; fi
+            lib/release-notes.sh "${tag#v}" > notes.md
+            if [ ! -s notes.md ]; then echo "::warning::$tag is not in CHANGELOG.md"; continue; fi
+            latest=false; if [ "$tag" = "$newest" ]; then latest=true; fi
+            gh release create "$tag" --verify-tag --title "Vidblysk ${tag#v}" --notes-file notes.md --latest="$latest"
+          done

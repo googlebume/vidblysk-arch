@@ -10,6 +10,7 @@ Loader {
     property real radius: target?.radius ?? 0
     property real depth: Theme.dark ? 0.33 : 0.2
     readonly property real spread: Appearance.sizes.elevationMargin
+    readonly property bool liquidApart: true // It reaches further than its surface: a pressed button beside it would flow into nothing, see SLiquidBridge
     anchors.fill: target
     active: Appearance.shadowsEnabled
     sourceComponent: Item {

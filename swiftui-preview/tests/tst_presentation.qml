@@ -155,6 +155,16 @@ TestCase {
         mouseMove(other, 5, 5);
     }
     function test_cover() { open(cover); tryVerify(() => cover.card.width === 800 && cover.card.height === 600, 2000); keyClick(Qt.Key_Escape); verify(!cover.isPresented); }
+    function test_panelClose() { // Its close button is liquid like the ones of a window, and pulled it does not take the panel along
+        const find = item => { for (const c of Array.from(item.children)) { if (c.plate && c.width === 14) return c; const inner = find(c); if (inner) return inner; } return null; };
+        open(panel); const button = find(panel.card), x = panel.card.x, r = root(); verify(button);
+        const at = button.mapToItem(r, 7, 7); mousePress(r, at.x, at.y); wait(150);
+        verify(button.lift > 0.5, "Swells and lights up"); compare(button.plate.color, Theme.red);
+        for (let i = 1; i <= 5; i++) { mouseMove(r, at.x + 6 * i, at.y); wait(16); }
+        wait(150); verify(button.mapToItem(r, 0, 0, 14, 14).width > 15, "Stretches after the pointer"); compare(panel.card.x, x);
+        mouseRelease(r, at.x + 30, at.y); wait(50); verify(panel.isPresented, "Let go outside: nothing");
+        tryVerify(() => button.lift === 0, 3000); mouseClick(r, at.x, at.y); tryVerify(() => !panel.isPresented, 1000);
+    }
     function test_panel() {
         opener.forceActiveFocus(); open(panel); verify(opener.activeFocus, "Does not take the focus"); mouseClick(other); compare(below, 10);
         const r = root(), x = panel.card.x + 120, y = panel.card.y + 12, was = panel.card.x;

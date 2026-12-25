@@ -93,14 +93,21 @@ SSheetPresenter {
                 id: close
                 x: 9; anchors.verticalCenter: parent.verticalCenter
                 width: 14; height: 14
+                focusOnPress: false
+                reach: 4
+                preventStealing: true // Pulled, it stretches, and the panel stays
+                plate: face
                 label: Theme.tr("Закрити панель")
                 onClicked: root.requestDismiss()
-                Rectangle {
-                    anchors.fill: parent; radius: 7
-                    color: Theme.mix(Theme.red, "#000000", close.down ? 0.25 : 0)
-                    SIcon { anchors.centerIn: parent; name: "close"; size: 10; weight: 700; color: Qt.rgba(0, 0, 0, 0.6); visible: close.hovered || close.focusVisible }
-                    SFocusRing { shown: close.focusVisible }
+                Rectangle { // Like SWindowButtons
+                    id: face
+                    anchors.fill: parent; radius: width / 2
+                    color: Theme.mix(Theme.red, "#000000", close.down && !Theme.liquidGlass ? 0.25 : 0)
+                    border.width: 1
+                    border.color: Qt.rgba(0, 0, 0, 0.14)
+                    SFocusRing { shown: close.focusVisible; targetRadius: parent.radius }
                 }
+                SIcon { anchors.centerIn: parent; name: "close"; size: 11; weight: 700; color: Qt.rgba(0, 0, 0, 0.62); visible: close.hovered || close.down || close.focusVisible }
             }
         }
         Item { id: inner; x: root.padding; y: head.height + root.padding; width: card.width - root.padding * 2; height: card.height - head.height - root.padding * 2 }

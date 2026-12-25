@@ -188,6 +188,8 @@ On this model, the touchpad sometimes stops after power-on or sleep. The `touchp
 
 To report a problem or to send a change, read [CONTRIBUTING.md](CONTRIBUTING.md).
 
+The changes of each version are in [CHANGELOG.md](CHANGELOG.md).
+
 ## Origin and license
 
 The shell is a modified version of [end-4/dots-hyprland](https://github.com/end-4/dots-hyprland) (illogical-impulse).

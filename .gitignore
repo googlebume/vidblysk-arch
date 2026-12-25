@@ -3,3 +3,4 @@
 .zsh_history
 .zcompdump*
 __pycache__/
+features

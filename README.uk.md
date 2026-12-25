@@ -188,6 +188,8 @@ Vidblysk означає «відблиск».<br>
 
 Щоб повідомити про проблему або надіслати зміну, прочитайте [CONTRIBUTING.md](CONTRIBUTING.md) (англійською).
 
+Зміни кожної версії описано в [CHANGELOG.md](CHANGELOG.md) (англійською).
+
 ## Походження та ліцензія
 
 Оболонка є зміненою версією [end-4/dots-hyprland](https://github.com/end-4/dots-hyprland) (illogical-impulse).
